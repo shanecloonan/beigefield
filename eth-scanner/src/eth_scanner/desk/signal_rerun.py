@@ -74,6 +74,9 @@ HIGH_PROB_TRIGGER = "eth-scanner/high-prob.trigger"
 # One-shot batch ranked by ETH and major-token balances measured at the
 # address. A push of this file does not read either under-$5k queue.
 HELD_FUNDS_TRIGGER = "eth-scanner/held-funds.trigger"
+# One combined pass: the new high-probability tranche plus every committed
+# queue entry the matching scan command still treats as unscanned.
+BACKLOG_TRIGGER = "eth-scanner/backlog.trigger"
 _FULL_PATH_FILE = Path(__file__).resolve().parents[3] / "full-path.trigger"
 _EVIDENCE_KEYS = (
     "invariants_failed",
@@ -105,6 +108,8 @@ def run_mode_for_changed_files(paths) -> str:
     files = _changed_set(paths)
     if FULL_PATH_TRIGGER in files:
         return "full-path"
+    if BACKLOG_TRIGGER in files:
+        return "backlog"
     if HELD_FUNDS_TRIGGER in files:
         return "held-funds"
     if HIGH_PROB_TRIGGER in files:

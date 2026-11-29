@@ -105,10 +105,10 @@ def _text(row: Any, key: str) -> str:
     return str(getattr(row, key, "") or "")
 
 
-def _entry(row: Any, source: str) -> Optional[dict[str, Any]]:
+def _entry(row: Any, source: str, *, min_funds: float = MIN_FUNDS_USD) -> Optional[dict[str, Any]]:
     addr = safe_address(_text(row, "address"))
     funds = _funds(row)
-    if not addr or funds < MIN_FUNDS_USD:
+    if not addr or funds < float(min_funds):
         return None
     try:
         prior = float(_text(row, "drain_probability") or 0)
@@ -131,6 +131,7 @@ def select_high_prob(
     tranche_path: Optional[Path] = None,
     master: Any = None,
     master_source: str = "master-list",
+    min_funds_usd: float = MIN_FUNDS_USD,
 ) -> dict[str, Any]:
     """Up to ``limit`` unscanned contracts at or above $5,000, in prior order."""
     finished, err = finished_addresses(store)
@@ -155,7 +156,7 @@ def select_high_prob(
 
     def take(row: Any, source: str) -> bool:
         nonlocal skipped, from_master, from_tranche
-        item = _entry(row, source)
+        item = _entry(row, source, min_funds=min_funds_usd)
         if item is None:
             return False
         addr = item["address"]
@@ -272,17 +273,29 @@ def run_high_prob_batch(
     tranche_path: Optional[Path] = None,
     master: Any = None,
     master_source: str = "master-list",
+    min_funds_usd: float = MIN_FUNDS_USD,
+    read_queues: bool = False,
 ) -> dict[str, Any]:
     """Normal-scan up to ``limit`` new contracts, then fork/fuzz where heat > 0.
 
     The CU cap covers both phases. The under-$5k queues are not read.
     """
     chosen = select_high_prob(
-        store, limit=limit, tranche_path=tranche_path, master=master, master_source=master_source,
+        store,
+        limit=limit,
+        tranche_path=tranche_path,
+        master=master,
+        master_source=master_source,
+        min_funds_usd=min_funds_usd,
     )
     if master_source == "master-list":
         origin = "%d from the master list, %d from the new tranche, %d already scanned" % (
             chosen.get("from_master", 0), chosen.get("from_tranche", 0), chosen.get("skipped_finished", 0),
+        )
+    elif master_source == "backlog":
+        origin = "%d contracts in likelihood order, %d already scanned" % (
+            chosen.get("from_master", 0) + chosen.get("from_tranche", 0),
+            chosen.get("skipped_finished", 0),
         )
     else:
         origin = "%d contracts ranked by the balance measured at the address, %d already scanned" % (
@@ -292,9 +305,10 @@ def run_high_prob_batch(
     notes = [
         "normal scan first; fork and fuzz run only when the new heat is above 0",
         "ordered by heat descending, then funds, for the fork pass",
-        "the under-$5k queues were not read",
+        "the under-$5k queues were read" if read_queues else "the under-$5k queues were not read",
         "heat stays the fresh evidence sum; a fork or fuzz result is not an automatic yes",
         "a provider stop or the CU cap leaves the in-flight contract without a verdict",
+        "a provider stop ends the run; it does not start another batch",
         origin,
     ]
     notes.extend(chosen.get("notes") or [])

@@ -1,0 +1,5536 @@
+{
+  "min_funds_usd": 5000,
+  "max_funds_usd": 9000000,
+  "source": "defillama-adapter",
+  "balances": "public-rpc",
+  "alchemy_cu": 0,
+  "note": "DefiLlama Ethereum contracts at or above $5,000 that are not on the master list or in high_prob_next.json. est_usd_held is the balance measured on a public RPC: ETH, major tokens, and a contract's priced underlying. The backlog job still skips any address that already has a finished scan.",
+  "candidates": [
+    {
+      "address": "0xfec2adfa296fe189f53089fd5ccd8c28dd559cf2",
+      "protocol": "mStable V2",
+      "slug": "mstable-v2",
+      "category": "CDP",
+      "est_usd_held": 1037100.58,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.4,
+      "audits": "0"
+    },
+    {
+      "address": "0x1ab9e92cfde84f38868753d30ffc43f812b803c5",
+      "protocol": "ZeroLend Vaults",
+      "slug": "zerolend-vaults",
+      "category": "Risk Curators",
+      "est_usd_held": 281516.63,
+      "signals": [
+        "vault"
+      ],
+      "drain_probability": 0.4,
+      "audits": "0"
+    },
+    {
+      "address": "0xeb85b2e12320a123d447ca0da26b49e666b799db",
+      "protocol": "Percent Finance",
+      "slug": "percent-finance",
+      "category": "Lending",
+      "est_usd_held": 36274.57,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.4,
+      "audits": "0"
+    },
+    {
+      "address": "0xe867be952ee17d2d294f2de62b13b9f4af521e9a",
+      "protocol": "Percent Finance",
+      "slug": "percent-finance",
+      "category": "Lending",
+      "est_usd_held": 29879.75,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.4,
+      "audits": "0"
+    },
+    {
+      "address": "0x19c56cb20e6e9598fc4d22318436f34981e481f9",
+      "protocol": "Pine Protocol",
+      "slug": "pine-protocol",
+      "category": "NFT Lending",
+      "est_usd_held": 7309.51,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.4,
+      "audits": "0"
+    },
+    {
+      "address": "0x3fc5c0e19b6287f25eb271c2e8e7ba898fe7ab29",
+      "protocol": "DYAD",
+      "slug": "dyad",
+      "category": "CDP",
+      "est_usd_held": 5513.75,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.4,
+      "audits": "0"
+    },
+    {
+      "address": "0xf820fb4680712cd7263a0d3d024d5b5aea82fd70",
+      "protocol": "Lista Lending",
+      "slug": "lista-lending",
+      "category": "Lending",
+      "est_usd_held": 7420560.45,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x1637e4e9941d55703a7a5e7807d6ada3f7dcd61b",
+      "protocol": "Inverse Finance FiRM",
+      "slug": "inverse-finance-firm",
+      "category": "CDP",
+      "est_usd_held": 3596426.57,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x3dfd23a6c5e8bbcfc9581d2e864a68feb6a076d3",
+      "protocol": "Aave V1",
+      "slug": "aave-v1",
+      "category": "Lending",
+      "est_usd_held": 3334275.99,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x983aeaaa0d0426839158435c43725ea7f45d4137",
+      "protocol": "cap",
+      "slug": "cap",
+      "category": "Lending",
+      "est_usd_held": 1469230.56,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x01980bd1b58313bd3767f6adc75af8b6464f3db7",
+      "protocol": "Flying Tulip Lend",
+      "slug": "flying-tulip-lend",
+      "category": "Lending",
+      "est_usd_held": 1177020.54,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x5052d3cc819f53116641e89b96ff4cd1ee80b182",
+      "protocol": "Decentralized Euro",
+      "slug": "decentralized-euro",
+      "category": "CDP",
+      "est_usd_held": 1147488.62,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0xf047ab4c75cebf0eb9ed34ae2c186f3611aeafa6",
+      "protocol": "Fluid Lending",
+      "slug": "fluid-lending",
+      "category": "Lending",
+      "est_usd_held": 692976.78,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x25751853eab4d0eb3652b5eb6ecb102a2789644b",
+      "protocol": "Ribbon",
+      "slug": "ribbon",
+      "category": "Options Vault",
+      "est_usd_held": 616933.31,
+      "signals": [
+        "vault"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x62d63197660c080236193ca60b70e49a08e90368",
+      "protocol": "Aave V4",
+      "slug": "aave-v4",
+      "category": "Lending",
+      "est_usd_held": 545204.22,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0xd4937682df3c8aef4fe912a96a74121c0829e664",
+      "protocol": "Fluidity Money",
+      "slug": "fluidity-money",
+      "category": "CDP",
+      "est_usd_held": 508455.19,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x629e39da1db5654fe59cae31d48caebb8dc2a9c6",
+      "protocol": "Clearpool Lending",
+      "slug": "clearpool-lending",
+      "category": "Uncollateralized Lending",
+      "est_usd_held": 454635.02,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x7127bb9d9ad0f47b8da9087e634d67f3946f840e",
+      "protocol": "Flying Tulip Lend",
+      "slug": "flying-tulip-lend",
+      "category": "Lending",
+      "est_usd_held": 301840.31,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x70e36f6bf80a52b3b46b3af8e106cc0ed743e8e4",
+      "protocol": "Wing Finance",
+      "slug": "wing-finance",
+      "category": "Lending",
+      "est_usd_held": 291827.67,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x26fa3fffb6efe8c1e69103acb4044c26b9a106a9",
+      "protocol": "Abracadabra Spell",
+      "slug": "abracadabra-spell",
+      "category": "CDP",
+      "est_usd_held": 289523.08,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x38ea452219524bb87e18de1c24d3bb59510bd783",
+      "protocol": "Abracadabra Spell",
+      "slug": "abracadabra-spell",
+      "category": "CDP",
+      "est_usd_held": 264796.4,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x476310e34d2810f7d79c43a74e4d79405bd7a925",
+      "protocol": "VETRO",
+      "slug": "vetro",
+      "category": "CDP",
+      "est_usd_held": 264259.81,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0xb97e6219b0836e21ae671358e746f03dcdbcb6d8",
+      "protocol": "River Omni-CDP",
+      "slug": "river-omni-cdp",
+      "category": "CeDeFi",
+      "est_usd_held": 224513.7,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x173ae6283a717b6cdd5491eac5f82c082a8c674b",
+      "protocol": "Parallel Protocol V2",
+      "slug": "parallel-protocol-v2",
+      "category": "CDP",
+      "est_usd_held": 210981.93,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x6042755ecca71a1be9c7091441ca5beaa6b520e4",
+      "protocol": "JPY DeFi",
+      "slug": "jpy-defi",
+      "category": "CDP",
+      "est_usd_held": 162187.12,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x808c3ba97268dbf9695b1ec10729e09c7e67a9e3",
+      "protocol": "BiFi",
+      "slug": "bifi",
+      "category": "Lending",
+      "est_usd_held": 162090.06,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x0fabaf48bbf864a3947bdd0ba9d764791a60467a",
+      "protocol": "Ribbon",
+      "slug": "ribbon",
+      "category": "Options Vault",
+      "est_usd_held": 157024.27,
+      "signals": [
+        "vault"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0xc02392336420bb54ce2da8a8aa4b118f2dceeb04",
+      "protocol": "Beta Finance V1",
+      "slug": "beta-finance-v1",
+      "category": "Lending",
+      "est_usd_held": 140917.13,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x917cee801a67f933f2e6b33fc0cd1ed2d5909d88",
+      "protocol": "Fluid Lending",
+      "slug": "fluid-lending",
+      "category": "Lending",
+      "est_usd_held": 139202.22,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0xe04e8ae290965ad4f7e40c68041c493d2e89cdc3",
+      "protocol": "Ribbon",
+      "slug": "ribbon",
+      "category": "Options Vault",
+      "est_usd_held": 124497.87,
+      "signals": [
+        "vault"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x98eb27e5f24fb83b7d129d789665b08c258b4ccf",
+      "protocol": "QiDao",
+      "slug": "qidao",
+      "category": "CDP",
+      "est_usd_held": 106104.18,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x434558cb1ebe9950e8a66f1ef8a15a473dce7d8c",
+      "protocol": "cap",
+      "slug": "cap",
+      "category": "Lending",
+      "est_usd_held": 81484.17,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x7fdcdad3b4a67e00d9fd5f22f4fd89a5fa4f57ba",
+      "protocol": "dForce Lending",
+      "slug": "dforce-lending",
+      "category": "Lending",
+      "est_usd_held": 74374.68,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x128647690c7733593aa3dd149eebc5e256e79217",
+      "protocol": "BiFi",
+      "slug": "bifi",
+      "category": "Lending",
+      "est_usd_held": 61589.25,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x74cac868f2254f1a6b7ca951f0d86eac4a65c132",
+      "protocol": "Beta Finance V1",
+      "slug": "beta-finance-v1",
+      "category": "Lending",
+      "est_usd_held": 58400.74,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x70c4f75ebaf99e24d775c91867b1a844da6ef6fd",
+      "protocol": "Fungify",
+      "slug": "fungify",
+      "category": "Lending",
+      "est_usd_held": 55974.36,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0xa62571ebdffabc3051a2e5b9e1f57b23d830c8fd",
+      "protocol": "cap",
+      "slug": "cap",
+      "category": "Lending",
+      "est_usd_held": 55128.17,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x355c665e101b9da58704a8fddb5feef210ef20c0",
+      "protocol": "dForce Lending",
+      "slug": "dforce-lending",
+      "category": "Lending",
+      "est_usd_held": 50935.99,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x9bd52f2805c6af014132874124686e7b248c2cbb",
+      "protocol": "Reservoir Protocol",
+      "slug": "reservoir-protocol",
+      "category": "CDP",
+      "est_usd_held": 42089.86,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0xf4d2888d29d722226fafa5d9b24f9164c092421e",
+      "protocol": "Beta Finance V1",
+      "slug": "beta-finance-v1",
+      "category": "Lending",
+      "est_usd_held": 37939.44,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x6efeddf9269c3683ba516cb0e2124fe335f262a2",
+      "protocol": "Parallel Protocol V3",
+      "slug": "parallel-protocol-v3",
+      "category": "CDP",
+      "est_usd_held": 35652.28,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0xb8374e4dff99202292da2fe34425e1de665b67e6",
+      "protocol": "River Omni-CDP",
+      "slug": "river-omni-cdp",
+      "category": "CeDeFi",
+      "est_usd_held": 35590.72,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0xab2726daf820aa9270d14db9b18c8d187cbf2f30",
+      "protocol": "Reservoir Protocol",
+      "slug": "reservoir-protocol",
+      "category": "CDP",
+      "est_usd_held": 35107.61,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x4809010926aec940b550d34a46a52739f996d75d",
+      "protocol": "Reservoir Protocol",
+      "slug": "reservoir-protocol",
+      "category": "CDP",
+      "est_usd_held": 29532.91,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x3c3e283353f4349f6424151583a8353e8f40f2b1",
+      "protocol": "Wing Finance",
+      "slug": "wing-finance",
+      "category": "Lending",
+      "est_usd_held": 27135.92,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0xba98fc35c9dfd69178ad5dce9fa29c64554783b5",
+      "protocol": "Reservoir Protocol",
+      "slug": "reservoir-protocol",
+      "category": "CDP",
+      "est_usd_held": 22443.83,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0xac586e941d5846b79cef71c8aef3ecc50be12dcb",
+      "protocol": "River Omni-CDP",
+      "slug": "river-omni-cdp",
+      "category": "CeDeFi",
+      "est_usd_held": 22122.87,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f",
+      "protocol": "Reservoir Protocol",
+      "slug": "reservoir-protocol",
+      "category": "CDP",
+      "est_usd_held": 19998.66,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x08650bb9dc722c9c8c62e79c2bafa2d3fc5b3293",
+      "protocol": "Impermax V2",
+      "slug": "impermax-v2",
+      "category": "Lending",
+      "est_usd_held": 19904.56,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0xdf0770df86a8034b3efef0a1bb3c889b8332ff56",
+      "protocol": "Abracadabra Spell",
+      "slug": "abracadabra-spell",
+      "category": "CDP",
+      "est_usd_held": 19544.52,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0xa1da0580fa96129e753d736a5901c31df5ec5edf",
+      "protocol": "Ribbon",
+      "slug": "ribbon",
+      "category": "Options Vault",
+      "est_usd_held": 18276.4,
+      "signals": [
+        "vault"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0xacd147a5bbcb7166c5bb13a9354ad7a59b99fb4d",
+      "protocol": "3Jane Options",
+      "slug": "3jane-options",
+      "category": "Options Vault",
+      "est_usd_held": 17993.77,
+      "signals": [
+        "vault"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0xcdc3dd86c99b58749de0f697dfc1abe4be22216d",
+      "protocol": "Paladin Vote",
+      "slug": "paladin-vote",
+      "category": "Lending",
+      "est_usd_held": 16123.06,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x33d0568941c0c64ff7e0fb4fba0b11bd37deed9f",
+      "protocol": "Ramp",
+      "slug": "ramp",
+      "category": "CDP",
+      "est_usd_held": 9467.63,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0xfb2f545a9ad62f38fe600e24f75ecd790d30a7ba",
+      "protocol": "SYNC Network",
+      "slug": "sync-network",
+      "category": "NFT Lending",
+      "est_usd_held": 8574.51,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x15315dfc9e2cc4f7f5456323ab7010a1a74a337d",
+      "protocol": "MYSO V1",
+      "slug": "myso-v1",
+      "category": "Lending",
+      "est_usd_held": 8274.87,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x1ed460d149d48fa7d91703bf4890f97220c09437",
+      "protocol": "TrueFi",
+      "slug": "truefi",
+      "category": "Uncollateralized Lending",
+      "est_usd_held": 7871.69,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x19854c9a5ffa8116f48f984bdf946fb9cea9b5f7",
+      "protocol": "Ribbon",
+      "slug": "ribbon",
+      "category": "Options Vault",
+      "est_usd_held": 6725.19,
+      "signals": [
+        "vault"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0xa47c8bf37f92abed4a126bda807a7b7498661acd",
+      "protocol": "Abracadabra Spell",
+      "slug": "abracadabra-spell",
+      "category": "CDP",
+      "est_usd_held": 6555.18,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0xcccc62962d17b8914c62d74ffb843d73b2a3cccc",
+      "protocol": "cap",
+      "slug": "cap",
+      "category": "Lending",
+      "est_usd_held": 5747.76,
+      "signals": [
+        "lending"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x1db1afd9552eeb28e2e36597082440598b7f1320",
+      "protocol": "Gravita Protocol",
+      "slug": "gravita-protocol",
+      "category": "CDP",
+      "est_usd_held": 5225.87,
+      "signals": [
+        "cdp"
+      ],
+      "drain_probability": 0.3,
+      "audits": "2"
+    },
+    {
+      "address": "0x39aa39c021dfbae8fac545936693ac917d5e7563",
+      "protocol": "Set Protocol",
+      "slug": "set-protocol",
+      "category": "Indexes",
+      "est_usd_held": 3043818.0,
+      "signals": [
+        "dex",
+        "index"
+      ],
+      "drain_probability": 0.2,
+      "audits": "2"
+    },
+    {
+      "address": "0x5b67871c3a857de81a1ca0f9f7945e5670d986dc",
+      "protocol": "Set Protocol",
+      "slug": "set-protocol",
+      "category": "Indexes",
+      "est_usd_held": 629118.31,
+      "signals": [
+        "dex",
+        "index"
+      ],
+      "drain_probability": 0.2,
+      "audits": "2"
+    },
+    {
+      "address": "0x64187ae08781b09368e6253f9e94951243a493d5",
+      "protocol": "Opyn Squeeth",
+      "slug": "opyn-squeeth",
+      "category": "Derivatives",
+      "est_usd_held": 402787.03,
+      "signals": [
+        "derivative"
+      ],
+      "drain_probability": 0.2,
+      "audits": "0"
+    },
+    {
+      "address": "0xd87a19ff681ae98bf10d2220d1ae3fbd374ade4e",
+      "protocol": "CIAN Yield Layer",
+      "slug": "cian-yield-layer",
+      "category": "Yield Aggregator",
+      "est_usd_held": 247111.09,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.2,
+      "audits": "0"
+    },
+    {
+      "address": "0xaedcfcdd80573c2a312d15d6bb9d921a01e4fb0f",
+      "protocol": "Reserve Protocol",
+      "slug": "reserve-protocol",
+      "category": "Indexes",
+      "est_usd_held": 181695.32,
+      "signals": [
+        "dex",
+        "index"
+      ],
+      "drain_probability": 0.2,
+      "audits": "2"
+    },
+    {
+      "address": "0xaaaaaaaaa24eeeb8d57d431224f73832bc34f688",
+      "protocol": "Ambient",
+      "slug": "ambient",
+      "category": "Dexs",
+      "est_usd_held": 154672.13,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.2,
+      "audits": "0"
+    },
+    {
+      "address": "0x47110d43175f7f2c2425e7d15792acc5817eb44f",
+      "protocol": "Index Coop",
+      "slug": "index-coop",
+      "category": "Indexes",
+      "est_usd_held": 130390.81,
+      "signals": [
+        "dex",
+        "index"
+      ],
+      "drain_probability": 0.2,
+      "audits": "2"
+    },
+    {
+      "address": "0x2af1df3ab0ab157e1e2ad8f88a7d04fbea0c7dc6",
+      "protocol": "Index Coop",
+      "slug": "index-coop",
+      "category": "Indexes",
+      "est_usd_held": 75117.09,
+      "signals": [
+        "dex",
+        "index"
+      ],
+      "drain_probability": 0.2,
+      "audits": "2"
+    },
+    {
+      "address": "0x69d210d3b60e939bfa6e87cccc4fab7e8f44c16b",
+      "protocol": "Katana Pre-Launch",
+      "slug": "katana-pre-launch",
+      "category": "Farm",
+      "est_usd_held": 72993.9,
+      "signals": [
+        "farm"
+      ],
+      "drain_probability": 0.2,
+      "audits": "0"
+    },
+    {
+      "address": "0xb8b295df2cd735b15be5eb419517aa626fc43cd5",
+      "protocol": "stake.link liquid",
+      "slug": "stake.link-liquid",
+      "category": "Liquid Staking",
+      "est_usd_held": 72070.24,
+      "signals": [
+        "staking"
+      ],
+      "drain_probability": 0.2,
+      "audits": "0"
+    },
+    {
+      "address": "0xaa3cb36be406e6cf208d218fd214e0f1a71e957d",
+      "protocol": "UltraYield Curator",
+      "slug": "ultrayield-curator",
+      "category": "Risk Curators",
+      "est_usd_held": 59446.21,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.2,
+      "audits": "0"
+    },
+    {
+      "address": "0xfc0d6cf33e38bce7ca7d89c0e292274031b7157a",
+      "protocol": "UniFarm",
+      "slug": "unifarm",
+      "category": "Yield",
+      "est_usd_held": 53896.21,
+      "signals": [
+        "yield",
+        "farm"
+      ],
+      "drain_probability": 0.2,
+      "audits": "2"
+    },
+    {
+      "address": "0xb6260b8b0bcdcbb7a57f86b074a7e03a095106f0",
+      "protocol": "Hashflow",
+      "slug": "hashflow",
+      "category": "DEX Aggregator",
+      "est_usd_held": 52156.3,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.2,
+      "audits": "0"
+    },
+    {
+      "address": "0x33d63ba1e57e54779f7ddaeaa7109349344cf5f1",
+      "protocol": "Index Coop",
+      "slug": "index-coop",
+      "category": "Indexes",
+      "est_usd_held": 51200.55,
+      "signals": [
+        "dex",
+        "index"
+      ],
+      "drain_probability": 0.2,
+      "audits": "2"
+    },
+    {
+      "address": "0xf3bcedab2998933c6aad1cb31430d8bab329dd8c",
+      "protocol": "Alongside",
+      "slug": "alongside",
+      "category": "Indexes",
+      "est_usd_held": 50258.07,
+      "signals": [
+        "dex",
+        "index"
+      ],
+      "drain_probability": 0.2,
+      "audits": "2"
+    },
+    {
+      "address": "0xb13aa2d0345b0439b064f26b82d8dcf3f508775d",
+      "protocol": "CIAN Yield Layer",
+      "slug": "cian-yield-layer",
+      "category": "Yield Aggregator",
+      "est_usd_held": 42873.53,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.2,
+      "audits": "0"
+    },
+    {
+      "address": "0xec1d6163e05b3f5d0fb8f354881f6c8b793ad612",
+      "protocol": "Faroo",
+      "slug": "faroo",
+      "category": "Liquid Staking",
+      "est_usd_held": 40839.83,
+      "signals": [
+        "staking"
+      ],
+      "drain_probability": 0.2,
+      "audits": "0"
+    },
+    {
+      "address": "0x7d1afa7b718fb893db30a3abc0cfc608aacfebb0",
+      "protocol": "Hashflow",
+      "slug": "hashflow",
+      "category": "DEX Aggregator",
+      "est_usd_held": 40696.38,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.2,
+      "audits": "0"
+    },
+    {
+      "address": "0x80128dbb9f07b93dde62a6daeadb69ed14a7d354",
+      "protocol": "Spark Savings",
+      "slug": "spark-savings",
+      "category": "Yield",
+      "est_usd_held": 33552.0,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.2,
+      "audits": "0"
+    },
+    {
+      "address": "0x443366a7a5821619d8d57405511e4fadd9964771",
+      "protocol": "Cryptex V1",
+      "slug": "cryptex-v1",
+      "category": "Indexes",
+      "est_usd_held": 26638.94,
+      "signals": [
+        "dex",
+        "index"
+      ],
+      "drain_probability": 0.2,
+      "audits": "2"
+    },
+    {
+      "address": "0xada0a1202462085999652dc5310a7a9e2bf3ed42",
+      "protocol": "Index Coop",
+      "slug": "index-coop",
+      "category": "Indexes",
+      "est_usd_held": 18057.99,
+      "signals": [
+        "dex",
+        "index"
+      ],
+      "drain_probability": 0.2,
+      "audits": "2"
+    },
+    {
+      "address": "0x86c077092018077df34ff44d5d7d3f9a2df03bef",
+      "protocol": "Memento DFM",
+      "slug": "memento-dfm",
+      "category": "Indexes",
+      "est_usd_held": 16277.58,
+      "signals": [
+        "dex",
+        "index"
+      ],
+      "drain_probability": 0.2,
+      "audits": "2"
+    },
+    {
+      "address": "0x5afe266ab4e43c32bad5459fe8df116dd5541222",
+      "protocol": "Hashflow",
+      "slug": "hashflow",
+      "category": "DEX Aggregator",
+      "est_usd_held": 14989.13,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.2,
+      "audits": "0"
+    },
+    {
+      "address": "0xe794ffecc16a8e5f5c7d7818322ba7fe41a63f72",
+      "protocol": "Hashflow",
+      "slug": "hashflow",
+      "category": "DEX Aggregator",
+      "est_usd_held": 14557.65,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.2,
+      "audits": "0"
+    },
+    {
+      "address": "0xbdfe29d9e42ea541c581eef6cf3a2bb27b51e2c4",
+      "protocol": "Cook Finance",
+      "slug": "cook-finance",
+      "category": "Indexes",
+      "est_usd_held": 11601.18,
+      "signals": [
+        "dex",
+        "index"
+      ],
+      "drain_probability": 0.2,
+      "audits": "2"
+    },
+    {
+      "address": "0xe76ffee8722c21b390eebe71b67d95602f58237f",
+      "protocol": "unshETH",
+      "slug": "unsheth",
+      "category": "Indexes",
+      "est_usd_held": 11251.9,
+      "signals": [
+        "dex",
+        "index"
+      ],
+      "drain_probability": 0.2,
+      "audits": "2"
+    },
+    {
+      "address": "0x9702230a8ea53601f5cd2dc00fdbc13d4df4a8c7",
+      "protocol": "Hashflow",
+      "slug": "hashflow",
+      "category": "DEX Aggregator",
+      "est_usd_held": 11185.45,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.2,
+      "audits": "0"
+    },
+    {
+      "address": "0x0a9ea3a5a26ac80535046f0fd004523cf5c03bb5",
+      "protocol": "CIAN Yield Layer",
+      "slug": "cian-yield-layer",
+      "category": "Yield Aggregator",
+      "est_usd_held": 11000.44,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.2,
+      "audits": "0"
+    },
+    {
+      "address": "0x60c5bf43140d6341bebfe13293567fafbe01d65b",
+      "protocol": "DeHive",
+      "slug": "dehive",
+      "category": "Indexes",
+      "est_usd_held": 6179.95,
+      "signals": [
+        "dex",
+        "index"
+      ],
+      "drain_probability": 0.2,
+      "audits": "2"
+    },
+    {
+      "address": "0xf7cb66145c5fbc198cd4e43413b61786fb12df95",
+      "protocol": "CIAN Yield Layer",
+      "slug": "cian-yield-layer",
+      "category": "Yield Aggregator",
+      "est_usd_held": 5878.85,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.2,
+      "audits": "0"
+    },
+    {
+      "address": "0xe5018913f2fdf33971864804ddb5fca25c539032",
+      "protocol": "Ora Protocol",
+      "slug": "ora-protocol",
+      "category": "Farm",
+      "est_usd_held": 5649.79,
+      "signals": [
+        "farm"
+      ],
+      "drain_probability": 0.2,
+      "audits": "0"
+    },
+    {
+      "address": "0x472425cc95be779126afa4aa17980210d299914f",
+      "protocol": "UltraYield Curator",
+      "slug": "ultrayield-curator",
+      "category": "Risk Curators",
+      "est_usd_held": 5626.05,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.2,
+      "audits": "0"
+    },
+    {
+      "address": "0x8d782c5806607e9aafb2ac38c1da3838edf8bd03",
+      "protocol": "BasketDAO",
+      "slug": "basketdao",
+      "category": "Indexes",
+      "est_usd_held": 5298.81,
+      "signals": [
+        "dex",
+        "index"
+      ],
+      "drain_probability": 0.2,
+      "audits": "2"
+    },
+    {
+      "address": "0x36c833eed0d376f75d1ff9dfdee260191336065e",
+      "protocol": "Index Coop",
+      "slug": "index-coop",
+      "category": "Indexes",
+      "est_usd_held": 5147.34,
+      "signals": [
+        "dex",
+        "index"
+      ],
+      "drain_probability": 0.2,
+      "audits": "2"
+    },
+    {
+      "address": "0xfe895436dbbdf64930c4480136f851e41d7db948",
+      "protocol": "Hashflow",
+      "slug": "hashflow",
+      "category": "DEX Aggregator",
+      "est_usd_held": 5085.5,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.2,
+      "audits": "0"
+    },
+    {
+      "address": "0x841d3b6660663ed4b0d9b9edaee6642e05a4e182",
+      "protocol": "NEOPIN Liquid",
+      "slug": "neopin-liquid",
+      "category": "Liquid Staking",
+      "est_usd_held": 5069.06,
+      "signals": [
+        "staking"
+      ],
+      "drain_probability": 0.2,
+      "audits": "0"
+    },
+    {
+      "address": "0xb1748c79709f4ba2dd82834b8c82d4a505003f27",
+      "protocol": "Frax",
+      "slug": "frax",
+      "category": "Algo-Stables",
+      "est_usd_held": 8973823.01,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x3557bd3d422300198719710cc3f00194e1c20a46",
+      "protocol": "Tokenlon AMM",
+      "slug": "tokenlon-amm",
+      "category": "Dexs",
+      "est_usd_held": 8781965.12,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x5fbaa3a3b489199338fbd85f7e3d444dc0504f33",
+      "protocol": "Frax",
+      "slug": "frax",
+      "category": "Algo-Stables",
+      "est_usd_held": 7902226.79,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xaa10db8804d076601999c7cd769e02e44a99d5b2",
+      "protocol": "KuCoin",
+      "slug": "kucoin",
+      "category": "CEX",
+      "est_usd_held": 7524355.56,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x37e4d1cd3fe31edf473ebcf3b6a75f419c8839d1",
+      "protocol": "KuCoin",
+      "slug": "kucoin",
+      "category": "CEX",
+      "est_usd_held": 7500016.34,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xec6b8a3f3605b083f7044c0f31f2cac0caf1d469",
+      "protocol": "Convex Finance",
+      "slug": "convex-finance",
+      "category": "Yield",
+      "est_usd_held": 7367941.78,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xf0bb20865277abd641a307ece5ee04e79073416c",
+      "protocol": "Veda",
+      "slug": "veda",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 7327323.58,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x356b8d89c1e1239cbbb9de4815c39a1474d5ba7d",
+      "protocol": "Spark Liquidity Layer",
+      "slug": "spark-liquidity-layer",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 7197270.66,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xdd276dc5223d0120f9bf1776f38957cc8da23cb0",
+      "protocol": "KuCoin",
+      "slug": "kucoin",
+      "category": "CEX",
+      "est_usd_held": 7070215.43,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xdc71366effa760804dcfc3edf87fa2a6f1623304",
+      "protocol": "Morph Bridge",
+      "slug": "morph-bridge",
+      "category": "Bridge",
+      "est_usd_held": 7054293.73,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xd91efec7e42f80156d1d9f660a69847188950747",
+      "protocol": "KuCoin",
+      "slug": "kucoin",
+      "category": "CEX",
+      "est_usd_held": 6444934.65,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x3ed3b47dd13ec9a98b44e6204a523e766b225811",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 6222815.13,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x76237bcfdbe8e06fb774663add96216961df4ff3",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 6004455.29,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xdf1ac1ac255d91f5f4b1e3b4aef57c5350f64c7a",
+      "protocol": "MorpheusAI",
+      "slug": "morpheusai",
+      "category": "AI Agents",
+      "est_usd_held": 5878242.78,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xb5ce3ca2c774b72955c25875022fdd91f7a7b938",
+      "protocol": "KPK",
+      "slug": "kpk",
+      "category": "Risk Curators",
+      "est_usd_held": 5694605.99,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x41836676f779c4188499c301df67aa9a0510fd6f",
+      "protocol": "OKX",
+      "slug": "okx",
+      "category": "CEX",
+      "est_usd_held": 5557929.84,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xb47e3cd837ddf8e4c57f05d70ab865de6e193bbb",
+      "protocol": "TokenWorks",
+      "slug": "tokenworks",
+      "category": "NFT Automated Strategies",
+      "est_usd_held": 4866795.12,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x816f722424b49cf1275cc86da9840fbd5a6167e9",
+      "protocol": "Orderly Bridge",
+      "slug": "orderly-bridge",
+      "category": "Bridge",
+      "est_usd_held": 4845903.07,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x7dee0120739b7ec048b469939efb178adbbb19b2",
+      "protocol": "Sentora Curator",
+      "slug": "sentora-curator",
+      "category": "Risk Curators",
+      "est_usd_held": 4773971.14,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x70a0a7be87deb51e1fab16d4f2bf00be1510e476",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 4764923.02,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x52cb8a621610cc3ccf498a1981a8ae7ad6b8ab2a",
+      "protocol": "Rumpel Labs",
+      "slug": "rumpel-labs",
+      "category": "Synthetics",
+      "est_usd_held": 4509457.23,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x65c9a641afceb9c0e6034e558a319488fa0fa3be",
+      "protocol": "Concentrator",
+      "slug": "concentrator",
+      "category": "Yield",
+      "est_usd_held": 4130676.01,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xe8c15aad9d4cd3f59c9dfa18828b91a8b2c49596",
+      "protocol": "KuCoin",
+      "slug": "kucoin",
+      "category": "CEX",
+      "est_usd_held": 4000000.0,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x32a6268f9ba3642dda7892add74f1d34469a4259",
+      "protocol": "Spark Liquidity Layer",
+      "slug": "spark-liquidity-layer",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 3996970.35,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xc128a9954e6c874ea3d62ce62b468ba073093f25",
+      "protocol": "Aura",
+      "slug": "aura",
+      "category": "Yield",
+      "est_usd_held": 3781607.22,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x1982b2f5814301d4e9a8b0201555376e62f82428",
+      "protocol": "CIAN Automation",
+      "slug": "cian-automation",
+      "category": "Yield",
+      "est_usd_held": 3394148.3,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x5b8c556b8b2a78696f0b9b830b3d67623122e270",
+      "protocol": "Yearn Finance",
+      "slug": "yearn-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 3348156.83,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x77b2043768d28e9c9ab44e1abfc95944bce57931",
+      "protocol": "Stargate V2",
+      "slug": "stargate-v2",
+      "category": "Cross Chain Bridge",
+      "est_usd_held": 3325633.3,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xf7b52be96b229dc63e6301bea175a1b5f756c274",
+      "protocol": "OKX",
+      "slug": "okx",
+      "category": "CEX",
+      "est_usd_held": 3111462.65,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x5198cb44d7b2e993ebdda9cad3b9a0eaa32769d2",
+      "protocol": "Rumpel Labs",
+      "slug": "rumpel-labs",
+      "category": "Synthetics",
+      "est_usd_held": 3099390.75,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xa1e2481a9cd0cb0447eeb1cbc26f1b3fff3bec20",
+      "protocol": "Sonic Gateway",
+      "slug": "sonic-gateway",
+      "category": "Canonical Bridge",
+      "est_usd_held": 3045357.02,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xd793281182a0e3e023116004778f45c29fc14f19",
+      "protocol": "Gate",
+      "slug": "gate",
+      "category": "CEX",
+      "est_usd_held": 3006212.87,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x933597a323eb81cae705c5bc29985172fd5a3973",
+      "protocol": "Stargate V2",
+      "slug": "stargate-v2",
+      "category": "Cross Chain Bridge",
+      "est_usd_held": 3004409.48,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x5e362eb2c0706bd1d134689ec75176018385430b",
+      "protocol": "Rumpel Labs",
+      "slug": "rumpel-labs",
+      "category": "Synthetics",
+      "est_usd_held": 2876713.24,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x1aa23cdfc941f6b54251c72012a9bfa4bf5394d6",
+      "protocol": "NaraUSD",
+      "slug": "narausd",
+      "category": "RWA",
+      "est_usd_held": 2757128.91,
+      "signals": [
+        "rwa"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xc21b08c16458202593d4d9b26b9984ee67b38bbd",
+      "protocol": "ZyFAI",
+      "slug": "zyfai",
+      "category": "AI Agents",
+      "est_usd_held": 2625084.9,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xc8418af6358ffdda74e09ca9cc3fe03ca6adc5b0",
+      "protocol": "Convex Finance",
+      "slug": "convex-finance",
+      "category": "Yield",
+      "est_usd_held": 2613581.74,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x86fb84e92c1eedc245987d28a42e123202bd6701",
+      "protocol": "Unslashed",
+      "slug": "unslashed",
+      "category": "Insurance",
+      "est_usd_held": 2448013.82,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xec417ccb6dd26868cca993a92f37217b1d4b3c2f",
+      "protocol": "Theo Network thUSD",
+      "slug": "theo-network-thusd",
+      "category": "RWA",
+      "est_usd_held": 2411092.58,
+      "signals": [
+        "rwa"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x90c1f9220d90d3966fbee24045edd73e1d588ad5",
+      "protocol": "Cove Boosties",
+      "slug": "cove-boosties",
+      "category": "Yield Aggregator",
+      "est_usd_held": 2385732.46,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xbc4b4ac47582c3e38ce5940b80da65401f4628f1",
+      "protocol": "K3 Capital",
+      "slug": "k3-capital",
+      "category": "Risk Curators",
+      "est_usd_held": 2231872.76,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xcf5ea1b38380f6af39068375516daf40ed70d299",
+      "protocol": "Stader",
+      "slug": "stader",
+      "category": "Liquid Staking",
+      "est_usd_held": 2183804.85,
+      "signals": [
+        "staking"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xebf6c883a1d60ab38c8ed4780aadbfe4c805ed4f",
+      "protocol": "OKX",
+      "slug": "okx",
+      "category": "CEX",
+      "est_usd_held": 2108981.08,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x783129e4d7ba0af0c896c239e57c06df379aae8c",
+      "protocol": "Stargate V2",
+      "slug": "stargate-v2",
+      "category": "Cross Chain Bridge",
+      "est_usd_held": 2087467.19,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x1498bd576454159bb81b5ce532692a8752d163e8",
+      "protocol": "Delta Financial",
+      "slug": "delta-financial",
+      "category": "Options",
+      "est_usd_held": 2086991.29,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x649765821d9f64198c905ec0b2b037a4a52bc373",
+      "protocol": "Bancor V3",
+      "slug": "bancor-v3",
+      "category": "Dexs",
+      "est_usd_held": 1973318.72,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x21dbba985eea6ba7f27534a72ccb292eba1d2c7c",
+      "protocol": "Turtle Club",
+      "slug": "turtle-club",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 1962175.54,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x586675a3a46b008d8408933cf42d8ff6c9cc61a1",
+      "protocol": "YO Protocol",
+      "slug": "yo-protocol",
+      "category": "Yield Aggregator",
+      "est_usd_held": 1819989.97,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xef417fce1883c6653e7dc6af7c6f85ccde84aa09",
+      "protocol": "Veda",
+      "slug": "veda",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 1783935.86,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x87d0d6c8cdd71a658ecf1566f13e4cbc562beaf9",
+      "protocol": "OKX",
+      "slug": "okx",
+      "category": "CEX",
+      "est_usd_held": 1769795.37,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x4832517f832f63b983fd43cfb15150fad4ffc5f0",
+      "protocol": "OKX",
+      "slug": "okx",
+      "category": "CEX",
+      "est_usd_held": 1681503.29,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x616de58c011f8736fa20c7ae5352f7f6fb9f0669",
+      "protocol": "KPK",
+      "slug": "kpk",
+      "category": "Risk Curators",
+      "est_usd_held": 1661135.53,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xac0047886a985071476a1186be89222659970d65",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 1652390.42,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xfc6e18e22ad11592494b3d541ba25af63a807527",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 1611478.74,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x308861a430be4cce5502d0a12724771fc6daf216",
+      "protocol": "ether.fi Stake",
+      "slug": "ether.fi-stake",
+      "category": "Liquid Staking",
+      "est_usd_held": 1605153.14,
+      "signals": [
+        "staking"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xa9d17f6d3285208280a1fd9b94479c62e0aaba64",
+      "protocol": "KPK",
+      "slug": "kpk",
+      "category": "Risk Curators",
+      "est_usd_held": 1557652.79,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xdff2aea378e41632e45306a6de26a7e0fd93ab07",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 1450417.37,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0xb8f275fbf7a959f4bce59999a2ef122a099e81a8",
+      "protocol": "Symbiosis",
+      "slug": "symbiosis",
+      "category": "Cross Chain Bridge",
+      "est_usd_held": 1434326.9,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xee6ef8ba56a6f969eac852473c6bac522221893a",
+      "protocol": "OKX",
+      "slug": "okx",
+      "category": "CEX",
+      "est_usd_held": 1416795.07,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x3a43aec53490cb9fa922847385d82fe25d0e9de7",
+      "protocol": "YO Protocol",
+      "slug": "yo-protocol",
+      "category": "Yield Aggregator",
+      "est_usd_held": 1333756.46,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xfa59075dfce274e028b58bddfcc3d709960f594a",
+      "protocol": "Veno Finance",
+      "slug": "veno-finance",
+      "category": "Liquid Staking",
+      "est_usd_held": 1330730.61,
+      "signals": [
+        "staking"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xd3d2e2692501a5c9ca623199d38826e513033a17",
+      "protocol": "Homora V2",
+      "slug": "homora-v2",
+      "category": "Leveraged Farming",
+      "est_usd_held": 1254165.65,
+      "signals": [
+        "farm"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xdac29737b5fb121f11ee7f17db0212f82b4ab009",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 1250000.0,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0xbcbc8cb4d1e8ed048a6276a5e94a3e952660bcbc",
+      "protocol": "YO Protocol",
+      "slug": "yo-protocol",
+      "category": "Yield Aggregator",
+      "est_usd_held": 1244972.16,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x17bfafa932d2e23bd9b909fd5b4d2e2a27043fb1",
+      "protocol": "Zircuit",
+      "slug": "zircuit",
+      "category": "Canonical Bridge",
+      "est_usd_held": 1238526.4,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x101816545f6bd2b1076434b54383a1e633390a2e",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 1215832.3,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x57f5e098cad7a3d1eed53991d4d66c45c9af7812",
+      "protocol": "zkLink Nova",
+      "slug": "zklink-nova",
+      "category": "Chain",
+      "est_usd_held": 1201489.84,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x1b8de2a8144bd40166ba49fc404e94582d28ffcc",
+      "protocol": "OKX",
+      "slug": "okx",
+      "category": "CEX",
+      "est_usd_held": 1174308.21,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x245cc372c84b3645bf0ffe6538620b04a217988b",
+      "protocol": "Olympus DAO",
+      "slug": "olympus-dao",
+      "category": "Reserve Currency",
+      "est_usd_held": 1152004.76,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x0c0d01abf3e6adfca0989ebba9d6e85dd58eab1e",
+      "protocol": "ZyFAI",
+      "slug": "zyfai",
+      "category": "AI Agents",
+      "est_usd_held": 1049691.29,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x7623e9dc0da6ff821ddb9ebaba794054e078f8c4",
+      "protocol": "ether.fi Stake",
+      "slug": "ether.fi-stake",
+      "category": "Liquid Staking",
+      "est_usd_held": 1004326.6,
+      "signals": [
+        "staking"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x9485711f11b17f73f2ccc8561bcae05bdc7e9ad9",
+      "protocol": "StakeStone STONE",
+      "slug": "stakestone-stone",
+      "category": "Liquid Staking",
+      "est_usd_held": 971183.61,
+      "signals": [
+        "staking"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x2dabcea55a12d73191aece59f508b191fb68adac",
+      "protocol": "Rumpel Labs",
+      "slug": "rumpel-labs",
+      "category": "Synthetics",
+      "est_usd_held": 958426.76,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x10a19e7ee7d7f8a52822f6817de8ea18204f2e4f",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 953003.81,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0xceff51756c56ceffca006cd410b03ffc46dd3a58",
+      "protocol": "OnX Finance",
+      "slug": "onx-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 901906.84,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x5d3a536e4d6dbd6114cc1ead35777bab948e3643",
+      "protocol": "Pendle V2",
+      "slug": "pendle-v2",
+      "category": "Yield",
+      "est_usd_held": 868547.48,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x955256b31097ddf47a9e47a95adfdfb4460d8522",
+      "protocol": "NEMO Trading",
+      "slug": "nemo-trading",
+      "category": "Risk Curators",
+      "est_usd_held": 860638.39,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xf666814c2ae92ca0e06667f80dac1eb8a97e48ae",
+      "protocol": "Bitstamp",
+      "slug": "bitstamp",
+      "category": "CEX",
+      "est_usd_held": 847635.64,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x90a48d5cf7343b08da12e067680b4c6dbfe551be",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 843187.09,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x0efccbb9e2c09ea29551879bd9da32362b32fc89",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 818306.82,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x00000000000014aa86c5d3c41765bb24e11bd701",
+      "protocol": "Ekubo",
+      "slug": "ekubo",
+      "category": "Dexs",
+      "est_usd_held": 786360.49,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x220a9f0dd581cbc58fcfb907de0454cbf3777f76",
+      "protocol": "MCDEX",
+      "slug": "mcdex",
+      "category": "Dexs",
+      "est_usd_held": 771588.61,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "1"
+    },
+    {
+      "address": "0x0e5caa5c889bdf053c9a76395f62267e653afbb0",
+      "protocol": "fx Protocol",
+      "slug": "fx-protocol",
+      "category": "Dual-Token Stablecoin",
+      "est_usd_held": 756045.62,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xdd9bc35ae942ef0cfa76930954a156b3ff30a4e1",
+      "protocol": "SSV Network",
+      "slug": "ssv-network",
+      "category": "Staking Pool",
+      "est_usd_held": 738473.68,
+      "signals": [
+        "staking"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xe1237aa7f535b0cc33fd973d66cbf830354d16c7",
+      "protocol": "Yearn Finance",
+      "slug": "yearn-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 707902.14,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xb8fd82169a574eb97251bf43e443310d33ff056c",
+      "protocol": "Gauntlet",
+      "slug": "gauntlet",
+      "category": "Risk Curators",
+      "est_usd_held": 704279.01,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xf3d913de4b23ddb9cfdfaf955bac5634cbae95f4",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 696875.13,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x2677c4c8757da1857cc7cc4071e0e0dd32ccb975",
+      "protocol": "KuCoin",
+      "slug": "kucoin",
+      "category": "CEX",
+      "est_usd_held": 694361.38,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xba1951df0c0a52af23857c5ab48b4c43a57e7ed1",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 675724.65,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x5934807cc0654d46755ebd2848840b616256c6ef",
+      "protocol": "Opyn Gamma",
+      "slug": "opyn-gamma",
+      "category": "Options",
+      "est_usd_held": 662128.31,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x377c3bd93f2a2984e1e7be6a5c22c525ed4a4815",
+      "protocol": "Spark Liquidity Layer",
+      "slug": "spark-liquidity-layer",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 662023.64,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x6a091a3406e0073c3cd6340122143009adac0eda",
+      "protocol": "Illuvium",
+      "slug": "illuvium",
+      "category": "Gaming",
+      "est_usd_held": 651280.36,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x7924a818013f39cf800f5589ff1f1f0def54f31f",
+      "protocol": "Tokenlon AMM",
+      "slug": "tokenlon-amm",
+      "category": "Dexs",
+      "est_usd_held": 625840.06,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x9ee91f9f426fa633d227f7a9b000e28b9dfd8599",
+      "protocol": "Lido",
+      "slug": "lido",
+      "category": "Liquid Staking",
+      "est_usd_held": 615311.7,
+      "signals": [
+        "staking"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x85b78aca6deae198fbf201c82daf6ca21942acc6",
+      "protocol": "Origin ARM",
+      "slug": "origin-arm",
+      "category": "Yield",
+      "est_usd_held": 569209.51,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xa28c23a459ff8773eb4dbe0e7250d93f79f1fe2b",
+      "protocol": "K3 Capital",
+      "slug": "k3-capital",
+      "category": "Risk Curators",
+      "est_usd_held": 555661.41,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xaf07131c497e06361dc2f75de63dc1d3e113f7cb",
+      "protocol": "Gauntlet",
+      "slug": "gauntlet",
+      "category": "Risk Curators",
+      "est_usd_held": 551735.48,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xbd8ec7444db271635584cc38f5d06c72eab762f5",
+      "protocol": "KPK",
+      "slug": "kpk",
+      "category": "Risk Curators",
+      "est_usd_held": 546639.12,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xe5c405c5578d84c5231d3a9a29ef4374423fa0c2",
+      "protocol": "IDEX Classic",
+      "slug": "idex-classic",
+      "category": "Dexs",
+      "est_usd_held": 532102.55,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xe39b5f5638a209c1a6b6cdffe5d37f7ac99fcc84",
+      "protocol": "Rumpel Labs",
+      "slug": "rumpel-labs",
+      "category": "Synthetics",
+      "est_usd_held": 517098.27,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x06da0fd433c1a5d7a4faa01111c044910a184553",
+      "protocol": "OnX Finance",
+      "slug": "onx-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 509442.92,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xa2107fa5b38d9bbd2c461d6edf11b11a50f6b974",
+      "protocol": "Homora V2",
+      "slug": "homora-v2",
+      "category": "Leveraged Farming",
+      "est_usd_held": 499784.28,
+      "signals": [
+        "farm"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x7873f890a3eec30909bdb2cf65c4fa70db905aac",
+      "protocol": "KPK",
+      "slug": "kpk",
+      "category": "Risk Curators",
+      "est_usd_held": 495505.16,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xc59b0e4de5f1248c1140964e0ff287b192407e0c",
+      "protocol": "Gnosis Protocol v1",
+      "slug": "gnosis-protocol-v1",
+      "category": "Prediction Market",
+      "est_usd_held": 490188.85,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xc2adda861f89bbb333c90c492cb837741916a225",
+      "protocol": "Homora V2",
+      "slug": "homora-v2",
+      "category": "Leveraged Farming",
+      "est_usd_held": 462190.13,
+      "signals": [
+        "farm"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xd3d13a578a53685b4ac36a1bab31912d2b2a2f36",
+      "protocol": "AUTOfinance",
+      "slug": "autofinance",
+      "category": "Yield",
+      "est_usd_held": 460612.59,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x386b76d9ca5f5fb150b6bfb35cf5379b22b26dd8",
+      "protocol": "Zircuit",
+      "slug": "zircuit",
+      "category": "Canonical Bridge",
+      "est_usd_held": 460105.79,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x470e8de2ebaef52014a47cb5e6af86884947f08c",
+      "protocol": "AUTOfinance",
+      "slug": "autofinance",
+      "category": "Yield",
+      "est_usd_held": 417876.7,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x0c30476f66034e11782938df8e4384970b6c9e8a",
+      "protocol": "Stake DAO Yield",
+      "slug": "stake-dao-yield",
+      "category": "Yield",
+      "est_usd_held": 412528.79,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x9b7dad79fc16106b47a3dab791f389c167e15eb0",
+      "protocol": "Homora V2",
+      "slug": "homora-v2",
+      "category": "Leveraged Farming",
+      "est_usd_held": 409499.91,
+      "signals": [
+        "farm"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x82ba8da44cd5261762e629dd5c605b17715727bd",
+      "protocol": "Frax Ether",
+      "slug": "frax-ether",
+      "category": "Liquid Staking",
+      "est_usd_held": 405641.79,
+      "signals": [
+        "staking"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x69be413d648ae00f0fbd9856f1355e22b36ee5e0",
+      "protocol": "KuCoin",
+      "slug": "kucoin",
+      "category": "CEX",
+      "est_usd_held": 403168.65,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x256c8919ce1ab0e33974cf6aa9c71561ef3017b6",
+      "protocol": "Across",
+      "slug": "across",
+      "category": "Cross Chain Bridge",
+      "est_usd_held": 400011.44,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x110daa3f3fac2a54bb508ac94f31f9df77057b29",
+      "protocol": "Binance CEX",
+      "slug": "binance-cex",
+      "category": "CEX",
+      "est_usd_held": 391997.26,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x1ce8aafb51e79f6bdc0ef2ebd6fd34b00620f6db",
+      "protocol": "diva",
+      "slug": "diva",
+      "category": "",
+      "est_usd_held": 389742.84,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x0120c2748545a4d9c875cddfb439f786d6f1b460",
+      "protocol": "JPEG Trading",
+      "slug": "jpeg-trading",
+      "category": "Risk Curators",
+      "est_usd_held": 387476.82,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xacd43e627e64355f1861cec6d3a6688b31a6f952",
+      "protocol": "Yearn Finance",
+      "slug": "yearn-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 380966.09,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x4971dd016127f390a3ef6b956ff944d0e2e1e462",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 371255.37,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x04bda0cf6ad025948af830e75228ed420b0e860d",
+      "protocol": "AUTOfinance",
+      "slug": "autofinance",
+      "category": "Yield",
+      "est_usd_held": 371164.92,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x74ad2f789ed583dbd141bbdafc673fe1f033718b",
+      "protocol": "Sentora Curator",
+      "slug": "sentora-curator",
+      "category": "Risk Curators",
+      "est_usd_held": 356374.73,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x958c41181182e76f221331b2755b77d9e1426a98",
+      "protocol": "Fake World Assets V2",
+      "slug": "fake-world-assets-v2",
+      "category": "Luck Games",
+      "est_usd_held": 352699.59,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xcd18eaa163733da39c232722cbc4e8940b1d8888",
+      "protocol": "Sablier Legacy",
+      "slug": "sablier-legacy",
+      "category": "Payments",
+      "est_usd_held": 351117.96,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xedb171c18ce90b633db442f2a6f72874093b49ef",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 341385.22,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x6a7efa964cf6d9ab3bc3c47ebddb853a8853c502",
+      "protocol": "Frax FPI",
+      "slug": "frax-fpi",
+      "category": "Algo-Stables",
+      "est_usd_held": 333033.15,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xa422c3018c46ba90a14acd14f96cb60616f5c91b",
+      "protocol": "NEMO Trading",
+      "slug": "nemo-trading",
+      "category": "Risk Curators",
+      "est_usd_held": 322834.12,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x781ba968d5cc0b40eb592d5c8a9a3a4000063885",
+      "protocol": "fx Protocol",
+      "slug": "fx-protocol",
+      "category": "Dual-Token Stablecoin",
+      "est_usd_held": 308268.56,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xe0a80d35bb6618cba260120b279d357978c42bce",
+      "protocol": "K3 Capital",
+      "slug": "k3-capital",
+      "category": "Risk Curators",
+      "est_usd_held": 308176.33,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x6d265c7dd8d76f25155f1a7687c693fdc1220d12",
+      "protocol": "Hyperlane",
+      "slug": "hyperlane",
+      "category": "Cross Chain Bridge",
+      "est_usd_held": 302361.79,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x6f400810b62df8e13fded51be75ff5393eaa841f",
+      "protocol": "Gnosis Protocol v1",
+      "slug": "gnosis-protocol-v1",
+      "category": "Prediction Market",
+      "est_usd_held": 293434.33,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xc0b5b49a3949ec4b520ef21bacfe16e3695f3b5d",
+      "protocol": "The Interfold",
+      "slug": "the-interfold",
+      "category": "Privacy",
+      "est_usd_held": 285099.95,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x5a753021ce28cbc5a7c51f732ba83873d673d8cc",
+      "protocol": "TrustSwap",
+      "slug": "trustswap",
+      "category": "Token Locker",
+      "est_usd_held": 276457.08,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x422f5accc812c396600010f224b320a743695f85",
+      "protocol": "Rumpel Labs",
+      "slug": "rumpel-labs",
+      "category": "Synthetics",
+      "est_usd_held": 272495.16,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x9ed15383940cc380faef0a75edace507cc775f22",
+      "protocol": "Nucleus",
+      "slug": "nucleus",
+      "category": "Yield Aggregator",
+      "est_usd_held": 259629.54,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x7223442cad8e9ca474fc40109ab981608f8c4273",
+      "protocol": "Veda",
+      "slug": "veda",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 258370.81,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xc3f279090a47e80990fe3a9c30d24cb117ef91a8",
+      "protocol": "AUTOfinance",
+      "slug": "autofinance",
+      "category": "Yield",
+      "est_usd_held": 249994.75,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xf81b08cb4669049049b9c2a38c7d27d480655bb3",
+      "protocol": "alphagrowth",
+      "slug": "alphagrowth",
+      "category": "Risk Curators",
+      "est_usd_held": 236190.94,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x9ca85572e6a3ebf24dedd195623f188735a5179f",
+      "protocol": "Yearn Finance",
+      "slug": "yearn-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 231669.7,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xaa0c3f5f7dfd688c6e646f66cd2a6b66acdbe434",
+      "protocol": "Frax",
+      "slug": "frax",
+      "category": "Algo-Stables",
+      "est_usd_held": 228798.24,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xdb25ca703181e7484a155dd612b06f57e12be5f0",
+      "protocol": "Yearn Finance",
+      "slug": "yearn-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 227477.93,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xf17d23136b4fead139f54fb766c8795faae09660",
+      "protocol": "Liquis",
+      "slug": "liquis",
+      "category": "Yield",
+      "est_usd_held": 227246.25,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x49d9fd20f1d61648fa9434a8c0c33174f5614eb8",
+      "protocol": "alphagrowth",
+      "slug": "alphagrowth",
+      "category": "Risk Curators",
+      "est_usd_held": 223883.01,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xd9632d09518d940e307580dd1d7b4abd22a77dd4",
+      "protocol": "PRDT",
+      "slug": "prdt",
+      "category": "Prediction Market",
+      "est_usd_held": 218826.78,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x397ff1542f962076d0bfe58ea045ffa2d347aca0",
+      "protocol": "Pendle V2",
+      "slug": "pendle-v2",
+      "category": "Yield",
+      "est_usd_held": 216008.77,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x7ff566e1d69deff32a7b244ae7276b9f90e9d0f6",
+      "protocol": "Yearn Finance",
+      "slug": "yearn-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 214851.42,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x8078198fc424986ae89ce4a910fc109587b6abf3",
+      "protocol": "Yearn Finance",
+      "slug": "yearn-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 202380.56,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x7cbcfc4f64be199ede6db1d916ddcdb69f666b57",
+      "protocol": "ZyFAI",
+      "slug": "zyfai",
+      "category": "AI Agents",
+      "est_usd_held": 197338.0,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x971e5b5d4baa5607863f3748febf287c7bf82618",
+      "protocol": "ether.fi Stake",
+      "slug": "ether.fi-stake",
+      "category": "Liquid Staking",
+      "est_usd_held": 197309.57,
+      "signals": [
+        "staking"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xc6625129c9df3314a4dd604845488f4ba62f9db8",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 195590.03,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x8e53d04644e9ab0412a8c6bd228c84da7664cfe3",
+      "protocol": "KPK",
+      "slug": "kpk",
+      "category": "Risk Curators",
+      "est_usd_held": 191112.62,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xca8711daf13d852ed2121e4be3894dae366039e4",
+      "protocol": "Veda",
+      "slug": "veda",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 185013.56,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xd166337499e176bbc38a1fbd113ab144e5bd2df7",
+      "protocol": "Saturn",
+      "slug": "saturn",
+      "category": "Stablecoin Wrapper",
+      "est_usd_held": 181116.55,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x3ba6930bac1630873f5fd206e293ca543fcea7a2",
+      "protocol": "Gauntlet",
+      "slug": "gauntlet",
+      "category": "Risk Curators",
+      "est_usd_held": 174773.69,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xe0e0e08a6a4b9dc7bd67bcb7aade5cf48157d444",
+      "protocol": "Ekubo",
+      "slug": "ekubo",
+      "category": "Dexs",
+      "est_usd_held": 174009.25,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x8306300ffd616049fd7e4b0354a64da835c1a81c",
+      "protocol": "Frax Ether",
+      "slug": "frax-ether",
+      "category": "Liquid Staking",
+      "est_usd_held": 172013.95,
+      "signals": [
+        "staking"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xc3d03e4f041fd4cd388c549ee2a29a9e5075882f",
+      "protocol": "OnX Finance",
+      "slug": "onx-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 162211.55,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x83f798e925bcd4017eb265844fddabb448f1707d",
+      "protocol": "Curve DEX",
+      "slug": "curve-dex",
+      "category": "Dexs",
+      "est_usd_held": 158934.56,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x597ad1e0c13bfe8025993d9e79c69e1c0233522e",
+      "protocol": "Yearn Finance",
+      "slug": "yearn-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 145950.83,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x475d3eb031d250070b63fa145f0fcfc5d97c304a",
+      "protocol": "Rumpel Labs",
+      "slug": "rumpel-labs",
+      "category": "Synthetics",
+      "est_usd_held": 136429.2,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x313603fa690301b0caeef8069c065862f9162162",
+      "protocol": "K3 Capital",
+      "slug": "k3-capital",
+      "category": "Risk Curators",
+      "est_usd_held": 135494.23,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xfceaaaeb8d564a9d0e71ef36f027b9d162bc334e",
+      "protocol": "Wan Bridge",
+      "slug": "wan-bridge",
+      "category": "Bridge",
+      "est_usd_held": 132141.7,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x2f08119c6f07c006695e079aafc638b8789faf18",
+      "protocol": "Yearn Finance",
+      "slug": "yearn-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 129703.46,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xba4cfe5741b357fa371b506e5db0774abfecf8fc",
+      "protocol": "Vesper V1",
+      "slug": "vesper-v1",
+      "category": "Yield Aggregator",
+      "est_usd_held": 128194.06,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x6de5bdc580f55bc9dacafcb67b91674040a247e3",
+      "protocol": "ZKSwap",
+      "slug": "zkswap",
+      "category": "Chain",
+      "est_usd_held": 126879.34,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x08c6f91e2b681faf5e17227f2a44c307b3c1364c",
+      "protocol": "Veda",
+      "slug": "veda",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 123993.9,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x131fb74c6fede6d6710ff224e07ce0ed8123f144",
+      "protocol": "InsureDAO",
+      "slug": "insuredao",
+      "category": "Insurance",
+      "est_usd_held": 122077.61,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xacbbe1d537bda855797776f969612df7bbb98215",
+      "protocol": "Sherlock",
+      "slug": "sherlock",
+      "category": "Insurance",
+      "est_usd_held": 121378.39,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xe846ca062ab869b66ae8dcd811973f628ba82eaf",
+      "protocol": "K3 Capital",
+      "slug": "k3-capital",
+      "category": "Risk Curators",
+      "est_usd_held": 116631.79,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x97c4adc5d28a86f9470c70dd91dc6cc2f20d2d4d",
+      "protocol": "Frax",
+      "slug": "frax",
+      "category": "Algo-Stables",
+      "est_usd_held": 115339.73,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xe82906b6b1b04f631d126c974af57a3a7b6a99d9",
+      "protocol": "Clipper",
+      "slug": "clipper",
+      "category": "Dexs",
+      "est_usd_held": 115053.78,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x5f46d540b6ed704c3c8789105f30e075aa900726",
+      "protocol": "Veda",
+      "slug": "veda",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 114437.97,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x19d0d8e6294b7a04a2733fe433444704b791939a",
+      "protocol": "Rumpel Labs",
+      "slug": "rumpel-labs",
+      "category": "Synthetics",
+      "est_usd_held": 112493.58,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xb40eed68d7d6b3b6d6f4e93de6239b7c53efc786",
+      "protocol": "APX Bridge",
+      "slug": "apx-bridge",
+      "category": "Bridge",
+      "est_usd_held": 111921.62,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xa877d5bb0274dccba8556154a30e1ca4021a275f",
+      "protocol": "KPK",
+      "slug": "kpk",
+      "category": "Risk Curators",
+      "est_usd_held": 111741.53,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xd8b27cf359b7d15710a5be299af6e7bf904984c2",
+      "protocol": "K3 Capital",
+      "slug": "k3-capital",
+      "category": "Risk Curators",
+      "est_usd_held": 110638.18,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x8245fd9ae99a482dfe76576dd4298f799c041d61",
+      "protocol": "Lagoon",
+      "slug": "lagoon",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 110374.13,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x036676389e48133b63a802f8635ad39e752d375d",
+      "protocol": "Kelp",
+      "slug": "kelp",
+      "category": "Liquid Restaking",
+      "est_usd_held": 110299.01,
+      "signals": [
+        "staking"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xe1886be2ba8b2496c2044a77516f63a734193082",
+      "protocol": "Re",
+      "slug": "re",
+      "category": "RWA",
+      "est_usd_held": 109855.8,
+      "signals": [
+        "rwa"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xee9801669c6138e84bd50deb500827b776777d28",
+      "protocol": "O3 Swap",
+      "slug": "o3-swap",
+      "category": "Cross Chain Bridge",
+      "est_usd_held": 99255.51,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x0865a889183039689034da55c1fd12af5083eabf",
+      "protocol": "Sherlock",
+      "slug": "sherlock",
+      "category": "Insurance",
+      "est_usd_held": 96199.92,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xcaae49fb7f74ccfbe8a05e6104b01c097a78789f",
+      "protocol": "Sentora Curator",
+      "slug": "sentora-curator",
+      "category": "Risk Curators",
+      "est_usd_held": 95651.16,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x5bc5ec5130f66f13d5c21ac6811a7e624ed3c7c6",
+      "protocol": "entities",
+      "slug": "entities",
+      "category": "",
+      "est_usd_held": 95137.66,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x38b86004842d3fa4596f0b7a0b53de90745ab654",
+      "protocol": "Swell Earn",
+      "slug": "swell-earn",
+      "category": "Yield Aggregator",
+      "est_usd_held": 93792.09,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x593ccca4c4bf58b7526a4c164ceef4003c6388db",
+      "protocol": "Nucleus",
+      "slug": "nucleus",
+      "category": "Yield Aggregator",
+      "est_usd_held": 92708.98,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xd4e7a6e2d03e4e48dfc27dd3f46df1c176647e38",
+      "protocol": "AUTOfinance",
+      "slug": "autofinance",
+      "category": "Yield",
+      "est_usd_held": 92287.36,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xd0a7a8b98957b9cd3cfb9c0425abe44551158e9e",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 87295.17,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0xb17640796e4c27a39af51887aff3f8dc0daf9567",
+      "protocol": "Stake DAO Yield",
+      "slug": "stake-dao-yield",
+      "category": "Yield",
+      "est_usd_held": 86325.91,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x042b32ac6b453485e357938bdc38e0340d4b9276",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 85807.95,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x795065dcc9f64b5614c407a6efdc400da6221fb0",
+      "protocol": "AUTOfinance",
+      "slug": "autofinance",
+      "category": "Yield",
+      "est_usd_held": 83898.33,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x76bf2d1e6dfda645c0c17440b17eccc181dfc351",
+      "protocol": "Veno Finance",
+      "slug": "veno-finance",
+      "category": "Liquid Staking",
+      "est_usd_held": 82754.91,
+      "signals": [
+        "staking"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xe25397734a184053cf382e5c4e32ca7ef8335f31",
+      "protocol": "entities",
+      "slug": "entities",
+      "category": "",
+      "est_usd_held": 81648.81,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0xbbe0de9757f93e3306adbfebe906ab285edd13da",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 81331.07,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x9fb9a33956351cf4fa040f65a13b835a3c8764e3",
+      "protocol": "Multichain",
+      "slug": "multichain",
+      "category": "Bridge",
+      "est_usd_held": 80827.37,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x4265f5d6c0cf127d733eefa16d66d0df4b650d53",
+      "protocol": "Elixir",
+      "slug": "elixir",
+      "category": "Yield",
+      "est_usd_held": 78769.63,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xd1c117319b3595fbc39b471ab1fd485629eb05f2",
+      "protocol": "Alchemix V2",
+      "slug": "alchemix-v2",
+      "category": "Synthetics",
+      "est_usd_held": 74084.03,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x7cb60446d7635c68edf1c568cac74a1f98c1cfa4",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 72417.22,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xa345dcb63f984ed1c6d1a8901e0cdbd13b2b4d19",
+      "protocol": "Binance CEX",
+      "slug": "binance-cex",
+      "category": "CEX",
+      "est_usd_held": 71417.34,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x16770d642e882e1769ce4ac8612b8bc0601506fc",
+      "protocol": "diva",
+      "slug": "diva",
+      "category": "",
+      "est_usd_held": 71409.9,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x7f50786a0b15723d741727882ee99a0bf34e3466",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 70399.53,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x28ce95124fb0d5febe6ab258072848f5fe1010ec",
+      "protocol": "xToken",
+      "slug": "xtoken",
+      "category": "Liquidity Manager",
+      "est_usd_held": 66725.02,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xea9c5a2717d5ab75afaac340151e73a7e37d99a7",
+      "protocol": "APY Finance",
+      "slug": "apy-finance",
+      "category": "Yield",
+      "est_usd_held": 65821.84,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x9fe9bb6b66958f2271c4b0ad23f6e8dda8c221be",
+      "protocol": "Delta Financial",
+      "slug": "delta-financial",
+      "category": "Options",
+      "est_usd_held": 65279.44,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x47f3e6c1ef0cbe69502167095b592e61de108baa",
+      "protocol": "OnX Finance",
+      "slug": "onx-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 65183.84,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x36e2fcccc59e5747ff63a03ea2e5c0c2c14911e7",
+      "protocol": "OnX Finance",
+      "slug": "onx-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 64533.34,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x69af81e73a73b40adf4f3d4223cd9b1ece623074",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 61396.66,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x55d31f68975e446a40a2d02ffa4b0e1bfb233c2f",
+      "protocol": "Tokenlon AMM",
+      "slug": "tokenlon-amm",
+      "category": "Dexs",
+      "est_usd_held": 60384.56,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xe7ea85080426e69388ac444b72b6c4c5409d29fc",
+      "protocol": "Sentora Curator",
+      "slug": "sentora-curator",
+      "category": "Risk Curators",
+      "est_usd_held": 59945.11,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xf3e621395fc714b90da337aa9108771597b4e696",
+      "protocol": "Turtle Club",
+      "slug": "turtle-club",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 58965.25,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xa2b04f8133fc25887a436812eae384e32a8a84f2",
+      "protocol": "CVI Finance",
+      "slug": "cvi-finance",
+      "category": "Synthetics",
+      "est_usd_held": 58493.58,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x6c3ea9036406852006290770bedfcaba0e23a0e8",
+      "protocol": "Spark Liquidity Layer",
+      "slug": "spark-liquidity-layer",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 58477.76,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xcffdded873554f362ac02f8fb1f02e5ada10516f",
+      "protocol": "Homora V2",
+      "slug": "homora-v2",
+      "category": "Leveraged Farming",
+      "est_usd_held": 55636.01,
+      "signals": [
+        "farm"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x8301ae4fc9c624d1d396cbdaa1ed877821d7c511",
+      "protocol": "Bent Finance",
+      "slug": "bent-finance",
+      "category": "Yield",
+      "est_usd_held": 55590.02,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x2e81ec0b8b4022fac83a21b2f2b4b8f5ed744d70",
+      "protocol": "Homora V2",
+      "slug": "homora-v2",
+      "category": "Leveraged Farming",
+      "est_usd_held": 54330.76,
+      "signals": [
+        "farm"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x352180974c71f84a934953cf49c4e538a6f9c997",
+      "protocol": "Veda",
+      "slug": "veda",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 53861.6,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x716fbc68e0c761684d9280484243ff094cc5ffab",
+      "protocol": "Velora",
+      "slug": "velora",
+      "category": "DEX Aggregator",
+      "est_usd_held": 53080.97,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x77fba179c79de5b7653f68b5039af940ada60ce0",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 52005.89,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x09aa30b182488f769a9824f15e6ce58591da4781",
+      "protocol": "Spark Liquidity Layer",
+      "slug": "spark-liquidity-layer",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 51622.24,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xc1e088fc1323b20bcbee9bd1b9fc9546db5624c5",
+      "protocol": "Beanstalk",
+      "slug": "beanstalk",
+      "category": "Algo-Stables",
+      "est_usd_held": 48764.37,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x83599937c2c9bea0e0e8ac096c6f32e86486b410",
+      "protocol": "ether.fi Liquid",
+      "slug": "ether.fi-liquid",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 48719.19,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x2fdbadf3c4d5a8666bc06645b8358ab803996e28",
+      "protocol": "Homora V2",
+      "slug": "homora-v2",
+      "category": "Leveraged Farming",
+      "est_usd_held": 48364.95,
+      "signals": [
+        "farm"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x2791bca1f2de4661ed88a30c99a7a9449aa84174",
+      "protocol": "Symbiosis",
+      "slug": "symbiosis",
+      "category": "Cross Chain Bridge",
+      "est_usd_held": 47137.31,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x8b4334d4812c530574bd4f2763fcd22de94a969b",
+      "protocol": "AUTOfinance",
+      "slug": "autofinance",
+      "category": "Yield",
+      "est_usd_held": 47056.05,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xbafa44efe7901e04e39dad13167d089c559c1138",
+      "protocol": "Frax Ether",
+      "slug": "frax-ether",
+      "category": "Liquid Staking",
+      "est_usd_held": 46030.04,
+      "signals": [
+        "staking"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x0a36f9565c6fb862509ad8d148941968344a55d8",
+      "protocol": "SandClock",
+      "slug": "sandclock",
+      "category": "Yield",
+      "est_usd_held": 45671.68,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x9e405601b645d3484baeecf17bbf7ad87680f6e8",
+      "protocol": "Gauntlet",
+      "slug": "gauntlet",
+      "category": "Risk Curators",
+      "est_usd_held": 44578.37,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x8dac80ce96f69f9762bc450faa4d7fbd5891ae18",
+      "protocol": "KuCoin",
+      "slug": "kucoin",
+      "category": "CEX",
+      "est_usd_held": 44388.79,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xfcf8eda095e37a41e002e266daad7efc1579bc0a",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 43190.99,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x088ee5007c98a9677165d78dd2109ae4a3d04d0c",
+      "protocol": "OnX Finance",
+      "slug": "onx-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 42986.35,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x1676d23711186076fa74aa53511dda750a1f0d9a",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 42748.6,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x96ea6af74af09522fcb4c28c269c26f59a31ced6",
+      "protocol": "Yearn Finance",
+      "slug": "yearn-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 42090.18,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xbc0f3b23930fff9f4894914bd745ababa9588265",
+      "protocol": "Veda",
+      "slug": "veda",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 41744.82,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x68025a4615407993a680102b08a23a61d11c657c",
+      "protocol": "Origin ARM",
+      "slug": "origin-arm",
+      "category": "Yield",
+      "est_usd_held": 41237.47,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xce84867c3c02b05dc570d0135103d3fb9cc19433",
+      "protocol": "AUTOfinance",
+      "slug": "autofinance",
+      "category": "Yield",
+      "est_usd_held": 41103.18,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x468c34703f6c648ccf39dbab11305d17c70ba011",
+      "protocol": "ether.fi Stake",
+      "slug": "ether.fi-stake",
+      "category": "Liquid Staking",
+      "est_usd_held": 40598.88,
+      "signals": [
+        "staking"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x7355efc63ae731f584380a9838292c7046c1e433",
+      "protocol": "Across",
+      "slug": "across",
+      "category": "Cross Chain Bridge",
+      "est_usd_held": 40103.94,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x98585dfc8d9e7d48f0b1ae47ce33332cf4237d96",
+      "protocol": "Synapse Cross Chain Bridge",
+      "slug": "synapse-cross-chain-bridge",
+      "category": "Cross Chain Bridge",
+      "est_usd_held": 40000.0,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xbc10c4f7b9fe0b305e8639b04c536633a3db7065",
+      "protocol": "Stake DAO Yield",
+      "slug": "stake-dao-yield",
+      "category": "Yield",
+      "est_usd_held": 39779.89,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x9e3a7026e5767f2d7ff5e83b0ed011005f45a170",
+      "protocol": "Origin ARM",
+      "slug": "origin-arm",
+      "category": "Yield",
+      "est_usd_held": 38994.59,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x39254033945aa2e4809cc2977e7087bee48bd7ab",
+      "protocol": "Origin Ether",
+      "slug": "origin-ether",
+      "category": "Liquid Staking",
+      "est_usd_held": 37531.51,
+      "signals": [
+        "staking"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x5dd8bfa6c5c68d05d25ef6143e05c11e26c4cdb7",
+      "protocol": "YO Protocol",
+      "slug": "yo-protocol",
+      "category": "Yield Aggregator",
+      "est_usd_held": 37168.04,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xc76225124f3caab07f609b1d147a31de43926cd6",
+      "protocol": "Homora V2",
+      "slug": "homora-v2",
+      "category": "Leveraged Farming",
+      "est_usd_held": 35688.35,
+      "signals": [
+        "farm"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xdbd87325d7b1189dcc9255c4926076ff4a96a271",
+      "protocol": "Sentora Curator",
+      "slug": "sentora-curator",
+      "category": "Risk Curators",
+      "est_usd_held": 35519.49,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xb09f761cb13baca8ec087ac476647361b6314f98",
+      "protocol": "Lagoon",
+      "slug": "lagoon",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 35443.96,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xf8fde8a259a3698902c88bdb1e13ff28cd7f6f09",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 35284.43,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xeacadc656c9394fb09af25aebc0897fdffe484a1",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 35041.17,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x37d19d1c4e1fa9dc47bd1ea12f742a0887eda74a",
+      "protocol": "Yearn Finance",
+      "slug": "yearn-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 34862.05,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xd3541ad19c9523c268ede8792310867c57be39e4",
+      "protocol": "Primitive",
+      "slug": "primitive",
+      "category": "Dexs",
+      "est_usd_held": 34527.22,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x31503dcb60119a812fee820bb7042752019f2355",
+      "protocol": "OnX Finance",
+      "slug": "onx-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 34083.26,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x81fbef4704776cc5bba0a5df3a90056d2c6900b3",
+      "protocol": "Homora V2",
+      "slug": "homora-v2",
+      "category": "Leveraged Farming",
+      "est_usd_held": 33856.77,
+      "signals": [
+        "farm"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x43ae24960e5534731fc831386c07755a2dc33d47",
+      "protocol": "AUTOfinance",
+      "slug": "autofinance",
+      "category": "Yield",
+      "est_usd_held": 33770.95,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x82a91a0d599a45d8e9af781d67f695d7c72869bd",
+      "protocol": "SPOT Cash",
+      "slug": "spot-cash",
+      "category": "Algo-Stables",
+      "est_usd_held": 33555.1,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xe1ce9af672f8854845e5474400b6ddc7ae458a10",
+      "protocol": "K3 Capital",
+      "slug": "k3-capital",
+      "category": "Risk Curators",
+      "est_usd_held": 33456.13,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x126d4dbf752aaf61f3eaada24ab0db84fecf6891",
+      "protocol": "ether.fi Stake",
+      "slug": "ether.fi-stake",
+      "category": "Liquid Staking",
+      "est_usd_held": 32828.33,
+      "signals": [
+        "staking"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xe1573b9d29e2183b1af0e743dc2754979a40d237",
+      "protocol": "Frax",
+      "slug": "frax",
+      "category": "Algo-Stables",
+      "est_usd_held": 32762.76,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x58b6a8a3302369daec383334672404ee733ab239",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 32600.5,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x940750a267c64f3bbce31b948b67cd168f0843fa",
+      "protocol": "Rumpel Labs",
+      "slug": "rumpel-labs",
+      "category": "Synthetics",
+      "est_usd_held": 32479.61,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x8c1bed5b9a0928467c9b1341da1d7bd5e10b6549",
+      "protocol": "Liquid Collective",
+      "slug": "liquid-collective",
+      "category": "Liquid Staking",
+      "est_usd_held": 32346.14,
+      "signals": [
+        "staking"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x3da1313ae46132a397d90d95b1424a9a7e3e0fce",
+      "protocol": "Homora V2",
+      "slug": "homora-v2",
+      "category": "Leveraged Farming",
+      "est_usd_held": 32070.51,
+      "signals": [
+        "farm"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x51c2cef9efa48e08557a361b52db34061c025a1b",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 32049.45,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x02b758ce469af940c57a42ad1de5d404122bc283",
+      "protocol": "DotOracle",
+      "slug": "dotoracle",
+      "category": "Bridge",
+      "est_usd_held": 31805.23,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xb95bd0793bcc5524af358ffaae3e38c3903c7626",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 31493.97,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0xf930ebbd05ef8b25b1797b9b2109ddc9b0d43063",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 31411.52,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x84ca8bc7997272c7cfb4d0cd3d55cd942b3c9419",
+      "protocol": "Gnosis Protocol v1",
+      "slug": "gnosis-protocol-v1",
+      "category": "Prediction Market",
+      "est_usd_held": 31367.44,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x593f39a4ba26a9c8ed2128ac95d109e8e403c485",
+      "protocol": "Velora",
+      "slug": "velora",
+      "category": "DEX Aggregator",
+      "est_usd_held": 30283.76,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x3f0c3e32bb166901acd0abc9452a3f0c5b8b2c9d",
+      "protocol": "ELYFI",
+      "slug": "elyfi",
+      "category": "RWA",
+      "est_usd_held": 30080.75,
+      "signals": [
+        "rwa"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xb208dec45edbd1179d9e275c5d459e6282d606ea",
+      "protocol": "Wasabix",
+      "slug": "wasabix",
+      "category": "Yield",
+      "est_usd_held": 29837.72,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x9d1233cc46795e94029fda81aaadc1455d510f15",
+      "protocol": "Zai Finance",
+      "slug": "zai-finance",
+      "category": "Algo-Stables",
+      "est_usd_held": 29763.12,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xaea97b739dcd6f5b586586cb7a538d60ba96a757",
+      "protocol": "entities",
+      "slug": "entities",
+      "category": "",
+      "est_usd_held": 29555.2,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0xf89f49e21a2bd1fb24332462cb21dc1378aa25e1",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 29454.94,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0xa5adc5484f9997fbf7d405b9aa62a7d88883c345",
+      "protocol": "Balmy",
+      "slug": "balmy",
+      "category": "DCA Tools",
+      "est_usd_held": 29238.53,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x383518188c0c6d7730d91b2c03a03c837814a899",
+      "protocol": "AUTOfinance",
+      "slug": "autofinance",
+      "category": "Yield",
+      "est_usd_held": 28970.89,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x3f4d749675b3e48bccd932033808a7079328eb48",
+      "protocol": "SuperRare",
+      "slug": "superrare",
+      "category": "NFT Marketplace",
+      "est_usd_held": 28795.83,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x290a6a7460b308ee3f19023d2d00de604bcf5b42",
+      "protocol": "Uniswap V3",
+      "slug": "uniswap-v3",
+      "category": "Dexs",
+      "est_usd_held": 28628.84,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x7c280dbdef569e96c7919251bd2b0edf0734c5a8",
+      "protocol": "K3 Capital",
+      "slug": "k3-capital",
+      "category": "Risk Curators",
+      "est_usd_held": 28581.6,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x6c8550167bbd06d4610a6a443ecbed84bd1accd6",
+      "protocol": "Bracket LST",
+      "slug": "bracket-lst",
+      "category": "Liquid Staking",
+      "est_usd_held": 28547.22,
+      "signals": [
+        "staking"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x4c83a7f819a5c37d64b4c5a2f8238ea082fa1f4e",
+      "protocol": "Uniswap V3",
+      "slug": "uniswap-v3",
+      "category": "Dexs",
+      "est_usd_held": 28468.99,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x944d749017053e0d37ec206c9898716a21e0b2e2",
+      "protocol": "Yearn Finance",
+      "slug": "yearn-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 26902.41,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xd1074e0ae85610ddba0147e29ebe0d8e5873a000",
+      "protocol": "Veda",
+      "slug": "veda",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 26597.68,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xb76e40277b79b78dfa954cbec863d0e4fd0656ca",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 26485.46,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0xdfc14d2af169b0d36c4eff567ada9b2e0cae044f",
+      "protocol": "Homora V2",
+      "slug": "homora-v2",
+      "category": "Leveraged Farming",
+      "est_usd_held": 26004.04,
+      "signals": [
+        "farm"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xea1a6307d9b18f8d1cbf1c3dd6aad8416c06a221",
+      "protocol": "Veda",
+      "slug": "veda",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 25737.33,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x3b484b82567a09e2588a13d54d032153f0c0aee0",
+      "protocol": "The Open DAO SOS",
+      "slug": "the-open-dao-sos",
+      "category": "Services",
+      "est_usd_held": 25471.9,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x63fe55b3fe3f74b42840788cfbe6229869590f83",
+      "protocol": "fx Protocol",
+      "slug": "fx-protocol",
+      "category": "Dual-Token Stablecoin",
+      "est_usd_held": 25020.91,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xceda2d856238aa0d12f6329de20b9115f07c366d",
+      "protocol": "Origin ARM",
+      "slug": "origin-arm",
+      "category": "Yield",
+      "est_usd_held": 22022.96,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x37922c69b08babcceae735a31235c81f1d1e8e43",
+      "protocol": "Pendle V2",
+      "slug": "pendle-v2",
+      "category": "Yield",
+      "est_usd_held": 21844.24,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xbd7c6d2ede836b6b27c461799c4e9ecb8f4e8a66",
+      "protocol": "Charm Finance V1",
+      "slug": "charm-finance-v1",
+      "category": "Liquidity Manager",
+      "est_usd_held": 21617.5,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x1ee312a6d5fe7b4b8c25f0a32fca6391209ebebf",
+      "protocol": "CVI Finance",
+      "slug": "cvi-finance",
+      "category": "Synthetics",
+      "est_usd_held": 21556.11,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xd75c669b3da058cf589bf0076fdaceda40380c4d",
+      "protocol": "Olive Network",
+      "slug": "olive-network",
+      "category": "Farm",
+      "est_usd_held": 21214.0,
+      "signals": [
+        "farm"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xc62d0265adce0719373661fff26d93980f5e6fc0",
+      "protocol": "Balmy",
+      "slug": "balmy",
+      "category": "DCA Tools",
+      "est_usd_held": 21059.85,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xd22fff18b5e25ef1f07f8e194b89966652d44f5b",
+      "protocol": "BTCD",
+      "slug": "btcd",
+      "category": "Yield",
+      "est_usd_held": 20948.25,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x8092ca384d44260ea4feaf7457b629b8dc6f88f0",
+      "protocol": "Lagoon",
+      "slug": "lagoon",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 20531.31,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xd065f89b0d379cce0bc375f8dafde01fb9af6f5a",
+      "protocol": "Gauntlet",
+      "slug": "gauntlet",
+      "category": "Risk Curators",
+      "est_usd_held": 20206.8,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x0d0d65e7a7db277d3e0f5e1676325e75f3340455",
+      "protocol": "Homora V2",
+      "slug": "homora-v2",
+      "category": "Leveraged Farming",
+      "est_usd_held": 19883.18,
+      "signals": [
+        "farm"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x523732d31b4432bcdd4baad108f7ebe54ad478b0",
+      "protocol": "KPK",
+      "slug": "kpk",
+      "category": "Risk Curators",
+      "est_usd_held": 19755.03,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x3835a58ca93cdb5f912519ad366826ac9a752510",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 19425.27,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x0c969cec0729487d264716e55f232b404299032c",
+      "protocol": "Rumpel Labs",
+      "slug": "rumpel-labs",
+      "category": "Synthetics",
+      "est_usd_held": 18956.63,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x0b75e167f8a37179b7044414ee43e94cabeaa2fa",
+      "protocol": "Mitosis",
+      "slug": "mitosis",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 18914.52,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x9c0823d3a1172f9ddf672d438dec79c39a64f448",
+      "protocol": "ether.fi Stake",
+      "slug": "ether.fi-stake",
+      "category": "Liquid Staking",
+      "est_usd_held": 18122.82,
+      "signals": [
+        "staking"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xe6354ed5bc4b393a5aad09f21c46e101e692d447",
+      "protocol": "Curve DEX",
+      "slug": "curve-dex",
+      "category": "Dexs",
+      "est_usd_held": 17799.03,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xcd69123b3fbbfc666e1f6a501da27b564c00de54",
+      "protocol": "RockawayX",
+      "slug": "rockawayx",
+      "category": "Risk Curators",
+      "est_usd_held": 17767.06,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x5fa464cefe8901d66c09b85d5fcdc55b3738c688",
+      "protocol": "AUTOfinance",
+      "slug": "autofinance",
+      "category": "Yield",
+      "est_usd_held": 17764.27,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x2e9d63788249371f1dfc918a52f8d799f4a38c94",
+      "protocol": "AUTOfinance",
+      "slug": "autofinance",
+      "category": "Yield",
+      "est_usd_held": 17705.0,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xcc8fa225d80b9c7d42f96e9570156c65d6caaa25",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 17485.38,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x328646cdfbad730432620d845b8f5a2f7d786c01",
+      "protocol": "K3 Capital",
+      "slug": "k3-capital",
+      "category": "Risk Curators",
+      "est_usd_held": 17413.75,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xa32523371390b0cc4e11f6bb236ecf4c2cdea101",
+      "protocol": "evolutionland",
+      "slug": "evolutionland",
+      "category": "",
+      "est_usd_held": 16954.24,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0xd94a9fbae86e662350ffebb352f70c3cbeb9e96e",
+      "protocol": "Olive Network",
+      "slug": "olive-network",
+      "category": "Farm",
+      "est_usd_held": 16836.05,
+      "signals": [
+        "farm"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x5da07af8913a4eaf09e5f569c20138b658906c17",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 16824.12,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x9b577e849b128ee1a69144b218e809b8bb98c35d",
+      "protocol": "NAOS Finance",
+      "slug": "naos-finance",
+      "category": "RWA",
+      "est_usd_held": 16600.28,
+      "signals": [
+        "rwa"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x629c759d1e83efbf63d84eb3868b564d9521c129",
+      "protocol": "Yearn Finance",
+      "slug": "yearn-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 16590.05,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x21c5918ccb42d20a2368bdca8feda0399ebfd2f6",
+      "protocol": "Gro",
+      "slug": "gro",
+      "category": "Yield",
+      "est_usd_held": 16520.49,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xbbcf169ee191a1ba7371f30a1c344bfc498b29cf",
+      "protocol": "Pickle",
+      "slug": "pickle",
+      "category": "Yield Aggregator",
+      "est_usd_held": 16379.06,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "3"
+    },
+    {
+      "address": "0xa41d2f8ee4f47d3b860a149765a7df8c3287b7f0",
+      "protocol": "Syncus",
+      "slug": "syncus",
+      "category": "Reserve Currency",
+      "est_usd_held": 15960.26,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x6731a6a2586a0d555dcff7eb4d8fb7444bdfde2a",
+      "protocol": "Bella Protocol",
+      "slug": "bella-protocol",
+      "category": "Yield",
+      "est_usd_held": 15468.25,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x25f8087ead173b73d6e8b84329989a8eea16cf73",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 15341.88,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x6c28aef8977c9b773996d0e8376d2ee379446f2f",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 15162.27,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x67b66c99d3eb37fa76aa3ed1ff33e8e39f0b9c7a",
+      "protocol": "Homora V2",
+      "slug": "homora-v2",
+      "category": "Leveraged Farming",
+      "est_usd_held": 14791.57,
+      "signals": [
+        "farm"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x792b18ec0d39093f10f8b34676e2f8669a495e9b",
+      "protocol": "PRDT",
+      "slug": "prdt",
+      "category": "Prediction Market",
+      "est_usd_held": 14157.34,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x0d8a21f2ea15269b7470c347083ee1f85e6a723b",
+      "protocol": "Pendle V2",
+      "slug": "pendle-v2",
+      "category": "Yield",
+      "est_usd_held": 14014.7,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x2b9dc65253c035eb21778cb3898eab5a0ada0cce",
+      "protocol": "Swarm Markets",
+      "slug": "swarm-markets",
+      "category": "Dexs",
+      "est_usd_held": 13818.09,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x91a6194f1278f6cf25ae51b604029075695a74e5",
+      "protocol": "SandClock",
+      "slug": "sandclock",
+      "category": "Yield",
+      "est_usd_held": 13348.3,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x2fc52c61fb0c03489649311989ce2689d93dc1a2",
+      "protocol": "Keep3r Network",
+      "slug": "keep3r-network",
+      "category": "Derivatives",
+      "est_usd_held": 13188.57,
+      "signals": [
+        "derivative"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xd41fdb03ba84762dd66a0af1a6c8540ff1ba5dfb",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 13052.25,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x67fadbd9bf8899d7c578db22d7af5e2e500e13e5",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 12996.45,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x502b965d3d51d4fd531e6a1c1fa9bfa50337ba55",
+      "protocol": "SingularityDAO",
+      "slug": "singularitydao",
+      "category": "Yield",
+      "est_usd_held": 12918.96,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xba2e7fed597fd0e3e70f5130bcdbbfe06bb94fe1",
+      "protocol": "Yearn Finance",
+      "slug": "yearn-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 12914.12,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x4c2e59d098df7b6cbae0848d66de2f8a4889b9c3",
+      "protocol": "FODL Finance",
+      "slug": "fodl-finance",
+      "category": "Leveraged Farming",
+      "est_usd_held": 12873.26,
+      "signals": [
+        "farm"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xe1b4d34e8754600962cd944b535180bd758e6c2e",
+      "protocol": "K3 Capital",
+      "slug": "k3-capital",
+      "category": "Risk Curators",
+      "est_usd_held": 12828.81,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xa4fc358455febe425536fd1878be67ffdbdec59a",
+      "protocol": "Sablier Legacy",
+      "slug": "sablier-legacy",
+      "category": "Payments",
+      "est_usd_held": 11895.4,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xdf410ad448a0f7165181fbdb32f8896f4a0d9449",
+      "protocol": "zk.money",
+      "slug": "zk.money",
+      "category": "Privacy",
+      "est_usd_held": 11767.02,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x571f39d351513146248acafa9d0509319a327c4d",
+      "protocol": "Hats.V1",
+      "slug": "hats.v1",
+      "category": "Bug Bounty",
+      "est_usd_held": 11724.02,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x24959f75d7bda1884f1ec9861f644821ce233c7d",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 11531.18,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x86ca569eef865f255e10d91e1c7b094a1737eeae",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 11470.67,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0xe8e8041cb5e3158a0829a19e014ca1cf91098554",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 11309.43,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x626e8036deb333b408be468f951bdb42433cbf18",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 11230.63,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x720cd16b011b987da3518fbf38c3071d4f0d1495",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 11000.0,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xaf988aff99d3d0cb870812c325c588d8d8cb7de8",
+      "protocol": "Keep3r Network",
+      "slug": "keep3r-network",
+      "category": "Derivatives",
+      "est_usd_held": 10953.69,
+      "signals": [
+        "derivative"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x3472a5a71965499acd81997a54bba8d852c6e53d",
+      "protocol": "Across",
+      "slug": "across",
+      "category": "Cross Chain Bridge",
+      "est_usd_held": 10840.07,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x04bc0ab673d88ae9dbc9da2380cb6b79c4bca9ae",
+      "protocol": "Curve DEX",
+      "slug": "curve-dex",
+      "category": "Dexs",
+      "est_usd_held": 10820.44,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x83e6f1e41cdd28eaceb20cb649155049fac3d5aa",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 10740.0,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x66761fa41377003622aee3c7675fc7b5c1c2fac5",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 10712.83,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x4fe83213d56308330ec302a8bd641f1d0113a4cc",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 10604.36,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x20d2c17d1928ef4290bf17f922a10eaa2770bf43",
+      "protocol": "NFT20",
+      "slug": "nft20",
+      "category": "NFT Marketplace",
+      "est_usd_held": 10596.02,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x6fc13eace26590b80cccab1ba5d51890577d83b2",
+      "protocol": "Umbrella Network",
+      "slug": "umbrella-network",
+      "category": "Oracle",
+      "est_usd_held": 10475.4,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xfd0a40bc83c5fae4203dec7e5929b446b07d1c76",
+      "protocol": "Frax",
+      "slug": "frax",
+      "category": "Algo-Stables",
+      "est_usd_held": 10364.59,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xd1d2eb1b1e90b638588728b4130137d262c87cae",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 10216.29,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x5caf454ba92e6f2c929df14667ee360ed9fd5b26",
+      "protocol": "Dev Protocol",
+      "slug": "dev-protocol",
+      "category": "Yield",
+      "est_usd_held": 10000.0,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xb14b9464b52f502b0edf51ba3a529bc63706b458",
+      "protocol": "EthicHub",
+      "slug": "ethichub",
+      "category": "RWA",
+      "est_usd_held": 9942.46,
+      "signals": [
+        "rwa"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xb62132e35a6c13ee1ee0f84dc5d40bad8d815206",
+      "protocol": "Nexo",
+      "slug": "nexo",
+      "category": "CEX",
+      "est_usd_held": 9929.18,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xc803737d3e12cc4034dde0b2457684322100ac38",
+      "protocol": "AUTOfinance",
+      "slug": "autofinance",
+      "category": "Yield",
+      "est_usd_held": 9906.65,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x994be2994471d5ef93c600cf78c2752c5e96f5a7",
+      "protocol": "Bella Protocol",
+      "slug": "bella-protocol",
+      "category": "Yield",
+      "est_usd_held": 9815.24,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x3cc0d33b1aeac3d23ea89214b3ac5b4607032167",
+      "protocol": "Sentora Curator",
+      "slug": "sentora-curator",
+      "category": "Risk Curators",
+      "est_usd_held": 9806.88,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x1118e1c057211306a40a4d7006c040dbfe1370cb",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 9733.44,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x9546a22c244497b6fb5338e4ff7c74c5accb3ddd",
+      "protocol": "IXS",
+      "slug": "ixs",
+      "category": "Dexs",
+      "est_usd_held": 9660.05,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x3425519651e4c42833633fe5c0e24ed89c1023a3",
+      "protocol": "OKX",
+      "slug": "okx",
+      "category": "CEX",
+      "est_usd_held": 9515.83,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x5f526a59bc92b4547ab0b044538412958347227b",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 9400.0,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0xfceed70c8e9f38a0c3a0062d40d0ab06493063a1",
+      "protocol": "insrt_finance",
+      "slug": "insrt_finance",
+      "category": "",
+      "est_usd_held": 9167.24,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0xc40d16476380e4037e6b1a2594caf6a6cc8da967",
+      "protocol": "OnX Finance",
+      "slug": "onx-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 9039.86,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xb85095c4b18a7d16559a0bfd764f51f0d030587f",
+      "protocol": "Loop",
+      "slug": "loop",
+      "category": "Leveraged Farming",
+      "est_usd_held": 8643.2,
+      "signals": [
+        "farm"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x9477df934574d47f240e18cd232e013118666690",
+      "protocol": "KPK",
+      "slug": "kpk",
+      "category": "Risk Curators",
+      "est_usd_held": 8594.39,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x0b4c655bc989baafe728f8270ff988a7c2b40fd1",
+      "protocol": "afiprotocol",
+      "slug": "afiprotocol",
+      "category": "",
+      "est_usd_held": 8575.83,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x4556c4488cc16d5e9552cc1a99a529c1392e4fe9",
+      "protocol": "Pendle V2",
+      "slug": "pendle-v2",
+      "category": "Yield",
+      "est_usd_held": 8296.78,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xf0d1109e723cb06e400e2e57d0b6c7c32bedf61a",
+      "protocol": "Bella Protocol",
+      "slug": "bella-protocol",
+      "category": "Yield",
+      "est_usd_held": 8256.96,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x03b51826a4868780db375ee27e5b0adaac5274ee",
+      "protocol": "Collection.xyz",
+      "slug": "collection.xyz",
+      "category": "NFT Marketplace",
+      "est_usd_held": 8209.81,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xf17e65822b568b3903685a7c9f496cf7656cc6c2",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 8028.48,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x9998e05030aee3af9ad3df35a34f5c51e1628779",
+      "protocol": "Veda",
+      "slug": "veda",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 7983.97,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x19d3364a399d251e894ac732651be8b0e4e85001",
+      "protocol": "Yearn Finance",
+      "slug": "yearn-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 7948.27,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x26ea744e5b887e5205727f55dfbe8685e3b21951",
+      "protocol": "Curve DEX",
+      "slug": "curve-dex",
+      "category": "Dexs",
+      "est_usd_held": 7736.85,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xc2cb1040220768554cf699b0d863a3cd4324ce32",
+      "protocol": "Curve DEX",
+      "slug": "curve-dex",
+      "category": "Dexs",
+      "est_usd_held": 7726.56,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x056f3a2e41d2778d3a0c0714439c53af2987718e",
+      "protocol": "K3 Capital",
+      "slug": "k3-capital",
+      "category": "Risk Curators",
+      "est_usd_held": 7706.3,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x3b27f92c0e212c671ea351827edf93db27cc0c65",
+      "protocol": "Yearn Finance",
+      "slug": "yearn-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 7607.76,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x458cd345b4c05e8df39d0a07220feb4ec19f5e6f",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 7452.92,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x8c240c385305aeb2d5ceb60425aabcb3488fa93d",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 7083.81,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x7da96a3891add058ada2e826306d812c638d87a7",
+      "protocol": "Yearn Finance",
+      "slug": "yearn-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 6990.21,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x685d32f394a5f03e78a1a0f6a91b4e2bf6f52cfe",
+      "protocol": "Pendle V2",
+      "slug": "pendle-v2",
+      "category": "Yield",
+      "est_usd_held": 6741.71,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xf5503d3d4bd254c2c17690eed523bcb2935db6de",
+      "protocol": "K3 Capital",
+      "slug": "k3-capital",
+      "category": "Risk Curators",
+      "est_usd_held": 6642.04,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x4691937a7508860f876c9c0a2a617e7d9e945d4b",
+      "protocol": "WOO X",
+      "slug": "woo-x",
+      "category": "CEX",
+      "est_usd_held": 6534.47,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x9205c82d529a79b941a9df2f621a160891f57a0d",
+      "protocol": "MEV Capital",
+      "slug": "mev-capital",
+      "category": "Risk Curators",
+      "est_usd_held": 6372.33,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0xba100000625a3754423978a60c9317c58a424e3d",
+      "protocol": "Balancer V2",
+      "slug": "balancer-v2",
+      "category": "Dexs",
+      "est_usd_held": 6239.06,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x9e98deac1a416c9ce3c892bd8eef586f1291ca35",
+      "protocol": "Bella Protocol",
+      "slug": "bella-protocol",
+      "category": "Yield",
+      "est_usd_held": 6164.98,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x268ca24daeff1fac2ed883c598200ccbb79e931d",
+      "protocol": "Stargate V2",
+      "slug": "stargate-v2",
+      "category": "Cross Chain Bridge",
+      "est_usd_held": 6159.02,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x9f3e781b25501a6b9051556b8058812d7ba30549",
+      "protocol": "Olive Network",
+      "slug": "olive-network",
+      "category": "Farm",
+      "est_usd_held": 6135.63,
+      "signals": [
+        "farm"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xfe0c30065b384f05761f15d0cc899d4f9f9cc0eb",
+      "protocol": "ether.fi Stake",
+      "slug": "ether.fi-stake",
+      "category": "Liquid Staking",
+      "est_usd_held": 6107.27,
+      "signals": [
+        "staking"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x54d2252757e1672eead234d27b1270728ff90581",
+      "protocol": "Bitget",
+      "slug": "bitget",
+      "category": "CEX",
+      "est_usd_held": 6085.12,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x774b4cbc2703ce83fb3b828b7c782d1cd983b04a",
+      "protocol": "Yearn Finance",
+      "slug": "yearn-finance",
+      "category": "Yield Aggregator",
+      "est_usd_held": 5947.19,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x4b5ab61593a2401b1075b90c04cbcdd3f87ce011",
+      "protocol": "Uniswap V3",
+      "slug": "uniswap-v3",
+      "category": "Dexs",
+      "est_usd_held": 5940.53,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xa8b607aa09b6a2e306f93e74c282fb13f6a80452",
+      "protocol": "Alchemix V2",
+      "slug": "alchemix-v2",
+      "category": "Synthetics",
+      "est_usd_held": 5848.37,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x9ed880b7f75a220c0450e4884521ba8d500eb4bb",
+      "protocol": "xToken",
+      "slug": "xtoken",
+      "category": "Liquidity Manager",
+      "est_usd_held": 5830.76,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x0ae055097c6d159879521c384f1d2123d1f195e6",
+      "protocol": "xDAI Stake Bridge",
+      "slug": "xdai-stake-bridge",
+      "category": "Canonical Bridge",
+      "est_usd_held": 5820.76,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xb65cef03b9b89f99517643226d76e286ee999e77",
+      "protocol": "treasury",
+      "slug": "treasury",
+      "category": "",
+      "est_usd_held": 5764.92,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": ""
+    },
+    {
+      "address": "0x42a03534dbe07077d705311854e3b6933dd6af85",
+      "protocol": "Veda",
+      "slug": "veda",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 5606.18,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xf629cbd94d3791c9250152bd8dfbdf380e2a3b9c",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 5532.23,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x0f51bb10119727a7e5ea3538074fb341f56b09ad",
+      "protocol": "DAO Maker Vesting",
+      "slug": "dao-maker-vesting",
+      "category": "Services",
+      "est_usd_held": 5485.28,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x750d30a8259e63ed72a075f5b6630f08ce7996d0",
+      "protocol": "Bella Protocol",
+      "slug": "bella-protocol",
+      "category": "Yield",
+      "est_usd_held": 5365.48,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x18c15607c91c6fc51db6429e7fdf5f6165deed83",
+      "protocol": "Loop",
+      "slug": "loop",
+      "category": "Leveraged Farming",
+      "est_usd_held": 5290.91,
+      "signals": [
+        "farm"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xf13a49eb6b2f6918500ee5cf8b39bb15a38f5b32",
+      "protocol": "XUSD Money",
+      "slug": "xusd-money",
+      "category": "Algo-Stables",
+      "est_usd_held": 5202.04,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    },
+    {
+      "address": "0x94671a3cee8c7a12ea72602978d1bb84e920efb2",
+      "protocol": "AUTOfinance",
+      "slug": "autofinance",
+      "category": "Yield",
+      "est_usd_held": 5174.45,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x5fa4370164a2fabeef159b893299d59ff5dc1e6d",
+      "protocol": "Bent Finance",
+      "slug": "bent-finance",
+      "category": "Yield",
+      "est_usd_held": 5172.6,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x74641ed232dbb8cbd9847484dd020d44453f0368",
+      "protocol": "SingularityDAO",
+      "slug": "singularitydao",
+      "category": "Yield",
+      "est_usd_held": 5138.81,
+      "signals": [
+        "yield"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x25e5e82f5702a27c3466fe68f14abdbbadfca826",
+      "protocol": "Hinkal",
+      "slug": "hinkal",
+      "category": "Privacy",
+      "est_usd_held": 5123.5,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x5888641e3e6cbea6d84ba81edb217bd691d3be38",
+      "protocol": "Uniswap V4",
+      "slug": "uniswap-v4",
+      "category": "Dexs",
+      "est_usd_held": 5109.69,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x53c8395465a84955c95159814461466053dedede",
+      "protocol": "DeGate",
+      "slug": "degate",
+      "category": "Dexs",
+      "est_usd_held": 5072.28,
+      "signals": [
+        "dex"
+      ],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x5920cb60b1c62dc69467bf7c6edfcfb3f98548c0",
+      "protocol": "Premia V2",
+      "slug": "premia-v2",
+      "category": "Options",
+      "est_usd_held": 5064.34,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0x5e272ca4bd94e57ec5c51d26703621ccac1a7089",
+      "protocol": "Veda",
+      "slug": "veda",
+      "category": "Onchain Capital Allocator",
+      "est_usd_held": 5036.64,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "2"
+    },
+    {
+      "address": "0xb55ee890426341fe45ee6dc788d2d93d25b59063",
+      "protocol": "Love.io",
+      "slug": "love.io",
+      "category": "SoFi",
+      "est_usd_held": 5020.04,
+      "signals": [],
+      "drain_probability": 0.1,
+      "audits": "0"
+    }
+  ]
+}
