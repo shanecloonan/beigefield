@@ -768,6 +768,16 @@ def main(argv: list[str] | None = None) -> int:
     held.add_argument("--dry-run", action="store_true")
     held.add_argument("--json", action="store_true")
 
+    backlog = sub.add_parser(
+        "backlog-batch",
+        help="Scan the new high-probability tranche plus every committed entry the matching command still treats as unscanned. Stops on the CU cap or a provider stop.",
+    )
+    backlog.add_argument("--budget-cu", type=int, default=8_000_000)
+    backlog.add_argument("--deadline-minutes", type=float, default=300.0)
+    backlog.add_argument("--lease-wait-minutes", type=float, default=20.0)
+    backlog.add_argument("--dry-run", action="store_true")
+    backlog.add_argument("--json", action="store_true")
+
     similar = sub.add_parser(
         "similarity-search",
         help="Rank functions by structural similarity. A neighbor is a lead and adds no heat.",
@@ -1570,6 +1580,20 @@ def main(argv: list[str] | None = None) -> int:
             store,
             settings,
             limit=max(0, int(args.limit)),
+            budget_cu=max(0, int(args.budget_cu)),
+            deadline_s=max(60.0, float(args.deadline_minutes) * 60.0),
+            lease_wait_s=max(0.0, float(args.lease_wait_minutes) * 60.0),
+            dry_run=bool(args.dry_run),
+        )
+        print(_json.dumps(report, indent=2, default=str))
+        return 0
+
+    if args.cmd == "backlog-batch":
+        import json as _json
+        from eth_scanner.desk.backlog import run_backlog_batch
+        report = run_backlog_batch(
+            store,
+            settings,
             budget_cu=max(0, int(args.budget_cu)),
             deadline_s=max(60.0, float(args.deadline_minutes) * 60.0),
             lease_wait_s=max(0.0, float(args.lease_wait_minutes) * 60.0),
