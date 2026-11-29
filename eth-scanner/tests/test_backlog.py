@@ -72,6 +72,47 @@ class NextTranche(unittest.TestCase):
             seen.add(addr)
 
 
+class FirstWin(unittest.TestCase):
+    def test_screened_proxies_are_first_in_file_order(self):
+        payload = json.loads((ROOT / "data" / "high_hit_first_win.json").read_text(encoding="utf-8"))
+        rows = payload["candidates"]
+        self.assertGreaterEqual(len(rows), 50)
+        self.assertLessEqual(len(rows), 300)
+        self.assertEqual(payload["alchemy_cu"], 0)
+        blocked = set()
+        for name in (
+            "master_candidates.json",
+            "list2_candidates.json",
+            "high_prob_next.json",
+            "high_prob_next_2.json",
+            "held_candidates.json",
+            "small_value_queue.json",
+            "small_value_under5k_queue.json",
+            "small_value_under5k_queue_2.json",
+            "small_value_under5k_queue_3.json",
+            "excluded_hand.json",
+        ):
+            doc = json.loads((ROOT / "data" / name).read_text(encoding="utf-8"))
+            raw = doc if isinstance(doc, list) else doc.get("candidates") or doc.get("entries") or []
+            for item in raw:
+                if isinstance(item, dict) and item.get("address"):
+                    blocked.add(str(item["address"]).lower())
+        seen = set()
+        ordered = []
+        for row in rows:
+            addr = rerun.safe_address(row["address"])
+            self.assertTrue(addr)
+            self.assertNotIn(addr, seen)
+            self.assertNotIn(addr, blocked)
+            self.assertEqual(float(row["est_usd_held"]), 0.0)
+            seen.add(addr)
+            ordered.append(addr)
+        picked = backlog.select_backlog(MemoryStore())
+        self.assertEqual(picked["status"], "ok")
+        self.assertEqual(picked["first_unscanned"], len(ordered))
+        self.assertEqual([row["address"] for row in picked["selected"][:len(ordered)]], ordered)
+
+
 class Order(unittest.TestCase):
     def test_heat_then_drain_then_funds(self):
         rows = [
@@ -158,7 +199,7 @@ class Workflow(unittest.TestCase):
         text = (ROOT.parent / ".github/workflows/eth-scanner-signal-rerun.yml").read_text(encoding="utf-8")
         self.assertIn("eth-scanner/backlog.trigger", text)
         branch = text.split('elif [ "${MODE}" = "backlog" ]', 1)[1].split("elif", 1)[0]
-        self.assertIn("backlog-batch --budget-cu 8000000 --deadline-minutes 300", branch)
+        self.assertIn("backlog-batch --budget-cu 4000000 --deadline-minutes 300", branch)
         self.assertNotIn("--small-value-batch", branch)
         self.assertNotIn("timeout 60m", branch)
         high = text.split('elif [ "${MODE}" = "high-prob" ]', 1)[1].split("elif", 1)[0]

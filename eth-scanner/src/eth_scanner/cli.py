@@ -772,7 +772,7 @@ def main(argv: list[str] | None = None) -> int:
         "backlog-batch",
         help="Scan the new high-probability tranche plus every committed entry the matching command still treats as unscanned. Stops on the CU cap or a provider stop.",
     )
-    backlog.add_argument("--budget-cu", type=int, default=8_000_000)
+    backlog.add_argument("--budget-cu", type=int, default=4_000_000)
     backlog.add_argument("--deadline-minutes", type=float, default=300.0)
     backlog.add_argument("--lease-wait-minutes", type=float, default=20.0)
     backlog.add_argument("--dry-run", action="store_true")

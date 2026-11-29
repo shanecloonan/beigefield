@@ -9,9 +9,10 @@
 # either under-$5k queue. Pushing eth-scanner/held-funds.trigger measures
 # ETH and major-token balances and scans the richest 500 unscanned contracts
 # (normal scan, then fork and fuzz only where heat is above 0, 400k CU).
-# Pushing eth-scanner/backlog.trigger scans the new high-probability tranche
-# plus every committed queue entry the matching scan command still treats as
-# unscanned, hottest and richest first (8M CU). An Alchemy 429 or the monthly
+# Pushing eth-scanner/backlog.trigger scans the high-hit file first, in file
+# order, then the new high-probability tranche plus every committed queue
+# entry the matching scan command still treats as unscanned, hottest and
+# richest first (4M CU). An Alchemy 429 or the monthly
 # cap stops the run. It does not start another batch.
 # The job timeout covers that batch.
 # Queue runs still stop on their own 55 minute deadline. workflow_dispatch
@@ -187,8 +188,8 @@ jobs:
             done
             python -m eth_scanner signal-rerun "${ARGS[@]}" --budget-cu 60000 --deadline-minutes 320 --lease-wait-minutes 20 --json
           elif [ "${MODE}" = "backlog" ]; then
-            echo "signal-rerun backlog, likelihood order, normal scan then fork on heat above 0, budget 8000000 CU"
-            python -m eth_scanner backlog-batch --budget-cu 8000000 --deadline-minutes 300 --lease-wait-minutes 20 --json
+            echo "signal-rerun backlog, high-hit file first, then likelihood order, normal scan then fork on heat above 0, budget 4000000 CU"
+            python -m eth_scanner backlog-batch --budget-cu 4000000 --deadline-minutes 300 --lease-wait-minutes 20 --json
           elif [ "${MODE}" = "high-prob" ]; then
             echo "signal-rerun high-prob next 300, normal scan then fork on heat above 0, budget 400000 CU"
             python -m eth_scanner high-prob-batch --limit 300 --budget-cu 400000 --deadline-minutes 300 --lease-wait-minutes 20 --json

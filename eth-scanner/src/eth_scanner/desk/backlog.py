@@ -1,11 +1,12 @@
 """One scan of every committed contract that is not finished, plus the new tranche.
 
-Order is heat, then the drain-probability prior, then dollars. The under-$5k
-queues use the signal-rerun finished set (a done ``signal_rerun`` row, plus
-the seen skip list). The master list, the held-candidate pool, and both
-high-probability tranches use the board: any ``test_scan_runs`` row. A
-provider stop or the CU cap ends the run. The in-flight contract is left
-without a verdict. Nothing here starts a second batch.
+The high-hit file is scanned first, in file order. Everything else is heat,
+then the drain-probability prior, then dollars. The under-$5k queues use the
+signal-rerun finished set (a done ``signal_rerun`` row, plus the seen skip
+list). The master list, the held-candidate pool, and both high-probability
+tranches use the board: any ``test_scan_runs`` row. A provider stop or the
+CU cap ends the run. The in-flight contract is left without a verdict.
+Nothing here starts a second batch.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from eth_scanner.desk.high_prob import finished_addresses, run_high_prob_batch
 from eth_scanner.desk.signal_rerun import load_seen, safe_address
 from eth_scanner.desk.small_value_under5k import finished_addresses as signal_finished
 
-DEFAULT_BUDGET_CU = 8_000_000
+DEFAULT_BUDGET_CU = 4_000_000
 _DATA = Path(__file__).resolve().parents[3] / "data"
 
 # ``signal`` matches the under-$5k batch command. ``board`` matches the
@@ -32,6 +33,8 @@ _QUEUES = (
     ("master_candidates", "master_candidates.json", "candidates", "board"),
 )
 _NEW = ("high_prob_next_2", "high_prob_next_2.json", "candidates", "board")
+# Screened for a live admin confirmation. File order is the scan order.
+_FIRST = ("high_hit_first_win", "high_hit_first_win.json", "candidates", "board")
 
 
 def _load(name: str, key: str) -> list[dict[str, Any]]:
@@ -124,7 +127,7 @@ def select_backlog(store: Any) -> dict[str, Any]:
         }
     signal_rows: list[tuple[str, dict[str, Any]]] = []
     loaded: list[tuple[str, str, list[dict[str, Any]]]] = []
-    for name, filename, key, kind in (*_QUEUES, _NEW):
+    for name, filename, key, kind in (_FIRST, *_QUEUES, _NEW):
         rows = _load(filename, key)
         loaded.append((name, kind, rows))
         if kind == "signal":
@@ -143,7 +146,8 @@ def select_backlog(store: Any) -> dict[str, Any]:
     seen = load_seen()
     signal_skip = set(signal_done) | set(seen)
     queues: dict[str, dict[str, int]] = {}
-    selected: list[dict[str, Any]] = []
+    first: list[dict[str, Any]] = []
+    rest: list[dict[str, Any]] = []
     seen_addr: set[str] = set()
     precommitted = 0
     for name, kind, rows in loaded:
@@ -161,11 +165,15 @@ def select_backlog(store: Any) -> dict[str, Any]:
             if item["address"] in seen_addr:
                 continue
             seen_addr.add(item["address"])
-            selected.append(item)
-            if name != _NEW[0]:
+            if name == _FIRST[0]:
+                first.append(item)
+            else:
+                rest.append(item)
+            if name != _NEW[0] and name != _FIRST[0]:
                 precommitted += 1
         queues[name] = {"committed": committed, "unscanned": pending}
-    _ordered(selected)
+    _ordered(rest)
+    selected = first + rest
     new_count = sum(1 for row in selected if row["source"] == _NEW[0])
     return {
         "status": "ok",
@@ -174,6 +182,7 @@ def select_backlog(store: Any) -> dict[str, Any]:
         "queues": queues,
         "precommitted_unscanned": precommitted,
         "new_unscanned": new_count,
+        "first_unscanned": len(first),
         "total": len(selected),
     }
 
@@ -205,6 +214,12 @@ def run_backlog_batch(
             "rerun": [],
             "cu_used": 0,
         }
+    # The engine gate is the $100 floor. These rows were screened because a
+    # live probe changes state, including contracts that hold nothing.
+    try:
+        settings.min_funds_usd = 0
+    except (AttributeError, TypeError):
+        pass
     empty = _DATA / "missing-tranche.json"
     report = run_high_prob_batch(
         store,
@@ -225,6 +240,7 @@ def run_backlog_batch(
     report["queues"] = picked.get("queues") or {}
     report["precommitted_unscanned"] = picked.get("precommitted_unscanned", 0)
     report["new_unscanned"] = picked.get("new_unscanned", 0)
+    report["first_unscanned"] = picked.get("first_unscanned", 0)
     report["backlog_total"] = picked.get("total", len(rows))
     if picked.get("status") == "error":
         report["status"] = "error"
@@ -232,7 +248,8 @@ def run_backlog_batch(
         report["notes"] = list(picked.get("notes") or []) + list(report.get("notes") or [])
         report["rerun"] = []
         return report
-    summary = "backlog %d pre-committed unscanned, %d new, %d in this run" % (
+    summary = "backlog %d high-hit first, %d pre-committed unscanned, %d new, %d in this run" % (
+        int(picked.get("first_unscanned") or 0),
         int(picked.get("precommitted_unscanned") or 0),
         int(picked.get("new_unscanned") or 0),
         int(picked.get("total") or 0),

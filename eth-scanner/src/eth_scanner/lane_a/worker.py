@@ -40,6 +40,14 @@ from eth_scanner.store.supabase import ScanStore, artifact_payload, normalize_ad
 from eth_scanner.types import FunnelResult, SourceArtifact, StageTrace, Target, to_plain
 
 
+def configured_min_funds(settings: Settings) -> float:
+    """The engine floor. An explicit 0 is a real floor, not a missing value."""
+    raw = getattr(settings, "min_funds_usd", None)
+    if raw is None or raw == "":
+        return float(DEFAULT_MIN_FUNDS_USD)
+    return float(raw)
+
+
 def run_one(
     address: str,
     *,
@@ -54,9 +62,9 @@ def run_one(
     store = store or open_store(settings)
     addr = normalize_address(address)
     closed = store.closed_no_hashes()
-    # Heat / engine floor stays the historical threshold. List scans do not
-    # rewrite it. The drop below uses the list range when one is configured.
-    min_funds = float(getattr(settings, "min_funds_usd", DEFAULT_MIN_FUNDS_USD) or DEFAULT_MIN_FUNDS_USD)
+    # An explicit 0 is a real floor. A missing value stays at the historical $100.
+    # The drop below uses the list range when one is configured.
+    min_funds = configured_min_funds(settings)
     drop_min, drop_max = _scan_range(addr, settings, min_funds)
 
     # --- Funds range FIRST (before source fetch / analysis) ----------------
@@ -130,7 +138,7 @@ def run_one(
         config=FunnelConfig(
             heat_threshold=settings.heat_threshold,
             tvl_floor_usd=settings.tvl_floor_usd,
-            min_funds_usd=float(getattr(settings, "min_funds_usd", min_funds) or min_funds),
+            min_funds_usd=min_funds,
         ),
     ))
     # Prepend funds stage so receipts / Supabase show the floor check first.
@@ -170,6 +178,7 @@ def run_one(
                 runtime_bytecode=code or "",
                 lane_owner=lane_owner,
                 lane_owner_kind=lane_kind,
+                min_funds_usd=min_funds,
             )
             result.engine_leads = list(eng.leads)
             result.confirmed_findings = list(eng.confirmed)
