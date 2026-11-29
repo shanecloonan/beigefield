@@ -17,7 +17,7 @@ from eth_scanner.classify import classify_contract, engine_config_for_class
 from eth_scanner.engines.fuzz_runner import FuzzFailure, FuzzReport, fuzz_failures_as_invariants
 from eth_scanner.funnel.s0_s7 import FunnelConfig, FunnelContext, run_lane_a
 from eth_scanner.heat import evidence_heat
-from eth_scanner.invariants.live import donation_inflation_status
+from eth_scanner.invariants.live import donation_inflation_status, donation_share_supply
 from eth_scanner.known_safe import is_known_safe
 from eth_scanner.types import IRDocument, SourceArtifact, Target
 
@@ -50,6 +50,17 @@ class DonationFlag(unittest.TestCase):
         self.assertEqual(donation_inflation_status(10**18, 10**18), "held")
         self.assertEqual(donation_inflation_status(10, 0), "unknown")
         self.assertEqual(donation_inflation_status(10, 10**18), "failed")
+
+    def test_nft_vault_donation_uses_total_shares_not_nft_supply(self):
+        # SpiceFiNFT4626: totalSupply is the NFT count; totalShares is the vault.
+        shares, kind = donation_share_supply(555, 17440973861544899)
+        self.assertEqual(kind, "totalShares")
+        self.assertEqual(shares, 17440973861544899)
+        self.assertEqual(donation_inflation_status(shares, 32219404327626310655), "held")
+        self.assertEqual(donation_inflation_status(555, 32219404327626310655), "failed")
+        plain, plain_kind = donation_share_supply(10**18, None)
+        self.assertEqual(plain_kind, "totalSupply")
+        self.assertEqual(plain, 10**18)
 
 
 class LaneBHeatFix(unittest.TestCase):

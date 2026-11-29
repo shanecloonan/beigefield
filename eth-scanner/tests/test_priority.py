@@ -81,10 +81,11 @@ class Scoring(unittest.TestCase):
             eoa_admin=True,
             source=_SHARE,
         )
-        self.assertEqual(bd["eoa_admin"], 3)
-        self.assertEqual(bd["gated_leads"], 2)
-        self.assertEqual(heat, 5)
-        self.assertTrue(bd["admin_capped"])
+        self.assertEqual(bd["eoa_admin"], 0)
+        self.assertEqual(bd["centralization"], "single-owner")
+        self.assertEqual(bd["gated_leads"], 0)
+        self.assertEqual(heat, 0)
+        self.assertFalse(bd["admin_capped"])
 
     def test_fork_backed_leads_still_reach_six(self):
         failure = [make_record("donation-price", "fail", 10**18)]

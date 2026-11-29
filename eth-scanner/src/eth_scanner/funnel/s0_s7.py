@@ -323,6 +323,7 @@ def run_lane_a(ctx: FunnelContext) -> FunnelResult:
                 ctx.target.address,
                 contract_class=_class_for_live(ctx, scope_early.contract_class),
                 rpc_url=ctx.rpc_url or "",
+                source=source,
             )
             inv_rows = [r.to_dict() for r in live]
         privileged, eoa_admin = False, False
@@ -551,6 +552,7 @@ def run_lane_a(ctx: FunnelContext) -> FunnelResult:
             ctx.target.address,
             contract_class=_class_for_live(ctx, scope.contract_class),
             rpc_url=ctx.rpc_url or "",
+            source=source,
         )
         inv_rows = [r.to_dict() for r in live]
     elif not inv_rows and safe:

@@ -6,7 +6,7 @@ fork family, erc4626-rounding, etc.) contribute ZERO heat.
 Heat comes only from evidence:
   (a) invariant checks that actually fail (held/unknown → 0)
   (b) privileged function callable by an outsider
-  (c) single-EOA admin over eoa_admin_min_usd
+  (c) single-EOA admin is a centralization label and adds no heat
   (d) Slither/Mythril/clone leads ONLY when a read-only corroboration confirms
   (e) allowlisted static detectors (static_evidence). High-confidence
       funds rules weigh the most. Generic, informational, and admin-gated
@@ -39,8 +39,8 @@ class HeatWeights:
     failed_invariant_cap: int = 9
     # privileged call from random EOA that did NOT revert
     privileged_callable: int = 4
-    # EOA admin/owner/upgrader on a contract holding >= eoa_admin_min_usd
-    eoa_admin: int = 3
+    # Single-owner centralization is a label. The weight stays 0.
+    eoa_admin: int = 0
     eoa_admin_min_usd: float = 100_000.0
     # per corroborated engine/clone lead (Slither-only → 0)
     corroborated_lead: int = 3
@@ -302,14 +302,14 @@ def evidence_heat(
     contradicted = stronger_holds(invariant_results)
     priv_on = bool(privileged_callable) and _PRIV_FACT not in contradicted
     priv = w.privileged_callable if priv_on else 0
+    # Custodial wallets and MetaMorpho are single-owner by design. The label
+    # stays; the points do not, and a confirmed admin-eoa row cannot add them back.
+    centralization = "single-owner" if eoa_admin else ""
     eoa = 0
-    if eoa_admin and funds_usd is not None and funds_usd >= w.eoa_admin_min_usd:
-        eoa = w.eoa_admin
     skip = set(contradicted)
+    skip.add(_EOA_FACT)
     if priv_on:
         skip.add(_PRIV_FACT)
-    if eoa:
-        skip.add(_EOA_FACT)
     corr = corroborated_heat(list(corroborated or []), w, skip_facts=skip)
     taken = set(skip)
     for item in corroborated or []:
@@ -444,6 +444,7 @@ def evidence_heat(
         "privileged_callable": priv,
         "privileged_confidence": 0 if _PRIV_FACT in contradicted else (1 if priv_on else 0),
         "eoa_admin": eoa,
+        "centralization": centralization,
         "corroborated_leads": corr,
         "gated_leads": gated,
         "gated_lead_ids": lead_names,

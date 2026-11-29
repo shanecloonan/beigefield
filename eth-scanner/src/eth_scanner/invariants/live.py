@@ -16,6 +16,7 @@ from eth_scanner.ingest.funds import PUBLIC_RPCS, resolve_rpc_urls
 SEL = {
     "totalAssets()": "01e1d114",
     "totalSupply()": "18160ddd",
+    "totalShares()": "3a98ef39",
     "asset()": "38d52e0f",
     "balanceOf(address)": "70a08231",
     "convertToAssets(uint256)": "07a2d13a",
@@ -79,6 +80,7 @@ def run_live_invariants(
     contract_class: str = "unknown",
     rpc_url: str = "",
     timeout_s: float = 8.0,
+    source: str = "",
 ) -> list[LiveInvariantResult]:
     """Evaluate class-appropriate invariants. Soft-fails to unknown."""
     addr = (address or "").strip().lower()
@@ -110,7 +112,7 @@ def run_live_invariants(
         # Unknown / other: generic admin reads only, not vault math.
         out.extend(_oracle_sanity_checks(addr, rpc, timeout_s, klass))
         out.extend(_role_checks(addr, rpc, timeout_s, klass))
-        out.extend(_privileged_call_probes(addr, rpc, timeout_s, klass))
+        out.extend(_privileged_call_probes(addr, rpc, timeout_s, klass, source=source))
     except Exception as exc:  # noqa: BLE001 — soft-fail whole suite
         out.append(LiveInvariantResult(
             "suite-error", "live invariant suite", "unknown",
@@ -124,6 +126,13 @@ def run_live_invariants(
             contract_class=klass,
         ))
     return out
+
+
+def donation_share_supply(total_supply: Optional[int], total_shares: Optional[int]) -> tuple[Optional[int], str]:
+    """NFT vaults account shares in totalShares(), not the ERC-721 totalSupply."""
+    if total_shares is not None:
+        return total_shares, "totalShares"
+    return total_supply, "totalSupply"
 
 
 def donation_inflation_status(supply: int, assets: int) -> str:
@@ -414,7 +423,18 @@ def _erc4626_checks(addr: str, rpc: str, timeout_s: float, klass: str) -> list[L
             },
         ))
 
-    out.append(_donation_result(supply, total_assets, klass))
+    share_supply, share_kind = donation_share_supply(
+        supply, _call_uint(rpc, addr, SEL["totalShares()"], timeout_s),
+    )
+    if share_supply is None:
+        share_supply = supply
+        share_kind = "totalSupply"
+    donation = _donation_result(int(share_supply), total_assets, klass)
+    donation.extras["totalSupply"] = supply
+    donation.extras["share_supply"] = share_kind
+    if share_kind == "totalShares":
+        donation.extras["totalShares"] = int(share_supply)
+    out.append(donation)
 
     if bal is not None and total_assets is not None:
         tol = max(1, total_assets // 200)
@@ -748,7 +768,13 @@ def _role_checks(addr: str, rpc: str, timeout_s: float, klass: str) -> list[Live
     return out
 
 
-def _privileged_call_probes(addr: str, rpc: str, timeout_s: float, klass: str) -> list[LiveInvariantResult]:
+def _privileged_call_probes(
+    addr: str,
+    rpc: str,
+    timeout_s: float,
+    klass: str,
+    source: str = "",
+) -> list[LiveInvariantResult]:
     """Static eth_call from a random EOA. Expected: revert. Non-revert → failed.
 
     A selector that is not in the dispatcher, or a fallback that also accepts
@@ -768,6 +794,7 @@ def _privileged_call_probes(addr: str, rpc: str, timeout_s: float, klass: str) -
         verdict = confirm_privileged_call(
             rpc, addr, sel,
             code_hex=code_hex,
+            source=source,
             signature=name,
             data_suffix=suffix,
             timeout_s=timeout_s,
@@ -779,6 +806,7 @@ def _privileged_call_probes(addr: str, rpc: str, timeout_s: float, klass: str) -
             "selector not in dispatch",
             "fallback swallows calls",
             "call changed no state",
+            "public getter",
         }:
             status = "held"
         else:
@@ -810,11 +838,29 @@ def summarize_role_flags(results: list[LiveInvariantResult]) -> tuple[bool, bool
     return privileged, eoa_admin
 
 
-def enrich_owner_kind(rpc: str, owner: str, timeout_s: float = 8.0) -> str:
-    """Classify owner via eth_getCode — eoa vs contract vs zero."""
-    a = (owner or "").lower()
-    if a in {"", "0x" + "0" * 40}:
+def _non_eoa_kind(owner: str) -> str:
+    """zero, precompile, or burn. Empty when the address can still be an EOA."""
+    body = (owner or "").lower().removeprefix("0x")
+    if not body or set(body) <= {"0"}:
         return "zero"
+    try:
+        value = int(body, 16)
+    except ValueError:
+        return ""
+    # 0x1 is ecrecover and the Sablier v1 owner. 0xdead is the burn address.
+    if 1 <= value <= 0xFF:
+        return "precompile"
+    if value == 0xDEAD:
+        return "burn"
+    return ""
+
+
+def enrich_owner_kind(rpc: str, owner: str, timeout_s: float = 8.0) -> str:
+    """Classify owner via eth_getCode — eoa vs contract vs zero/precompile/burn."""
+    a = (owner or "").lower()
+    special = _non_eoa_kind(a)
+    if special:
+        return special
     try:
         code = _rpc(rpc, "eth_getCode", [a, "latest"], timeout_s)
         if isinstance(code, str) and code not in {"0x", "0x0", ""}:
