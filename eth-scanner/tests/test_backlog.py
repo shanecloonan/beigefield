@@ -74,11 +74,6 @@ class NextTranche(unittest.TestCase):
 
 class FirstWin(unittest.TestCase):
     def test_screened_proxies_are_first_in_file_order(self):
-        payload = json.loads((ROOT / "data" / "high_hit_first_win.json").read_text(encoding="utf-8"))
-        rows = payload["candidates"]
-        self.assertGreaterEqual(len(rows), 50)
-        self.assertLessEqual(len(rows), 300)
-        self.assertEqual(payload["alchemy_cu"], 0)
         blocked = set()
         for name in (
             "master_candidates.json",
@@ -97,20 +92,30 @@ class FirstWin(unittest.TestCase):
             for item in raw:
                 if isinstance(item, dict) and item.get("address"):
                     blocked.add(str(item["address"]).lower())
-        seen = set()
-        ordered = []
-        for row in rows:
-            addr = rerun.safe_address(row["address"])
-            self.assertTrue(addr)
-            self.assertNotIn(addr, seen)
-            self.assertNotIn(addr, blocked)
-            self.assertEqual(float(row["est_usd_held"]), 0.0)
-            seen.add(addr)
-            ordered.append(addr)
+        batches = []
+        for name in ("high_hit_first_win_2.json", "high_hit_first_win.json"):
+            payload = json.loads((ROOT / "data" / name).read_text(encoding="utf-8"))
+            rows = payload["candidates"]
+            self.assertGreaterEqual(len(rows), 50)
+            self.assertLessEqual(len(rows), 300)
+            self.assertEqual(payload["alchemy_cu"], 0)
+            ordered = []
+            seen = set()
+            for row in rows:
+                addr = rerun.safe_address(row["address"])
+                self.assertTrue(addr)
+                self.assertNotIn(addr, seen)
+                self.assertNotIn(addr, blocked)
+                self.assertEqual(float(row["est_usd_held"]), 0.0)
+                seen.add(addr)
+                ordered.append(addr)
+            blocked.update(seen)
+            batches.append(ordered)
         picked = backlog.select_backlog(MemoryStore())
         self.assertEqual(picked["status"], "ok")
-        self.assertEqual(picked["first_unscanned"], len(ordered))
-        self.assertEqual([row["address"] for row in picked["selected"][:len(ordered)]], ordered)
+        leading = batches[0] + batches[1]
+        self.assertEqual(picked["first_unscanned"], len(leading))
+        self.assertEqual([row["address"] for row in picked["selected"][:len(leading)]], leading)
 
 
 class Order(unittest.TestCase):

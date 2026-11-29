@@ -9,7 +9,7 @@
 # either under-$5k queue. Pushing eth-scanner/held-funds.trigger measures
 # ETH and major-token balances and scans the richest 500 unscanned contracts
 # (normal scan, then fork and fuzz only where heat is above 0, 400k CU).
-# Pushing eth-scanner/backlog.trigger scans the high-hit file first, in file
+# Pushing eth-scanner/backlog.trigger scans the high-hit files first, in file
 # order, then the new high-probability tranche plus every committed queue
 # entry the matching scan command still treats as unscanned, hottest and
 # richest first (4M CU). An Alchemy 429 or the monthly

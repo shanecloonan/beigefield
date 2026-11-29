@@ -1,7 +1,8 @@
 """One scan of every committed contract that is not finished, plus the new tranche.
 
-The high-hit file is scanned first, in file order. Everything else is heat,
-then the drain-probability prior, then dollars. The under-$5k queues use the
+The high-hit files are scanned first, in file order. The second batch leads,
+then the first batch. Everything else is heat, then the drain-probability
+prior, then dollars. The under-$5k queues use the
 signal-rerun finished set (a done ``signal_rerun`` row, plus the seen skip
 list). The master list, the held-candidate pool, and both high-probability
 tranches use the board: any ``test_scan_runs`` row. A provider stop or the
@@ -33,8 +34,13 @@ _QUEUES = (
     ("master_candidates", "master_candidates.json", "candidates", "board"),
 )
 _NEW = ("high_prob_next_2", "high_prob_next_2.json", "candidates", "board")
-# Screened for a live admin confirmation. File order is the scan order.
-_FIRST = ("high_hit_first_win", "high_hit_first_win.json", "candidates", "board")
+# Screened for a live admin confirmation. File order is the scan order,
+# and these files are scanned in this order before every other queue.
+_LEADING = (
+    ("high_hit_first_win_2", "high_hit_first_win_2.json", "candidates", "board"),
+    ("high_hit_first_win", "high_hit_first_win.json", "candidates", "board"),
+)
+_LEADING_NAMES = {row[0] for row in _LEADING}
 
 
 def _load(name: str, key: str) -> list[dict[str, Any]]:
@@ -127,7 +133,7 @@ def select_backlog(store: Any) -> dict[str, Any]:
         }
     signal_rows: list[tuple[str, dict[str, Any]]] = []
     loaded: list[tuple[str, str, list[dict[str, Any]]]] = []
-    for name, filename, key, kind in (_FIRST, *_QUEUES, _NEW):
+    for name, filename, key, kind in (*_LEADING, *_QUEUES, _NEW):
         rows = _load(filename, key)
         loaded.append((name, kind, rows))
         if kind == "signal":
@@ -165,11 +171,11 @@ def select_backlog(store: Any) -> dict[str, Any]:
             if item["address"] in seen_addr:
                 continue
             seen_addr.add(item["address"])
-            if name == _FIRST[0]:
+            if name in _LEADING_NAMES:
                 first.append(item)
             else:
                 rest.append(item)
-            if name != _NEW[0] and name != _FIRST[0]:
+            if name != _NEW[0] and name not in _LEADING_NAMES:
                 precommitted += 1
         queues[name] = {"committed": committed, "unscanned": pending}
     _ordered(rest)
