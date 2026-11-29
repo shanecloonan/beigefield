@@ -241,8 +241,10 @@ class AdminChecks(unittest.TestCase):
             eoa_admin=True,
             corroborated=conf,
         )
-        self.assertGreater(heat, 0)
-        self.assertGreater(bd["eoa_admin"], 0)
+        self.assertEqual(heat, 0)
+        self.assertEqual(bd["eoa_admin"], 0)
+        self.assertEqual(bd["centralization"], "single-owner")
+        self.assertEqual(bd["corroborated_leads"], 0)
 
     def test_privileged_callable_feeds_heat(self):
         heat, bd = evidence_heat(

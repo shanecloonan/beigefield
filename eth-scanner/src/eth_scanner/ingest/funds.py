@@ -24,6 +24,7 @@ DECIMALS_SELECTOR = "313ce567"
 ASSET_SELECTOR = "38d52e0f"
 TOTAL_ASSETS_SELECTOR = "01e1d114"
 TOKEN_SELECTOR = "fc0c546a"
+TOKEN_CAP_SELECTOR = "c2412676"  # Token() — older contracts, e.g. Alchemix transmuters
 UNDERLYING_SELECTOR = "6f307dc3"
 
 # Mainnet major tokens (defensive funds-at-risk surface).
@@ -37,9 +38,10 @@ MAJOR_TOKENS: list[tuple[str, str, str, int | None]] = [
     ("stETH", "0xae7ab96520de3a18e5e111b5eaab095312d7fe84", "staked-ether", 18),
     ("wstETH", "0x7f39c581f595b53a5c1df47d1b2b8b17df4c43fa", "wrapped-steth", 18),
     ("USDe", "0x4c9edd5852cd905f086c759e8383e09bff1e68b3", "ethena-usde", 18),
+    ("LUSD", "0x5f98805a4e8be255a32880fdec7f6728c6568ba0", "liquity-usd", 18),
 ]
 
-STABLE_SYMBOLS = {"USDC", "USDT", "DAI", "USDe"}
+STABLE_SYMBOLS = {"USDC", "USDT", "DAI", "USDe", "LUSD"}
 
 PUBLIC_RPCS = (
     "https://ethereum.publicnode.com",
@@ -110,6 +112,19 @@ class FundsSnapshot:
             "error": self.error,
             "notes": list(self.notes),
         }
+
+
+def counted_withdrawable(idle_raw: int, reported_raw: int) -> tuple[int, str]:
+    """Cash the contract holds. totalAssets above that balance is not withdrawable.
+
+    A 100%-utilized MetaMorpho market reports the bad debt as totalAssets while
+    the vault's token balance is empty. The idle balance is what can be taken.
+    """
+    idle = max(0, int(idle_raw or 0))
+    reported = max(0, int(reported_raw or 0))
+    if reported > idle:
+        return idle, "totalAssets exceeds withdrawable balance; counted idle only"
+    return idle, ""
 
 
 def format_funds_floor_reason(total_usd: float, floor_usd: float) -> str:
@@ -384,43 +399,60 @@ def _probe_via_rpc(address: str, rpc: str, *, timeout_s: float) -> FundsSnapshot
     under_ok, under_ret = decoded[base + 3]
 
     underlying_addr: Optional[str] = None
-    if asset_ok and asset_ret and len(asset_ret) >= 32:
-        underlying_addr = _addr_from_word(asset_ret[-32:])
-        notes.append("erc4626 asset()=%s" % underlying_addr)
-    elif token_ok and token_ret and len(token_ret) >= 32:
-        underlying_addr = _addr_from_word(token_ret[-32:])
-        notes.append("token()=%s" % underlying_addr)
-    elif under_ok and under_ret and len(under_ret) >= 32:
-        underlying_addr = _addr_from_word(under_ret[-32:])
-        notes.append("underlying()=%s" % underlying_addr)
+    getter = ""
+    for ok, ret, label in (
+        (asset_ok, asset_ret, "erc4626 asset()"),
+        (token_ok, token_ret, "token()"),
+        (under_ok, under_ret, "underlying()"),
+    ):
+        if ok and ret and len(ret) >= 32:
+            candidate = _nonzero_addr(ret[-32:])
+            if candidate:
+                underlying_addr = candidate
+                getter = label
+                break
+    if not underlying_addr:
+        candidate = _token_cap(rpc, address, timeout_s)
+        if candidate:
+            underlying_addr = candidate
+            getter = "Token()"
+    if getter and underlying_addr:
+        notes.append("%s=%s" % (getter, underlying_addr))
 
-    if underlying_addr and total_ok and total_ret and len(total_ret) >= 32:
-        total_raw = int.from_bytes(total_ret[-32:], "big")
-        if total_raw > 0:
-            dec = _lookup_decimals(rpc, underlying_addr, timeout_s) or 18
-            amount = total_raw / (10 ** dec)
-            sym = _symbol_for(underlying_addr) or "UNDERLYING"
-            price = 1.0 if sym in STABLE_SYMBOLS else _token_price(underlying_addr, sym)
-            # Prefer vault AUM over the raw ERC-20 balance of the same underlying.
-            assets = [
+    reported = 0
+    if total_ok and total_ret and len(total_ret) >= 32:
+        reported = int.from_bytes(total_ret[-32:], "big")
+    if underlying_addr:
+        idle = 0
+        held = next(
+            (
                 a
                 for a in assets
-                if not (a.kind == "erc20" and a.address and a.address.lower() == underlying_addr)
-            ]
-            assets.append(
-                FundsAsset(sym, underlying_addr, total_raw, dec, amount, price, amount * price, "vault-asset")
-            )
-    elif underlying_addr:
-        if not any(a.address and a.address.lower() == underlying_addr for a in assets):
-            bal = _balance_of(rpc, underlying_addr, address, timeout_s)
-            if bal > 0:
+                if a.kind == "erc20" and a.address and a.address.lower() == underlying_addr.lower()
+            ),
+            None,
+        )
+        if held is not None:
+            idle = held.amount_raw
+        else:
+            idle = _balance_of(rpc, underlying_addr, address, timeout_s)
+            counted, note = counted_withdrawable(idle, reported)
+            if counted > 0:
                 dec = _lookup_decimals(rpc, underlying_addr, timeout_s) or 18
-                amount = bal / (10 ** dec)
+                amount = counted / (10 ** dec)
                 sym = _symbol_for(underlying_addr) or "UNDERLYING"
                 price = 1.0 if sym in STABLE_SYMBOLS else _token_price(underlying_addr, sym)
                 assets.append(
-                    FundsAsset(sym, underlying_addr, bal, dec, amount, price, amount * price, "underlying")
+                    FundsAsset(sym, underlying_addr, counted, dec, amount, price, amount * price, "underlying")
                 )
+            if note:
+                notes.append(note)
+        if held is not None:
+            _counted, note = counted_withdrawable(idle, reported)
+            if note:
+                notes.append(note)
+    elif reported > 0:
+        notes.append("totalAssets not counted; underlying token is unknown")
 
     total = sum(a.usd for a in assets)
     return FundsSnapshot(
@@ -593,6 +625,29 @@ def _pad_addr_word(addr: str) -> bytes:
 
 def _addr_from_word(word: bytes) -> str:
     return "0x" + word[-20:].hex()
+
+
+def _nonzero_addr(word: bytes) -> Optional[str]:
+    addr = _addr_from_word(word)
+    if int(addr, 16) == 0:
+        return None
+    return addr
+
+
+def _token_cap(rpc: str, address: str, timeout_s: float) -> Optional[str]:
+    """Token() when token()/asset()/underlying() are absent."""
+    try:
+        raw = _rpc_call(
+            rpc, "eth_call",
+            [{"to": address, "data": "0x" + TOKEN_CAP_SELECTOR}, "latest"],
+            timeout_s,
+        )
+    except Exception:  # noqa: BLE001
+        return None
+    body = bytes.fromhex(raw[2:]) if raw.startswith("0x") else b""
+    if len(body) < 32:
+        return None
+    return _nonzero_addr(body[-32:])
 
 
 def _norm_addr(addr: str) -> str:

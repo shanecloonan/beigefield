@@ -110,10 +110,10 @@ def score_drain(
         score = min(70, 48 + funds_pts + surface)
         band = "reachable"
         reason = "public call from a random address did not revert"
-    elif eoa_admin and funds >= 100_000:
-        score = min(40, 22 + funds_pts)
-        band = "admin"
-        reason = "single-key admin on a large balance; no profit invariant broke"
+    elif eoa_admin:
+        score = 0
+        band = "centralization"
+        reason = "single-owner; centralization label only"
     elif accounting:
         score = min(15, 4 + funds_pts // 2)
         band = "accounting"

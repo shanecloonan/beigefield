@@ -540,6 +540,12 @@ def live_flags(rpc_url: str, address: str, breakdown: dict[str, Any]) -> tuple[O
         reason = str(verdict.get("reason") or "")
         if verdict.get("confirmed"):
             priv_stands = True
-        elif reason in {"selector not in dispatch", "fallback swallows calls", "call changed no state"}:
+        elif reason in {
+            "selector not in dispatch",
+            "fallback swallows calls",
+            "call changed no state",
+            "public getter",
+            "probe caller is the owner",
+        }:
             priv_stands = False
     return eoa_stands, priv_stands

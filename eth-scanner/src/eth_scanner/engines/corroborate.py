@@ -9,6 +9,7 @@ sequences beyond a single defensive probe.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -67,12 +68,21 @@ def head_block(rpc_url: str) -> Optional[int]:
         return None
 
 
+# Outsider used for every defensive probe. 0x1 is a precompile and a real
+# owner on some contracts (Sablier v1); calling as that address is not an outsider.
+PROBE_CALLER = "0x1111111111111111111111111111111111111111"
+_OWNER_SELECTOR = "8da5cb5b"
+_PUBLIC_VAR = re.compile(
+    r"\b(?:bool|address|string|bytes\d*|u?int\d*)\s+public\s+([A-Za-z_][A-Za-z0-9_]*)\b"
+)
+
+
 def eth_call_probe(
     rpc_url: str,
     address: str,
     selector_hex: str,
     *,
-    from_addr: str = "0x0000000000000000000000000000000000000001",
+    from_addr: str = PROBE_CALLER,
     data_suffix: str = "",
     timeout_s: float = 10.0,
 ) -> tuple[bool, str]:
@@ -133,21 +143,71 @@ def selector_in_bytecode(code_hex: str, selector: str) -> bool:
     return ("63" + sel[:8]) in raw
 
 
-def _call_outcome(rpc_url: str, address: str, data: str, timeout_s: float) -> str:
-    """ok, revert, or error. ok includes an empty 0x return."""
+def _call_outcome(rpc_url: str, address: str, data: str, timeout_s: float) -> tuple[str, str]:
+    """(ok|revert|error, return data). The caller is PROBE_CALLER, never 0x1."""
     try:
-        _rpc(
+        raw = _rpc(
             rpc_url,
             "eth_call",
-            [{"to": address, "from": "0x0000000000000000000000000000000000000001", "data": data}, "latest"],
+            [{"to": address, "from": PROBE_CALLER, "data": data}, "latest"],
             timeout_s=timeout_s,
         )
-        return "ok"
+        text = raw if isinstance(raw, str) else "0x"
+        return "ok", text
     except Exception as exc:  # noqa: BLE001
         msg = str(exc).lower()
         if "revert" in msg or "execution reverted" in msg:
-            return "revert"
-        return "error"
+            return "revert", ""
+        return "error", ""
+
+
+def _one_word(ret: str) -> bool:
+    body = (ret or "").lower().removeprefix("0x")
+    return len(body) == 64 and all(ch in "0123456789abcdef" for ch in body)
+
+
+def _fn_name(signature: str) -> str:
+    return (signature or "").split("(")[0].strip()
+
+
+def _declared_view(source: str, signature: str, mutability: str = "") -> bool:
+    """True when the ABI or the source marks this function view or pure."""
+    if (mutability or "").strip().lower() in {"view", "pure"}:
+        return True
+    name = _fn_name(signature)
+    if not name or not source:
+        return False
+    pattern = re.compile(
+        r"function\s+%s\s*\([^)]*\)[^{;]*\b(?:view|pure)\b" % re.escape(name),
+        re.I,
+    )
+    return pattern.search(source) is not None
+
+
+def _public_state_getter(source: str, signature: str) -> bool:
+    """True when source has ``<type> public <name>`` for this no-arg getter."""
+    name = _fn_name(signature)
+    if not name or not source:
+        return False
+    return any(match.group(1) == name for match in _PUBLIC_VAR.finditer(source))
+
+
+def _read_owner(rpc_url: str, address: str, timeout_s: float) -> str:
+    try:
+        raw = _rpc(
+            rpc_url,
+            "eth_call",
+            [{"to": address, "data": "0x" + _OWNER_SELECTOR}, "latest"],
+            timeout_s=timeout_s,
+        )
+    except Exception:  # noqa: BLE001
+        return ""
+    if not isinstance(raw, str):
+        return ""
+    body = raw.lower().removeprefix("0x")
+    if len(body) < 40:
+        return ""
+    return "0x" + body[-40:]
 
 
 def state_effect(rpc_url: str, address: str, data: str, timeout_s: float = 6.0) -> Optional[bool]:
@@ -156,7 +216,11 @@ def state_effect(rpc_url: str, address: str, data: str, timeout_s: float = 6.0) 
         traced = _rpc(
             rpc_url,
             "debug_traceCall",
-            [ {"to": address, "data": data}, "latest", {"tracer": "prestateTracer", "tracerConfig": {"diffMode": True}} ],
+            [
+                {"to": address, "from": PROBE_CALLER, "data": data},
+                "latest",
+                {"tracer": "prestateTracer", "tracerConfig": {"diffMode": True}},
+            ],
             timeout_s=timeout_s,
         )
     except Exception:  # noqa: BLE001
@@ -179,13 +243,14 @@ def confirm_privileged_call(
     source: str = "",
     signature: str = "",
     data_suffix: str = "",
+    mutability: str = "",
     timeout_s: float = 8.0,
 ) -> dict[str, Any]:
-    """A privileged call counts only when the selector is dispatched and a garbage selector reverts.
+    """A privileged call counts only when an outsider's call changes state.
 
-    An empty 0x from a fallback that also accepts garbage is not a privilege.
-    A trace that shows no state change is not a privilege. A missing trace
-    does not erase the selector-and-control evidence.
+    The caller is PROBE_CALLER. A hit while that address is the owner is not
+    an open function. A view, or a public state variable whose call returns
+    one word, is not a privilege. A missing trace is unknown, not confirmed.
     """
     sel = (selector_hex or "").lower().removeprefix("0x")[:8]
     present = selector_in_bytecode(code_hex, sel) or selector_in_bytecode(impl_code_hex, sel)
@@ -201,7 +266,7 @@ def confirm_privileged_call(
             "heat_contribution": 0,
         }
     data = "0x" + sel + (data_suffix or "")
-    real = _call_outcome(rpc_url, address, data, timeout_s)
+    real, ret = _call_outcome(rpc_url, address, data, timeout_s)
     if real != "ok":
         return {
             "confirmed": False,
@@ -209,7 +274,7 @@ def confirm_privileged_call(
             "fact": "privileged-callable",
             "heat_contribution": 0,
         }
-    control = _call_outcome(rpc_url, address, "0x" + _GARBAGE_SELECTOR, timeout_s)
+    control, _control_ret = _call_outcome(rpc_url, address, "0x" + _GARBAGE_SELECTOR, timeout_s)
     if control == "ok":
         return {
             "confirmed": False,
@@ -224,20 +289,37 @@ def confirm_privileged_call(
             "fact": "privileged-callable",
             "heat_contribution": 0,
         }
-    effect = state_effect(rpc_url, address, data, timeout_s=min(6.0, timeout_s))
-    if effect is False:
+    if _declared_view(source, signature, mutability) or (
+        _public_state_getter(source, signature) and _one_word(ret)
+    ):
         return {
             "confirmed": False,
-            "reason": "call changed no state",
+            "reason": "public getter",
             "fact": "privileged-callable",
-            "state_effect": False,
+            "heat_contribution": 0,
+        }
+    owner = _read_owner(rpc_url, address, timeout_s)
+    if owner and owner.lower() == PROBE_CALLER.lower():
+        return {
+            "confirmed": False,
+            "reason": "probe caller is the owner",
+            "fact": "privileged-callable",
+            "heat_contribution": 0,
+        }
+    effect = state_effect(rpc_url, address, data, timeout_s=min(6.0, timeout_s))
+    if effect is not True:
+        return {
+            "confirmed": False,
+            "reason": "call changed no state" if effect is False else "state effect unknown",
+            "fact": "privileged-callable",
+            "state_effect": effect,
             "heat_contribution": 0,
         }
     return {
         "confirmed": True,
         "reason": "selector dispatched and the control selector reverted",
         "fact": "privileged-callable",
-        "state_effect": effect,
+        "state_effect": True,
         "heat_contribution": 0,
     }
 

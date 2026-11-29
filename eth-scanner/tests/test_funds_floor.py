@@ -8,7 +8,10 @@ from unittest import mock
 
 from eth_scanner.ingest.funds import (
     DEFAULT_MIN_FUNDS_USD,
+    MAJOR_TOKENS,
+    STABLE_SYMBOLS,
     FundsSnapshot,
+    counted_withdrawable,
     format_funds_floor_reason,
     probe_contract_funds,
 )
@@ -37,6 +40,22 @@ class FundsFloorFormatTests(unittest.TestCase):
 
     def test_default_floor(self) -> None:
         self.assertEqual(DEFAULT_MIN_FUNDS_USD, 100.0)
+
+    def test_phantom_total_assets_are_not_counted(self) -> None:
+        idle, note = counted_withdrawable(0, 797_001_708_453_769)
+        self.assertEqual(idle, 0)
+        self.assertIn("counted idle only", note)
+        cash, loud = counted_withdrawable(50, 1_000)
+        self.assertEqual(cash, 50)
+        self.assertIn("counted idle only", loud)
+        same, quiet = counted_withdrawable(1_000, 1_000)
+        self.assertEqual(same, 1_000)
+        self.assertEqual(quiet, "")
+
+    def test_lusd_balance_is_a_priced_major(self) -> None:
+        symbols = {row[0] for row in MAJOR_TOKENS}
+        self.assertIn("LUSD", symbols)
+        self.assertIn("LUSD", STABLE_SYMBOLS)
 
     def test_explicit_zero_floor_is_kept(self) -> None:
         self.assertEqual(configured_min_funds(Settings(min_funds_usd=0)), 0.0)

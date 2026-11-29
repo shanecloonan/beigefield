@@ -121,8 +121,10 @@ class Heat(unittest.TestCase):
             source="function deposit(uint256 assets) external { uint256 bal = token.balanceOf(address(this)); }",
         )
         self.assertEqual(bd["surface_evidence"], 2)
+        self.assertEqual(bd["centralization"], "single-owner")
+        self.assertEqual(bd["eoa_admin"], 0)
         self.assertFalse(bd["admin_capped"])
-        self.assertGreaterEqual(heat, 5)
+        self.assertEqual(heat, 2)
 
 
 class Harness(unittest.TestCase):
