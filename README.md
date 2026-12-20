@@ -35,6 +35,17 @@ The easiest way to deploy your Next.js app is to use the [Vercel Platform](https
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
 
+## `/email` — Brevo, Mailjet, and Resend
+
+Live compose desk and scriptable send API. Keys stay in the host environment; see `.env.example`.
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/email/status` | Which providers are configured, UTC-day counts, and the safe caps. Never returns secret values. |
+| `POST /api/email/send` | Send to one or more recipients. `provider` is `auto` (default), `brevo`, `mailjet`, or `resend`. |
+
+Free tiers are Brevo 300/day, Mailjet 200/day, and Resend 100/day. Sending stops one below each: **299/day** Brevo, **199/day** Mailjet, **99/day** Resend, **597/day** combined. Auto routing uses whichever providers have keys set and fails over on a safe-cap hit, quota/rate-limit, or transient error. Daily counts persist in Supabase (`email_daily_sends`) when the service role is set; otherwise they stay in the server process.
+
 ## `/test` — ETH funds-at-risk scanner desk
 
 Architecture and phased plan: [`docs/scanner-roadmap.md`](docs/scanner-roadmap.md).
