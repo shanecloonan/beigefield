@@ -3,8 +3,50 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { CopyButton } from "@/components/ton/copy-button";
 
-type ProviderChoice = "auto" | "brevo" | "mailjet" | "resend";
+const PROVIDERS = [
+  "brevo",
+  "mailjet",
+  "resend",
+  "mailtrap",
+  "mailgun",
+  "maileroo",
+  "elasticemail",
+] as const;
+
+type ProviderId = (typeof PROVIDERS)[number];
+type ProviderChoice = "auto" | ProviderId;
 type BodyKind = "text" | "html";
+
+const PROVIDER_LABEL: Record<ProviderChoice, string> = {
+  auto: "Auto",
+  brevo: "Brevo",
+  mailjet: "Mailjet",
+  resend: "Resend",
+  mailtrap: "Mailtrap",
+  mailgun: "Mailgun",
+  maileroo: "Maileroo",
+  elasticemail: "Elastic Email",
+};
+
+const FALLBACK_CAP: Record<ProviderId, number> = {
+  brevo: 299,
+  mailjet: 199,
+  resend: 99,
+  mailtrap: 149,
+  mailgun: 99,
+  maileroo: 99,
+  elasticemail: 99,
+};
+
+const FALLBACK_FREE: Record<ProviderId, number> = {
+  brevo: 300,
+  mailjet: 200,
+  resend: 100,
+  mailtrap: 150,
+  mailgun: 100,
+  maileroo: 100,
+  elasticemail: 100,
+};
 
 type ProviderLimit = {
   configured: boolean;
@@ -16,13 +58,7 @@ type ProviderLimit = {
 
 type EmailStatus = {
   ok: true;
-  brevo: boolean;
-  mailjet: boolean;
-  resend: boolean;
-  limits: {
-    brevo: ProviderLimit;
-    mailjet: ProviderLimit;
-    resend: ProviderLimit;
+  limits: Record<ProviderId, ProviderLimit> & {
     combined: {
       freeDaily: number;
       safeCap: number;
@@ -36,13 +72,13 @@ type EmailStatus = {
   fromAddress: string | null;
   fromName: string | null;
   authRequired: boolean;
-};
+} & Record<ProviderId, boolean>;
 
 type RecipientResult = {
   to: string;
   sent: boolean;
   failed: boolean;
-  provider: "brevo" | "mailjet" | "resend" | null;
+  provider: ProviderId | null;
   messageId: string | null;
   error: string | null;
 };
@@ -54,6 +90,22 @@ type SendResponse = {
   sent?: number;
   failed?: number;
 };
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function extractEmails(value: string): string[] {
+  const seen = new Set<string>();
+  const recipients: string[] = [];
+  for (const part of value.split(/[\s,;]+/)) {
+    const address = part.trim();
+    if (!address || !EMAIL_RE.test(address) || address.length > 254) continue;
+    const key = address.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    recipients.push(address);
+  }
+  return recipients;
+}
 
 function parseStatus(value: unknown): EmailStatus | null {
   if (!value || typeof value !== "object") return null;
@@ -82,6 +134,8 @@ export function EmailDesk() {
   const [notice, setNotice] = useState<string | null>(null);
   const [results, setResults] = useState<RecipientResult[]>([]);
   const [origin, setOrigin] = useState("");
+
+  const extracted = useMemo(() => extractEmails(recipients), [recipients]);
 
   async function refreshStatus() {
     try {
@@ -113,7 +167,6 @@ export function EmailDesk() {
   -H "Content-Type: application/json"${auth} \\
   -d '{
     "to": ["ada@example.com", "alan@example.com"],
-    "subject": "Hello from Beigefield",
     "text": "Sent through /api/email/send",
     "provider": "auto"
   }'`;
@@ -131,7 +184,6 @@ export function EmailDesk() {
 ${authLine}  },
   body: JSON.stringify({
     to: "ada@example.com",
-    subject: "Hello from Beigefield",
     html: "<p>Sent through /api/email/send</p>",
     provider: "auto",
   }),
@@ -149,7 +201,6 @@ console.log(await response.json());`;
 headers = {"Content-Type": "application/json"}
 ${auth}payload = {
     "to": ["ada@example.com"],
-    "subject": "Hello from Beigefield",
     "text": "Sent through /api/email/send",
     "provider": "auto",
 }
@@ -176,8 +227,8 @@ print(urllib.request.urlopen(request).read().decode())`;
         method: "POST",
         headers,
         body: JSON.stringify({
-          to: recipients,
-          subject,
+          to: extracted.length > 0 ? extracted : recipients,
+          subject: subject.trim() || undefined,
           text: bodyKind === "text" ? body : undefined,
           html: bodyKind === "html" ? body : undefined,
           replyTo: replyTo.trim() || undefined,
@@ -204,68 +255,70 @@ print(urllib.request.urlopen(request).read().decode())`;
     }
   }
 
+  const remaining = status?.limits.combined.remaining ?? 0;
+  const todayCap = status
+    ? PROVIDERS.reduce(
+        (sum, id) => sum + (status[id] ? status.limits[id].safeCap : 0),
+        0,
+      )
+    : 0;
+
   return (
     <>
-      <section className="ton-section" id="status" aria-labelledby="status-title">
-        <h2 id="status-title">Providers</h2>
-        <p className="ton-section-copy">
-          Free tiers are Brevo 300/day, Mailjet 200/day, and Resend 100/day.
-          This desk stops one send early: Brevo 299/day, Mailjet 199/day,
-          Resend 99/day, 597/day combined. Counts use the UTC day
-          {status ? ` (${status.day} ${status.dayTimezone})` : ""}.
-        </p>
-        {statusError ? <p className="ton-error">{statusError}</p> : null}
-        <div className="email-badges">
-          <StatusBadge
-            name="Brevo"
-            ready={status?.brevo ?? false}
-            limit={status?.limits.brevo}
-            fallbackCap={299}
-            fallbackFree={300}
-          />
-          <StatusBadge
-            name="Mailjet"
-            ready={status?.mailjet ?? false}
-            limit={status?.limits.mailjet}
-            fallbackCap={199}
-            fallbackFree={200}
-          />
-          <StatusBadge
-            name="Resend"
-            ready={status?.resend ?? false}
-            limit={status?.limits.resend}
-            fallbackCap={99}
-            fallbackFree={100}
-          />
-          <article className="email-badge">
-            <p className="ton-kicker">Combined</p>
-            <p className="email-badge-cap">597/day safe</p>
-            <p className="ton-hint">
-              Free tier 600/day.{" "}
-              {status
-                ? `${status.limits.combined.sentToday} sent, ${status.limits.combined.remaining} left today.`
-                : "Waiting for status."}
-            </p>
-          </article>
-        </div>
-        <p className="ton-hint">
-          {status
-            ? `Default sender ${status.fromAddress ?? "is not set"}${
-                status.fromName ? ` · ${status.fromName}` : ""
-              }. API secret ${status.authRequired ? "is required for scripts" : "is off"}. Counts are tracked in ${
-                status.tracking === "supabase" ? "Supabase" : "this server process"
-              }.`
-            : "Reading provider status."}
-        </p>
-      </section>
+      <p className="email-remaining" aria-live="polite">
+        {status
+          ? `${remaining} / ${todayCap} left today`
+          : "Checking today’s remaining sends"}
+      </p>
+      {statusError ? <p className="ton-error">{statusError}</p> : null}
 
-      <section className="ton-section" id="compose" aria-labelledby="compose-title">
-        <h2 id="compose-title">Compose</h2>
-        <form className="ton-form" onSubmit={(event) => void onSubmit(event)}>
+      <form className="ton-form email-simple" onSubmit={(event) => void onSubmit(event)}>
+        <label className="ton-field">
+          <span>Emails</span>
+          <textarea
+            name="to"
+            value={recipients}
+            onChange={(event) => setRecipients(event.target.value)}
+            placeholder="ada@example.com, alan@example.com"
+            required
+          />
+        </label>
+        <p className="ton-hint">
+          {extracted.length === 0
+            ? "Paste addresses separated by commas, spaces, semicolons, or new lines."
+            : `${extracted.length} ${extracted.length === 1 ? "address" : "addresses"} ready.`}
+        </p>
+        <label className="ton-field">
+          <span>Message</span>
+          <textarea
+            name="body"
+            value={body}
+            onChange={(event) => setBody(event.target.value)}
+            placeholder="Write the message"
+            required
+          />
+        </label>
+        <div className="ton-submit">
+          <button className="ton-button" type="submit" disabled={sending}>
+            {sending ? "Sending" : "Send"}
+          </button>
+        </div>
+
+        <details className="email-fold">
+          <summary>Advanced</summary>
+          <label className="ton-field">
+            <span>Subject</span>
+            <input
+              name="subject"
+              value={subject}
+              onChange={(event) => setSubject(event.target.value)}
+              placeholder="Optional — first line of the message if blank"
+            />
+          </label>
           <div className="ton-field">
             <span>Provider</span>
             <div className="ton-choice" role="group" aria-label="Provider">
-              {(["auto", "brevo", "mailjet", "resend"] as const).map((choice) => (
+              {(["auto", ...PROVIDERS] as const).map((choice) => (
                 <button
                   key={choice}
                   type="button"
@@ -273,38 +326,13 @@ print(urllib.request.urlopen(request).read().decode())`;
                   aria-pressed={provider === choice}
                   onClick={() => setProvider(choice)}
                 >
-                  {choice === "auto"
-                    ? "Auto"
-                    : choice === "brevo"
-                      ? "Brevo"
-                      : choice === "mailjet"
-                        ? "Mailjet"
-                        : "Resend"}
+                  {PROVIDER_LABEL[choice]}
                 </button>
               ))}
             </div>
           </div>
-          <label className="ton-field">
-            <span>Recipients</span>
-            <textarea
-              name="to"
-              value={recipients}
-              onChange={(event) => setRecipients(event.target.value)}
-              placeholder="ada@example.com, alan@example.com"
-              required
-            />
-          </label>
-          <label className="ton-field">
-            <span>Subject</span>
-            <input
-              name="subject"
-              value={subject}
-              onChange={(event) => setSubject(event.target.value)}
-              required
-            />
-          </label>
           <div className="ton-field">
-            <span>Body</span>
+            <span>Body format</span>
             <div className="ton-choice" role="group" aria-label="Body format">
               <button
                 type="button"
@@ -323,13 +351,6 @@ print(urllib.request.urlopen(request).read().decode())`;
                 HTML
               </button>
             </div>
-            <textarea
-              name="body"
-              value={body}
-              onChange={(event) => setBody(event.target.value)}
-              placeholder={bodyKind === "html" ? "<p>Hello</p>" : "Hello"}
-              required
-            />
           </div>
           <label className="ton-field">
             <span>Reply-to</span>
@@ -363,41 +384,74 @@ print(urllib.request.urlopen(request).read().decode())`;
               />
             </label>
           ) : null}
-          <div className="ton-submit">
-            <button className="ton-button" type="submit" disabled={sending}>
-              {sending ? "Sending" : "Send"}
-            </button>
-          </div>
-        </form>
-        {notice ? <p className={results.some((row) => row.failed) ? "ton-error" : "ton-good"}>{notice}</p> : null}
-        {results.length > 0 ? (
-          <ol className="email-log">
-            {results.map((row) => (
-              <li key={`${row.to}-${row.messageId ?? row.error ?? "result"}`}>
-                <span className="ton-mono">{row.to}</span>
-                {" · "}
-                {row.sent ? "sent" : "failed"}
-                {row.provider ? ` · ${row.provider}` : ""}
-                {row.messageId ? ` · ${row.messageId}` : ""}
-                {row.error ? ` · ${row.error}` : ""}
-              </li>
-            ))}
-          </ol>
-        ) : null}
-      </section>
+        </details>
+      </form>
 
-      <section className="ton-section" id="script" aria-labelledby="script-title">
-        <h2 id="script-title">Send from a script</h2>
+      {notice ? <p className={results.some((row) => row.failed) ? "ton-error" : "ton-good"}>{notice}</p> : null}
+      {results.length > 0 ? (
+        <ol className="email-log">
+          {results.map((row) => (
+            <li key={`${row.to}-${row.messageId ?? row.error ?? "result"}`}>
+              <span className="ton-mono">{row.to}</span>
+              {" · "}
+              {row.sent ? "sent" : "failed"}
+              {row.provider ? ` · ${row.provider}` : ""}
+              {row.messageId ? ` · ${row.messageId}` : ""}
+              {row.error ? ` · ${row.error}` : ""}
+            </li>
+          ))}
+        </ol>
+      ) : null}
+
+      <details className="email-fold" id="limits">
+        <summary>API & Limits</summary>
+        <p className="ton-section-copy">
+          Free tiers total 1,050/day. This desk stops one send early on each
+          provider, 1,043/day combined. Counts use the UTC day
+          {status ? ` (${status.day} ${status.dayTimezone})` : ""}.
+        </p>
+        <div className="email-badges">
+          {PROVIDERS.map((id) => (
+            <StatusBadge
+              key={id}
+              name={PROVIDER_LABEL[id]}
+              ready={status?.[id] ?? false}
+              limit={status?.limits[id]}
+              fallbackCap={FALLBACK_CAP[id]}
+              fallbackFree={FALLBACK_FREE[id]}
+            />
+          ))}
+          <article className="email-badge">
+            <p className="ton-kicker">Combined</p>
+            <p className="email-badge-cap">1043/day safe</p>
+            <p className="ton-hint">
+              Free tier 1050/day.{" "}
+              {status
+                ? `${status.limits.combined.sentToday} sent, ${status.limits.combined.remaining} left today.`
+                : "Waiting for status."}
+            </p>
+          </article>
+        </div>
+        <p className="ton-hint">
+          {status
+            ? `Default sender ${status.fromAddress ?? "is not set"}${
+                status.fromName ? ` · ${status.fromName}` : ""
+              }. API secret ${status.authRequired ? "is required for scripts" : "is off"}. Counts are tracked in ${
+                status.tracking === "supabase" ? "Supabase" : "this server process"
+              }.`
+            : "Reading provider status."}
+        </p>
         <p className="ton-section-copy">
           POST <span className="ton-mono">/api/email/send</span> with{" "}
-          <span className="ton-mono">to</span>, <span className="ton-mono">subject</span>, and{" "}
+          <span className="ton-mono">to</span> and{" "}
           <span className="ton-mono">text</span> or <span className="ton-mono">html</span>.
-          Status is at <span className="ton-mono">GET /api/email/status</span>.
+          Subject is optional. Status is at <span className="ton-mono">GET /api/email/status</span>.
+          Provider may be auto, brevo, mailjet, resend, mailtrap, mailgun, maileroo, or elasticemail.
         </p>
         <ScriptBlock label="curl" value={curlExample} />
         <ScriptBlock label="Node" value={nodeExample} />
         <ScriptBlock label="Python" value={pythonExample} />
-      </section>
+      </details>
     </>
   );
 }

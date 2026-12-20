@@ -1,6 +1,6 @@
 /**
  * Transactional email for /email and /api/email/*.
- * Brevo, Mailjet, and Resend credentials stay in the server environment.
+ * Provider credentials stay in the server environment.
  * Status and errors never include secret values.
  */
 
@@ -13,6 +13,7 @@ import {
   EMAIL_PROVIDERS,
   EMAIL_SAFE_CAP,
   getEmailQuotaStore,
+  isEmailProviderId,
   remainingFor,
   utcDay,
   type EmailProviderId,
@@ -23,16 +24,36 @@ import {
 export const EMAIL_MAX_RECIPIENTS = 50;
 export const EMAIL_MAX_SUBJECT = 500;
 export const EMAIL_MAX_BODY = 200_000;
+export const EMAIL_DEFAULT_SUBJECT = "Message from MoneyFund";
+export const EMAIL_DEFAULT_SUBJECT_MAX = 120;
 
 const BREVO_SEND_URL = "https://api.brevo.com/v3/smtp/email";
 const MAILJET_SEND_URL = "https://api.mailjet.com/v3.1/send";
 const RESEND_SEND_URL = "https://api.resend.com/emails";
+const MAILTRAP_SEND_URL = "https://send.api.mailtrap.io/api/send";
+const MAILEROO_SEND_URL = "https://smtp.maileroo.com/api/v2/emails";
+const ELASTIC_EMAIL_SEND_URL = "https://api.elasticemail.com/v4/emails/transactional";
 const RESEND_FALLBACK_FROM = "onboarding@resend.dev";
+const MAILGUN_DEFAULT_DOMAIN = "beigefield.com";
 
-const PROVIDER_LABEL: Record<EmailProviderId, string> = {
+export const EMAIL_PROVIDER_LABEL: Record<EmailProviderId, string> = {
   brevo: "Brevo",
   mailjet: "Mailjet",
   resend: "Resend",
+  mailtrap: "Mailtrap",
+  mailgun: "Mailgun",
+  maileroo: "Maileroo",
+  elasticemail: "Elastic Email",
+};
+
+const PROVIDER_MISSING: Record<EmailProviderId, string> = {
+  brevo: "Brevo is not configured. Set BREVO_API_KEY.",
+  mailjet: "Mailjet is not configured. Set MAILJET_API_KEY and MAILJET_SECRET_KEY.",
+  resend: "Resend is not configured. Set RESEND_API_KEY.",
+  mailtrap: "Mailtrap is not configured. Set MAILTRAP_API_TOKEN.",
+  mailgun: "Mailgun is not configured. Set MAILGUN_API_KEY.",
+  maileroo: "Maileroo is not configured. Set MAILEROO_API_KEY.",
+  elasticemail: "Elastic Email is not configured. Set ELASTIC_EMAIL_API_KEY.",
 };
 
 export type EmailProviderChoice = "auto" | EmailProviderId;
@@ -45,6 +66,12 @@ export type EmailEnv = {
   MAILJET_FROM_EMAIL?: string;
   RESEND_API_KEY?: string;
   RESEND_FROM_EMAIL?: string;
+  MAILTRAP_API_TOKEN?: string;
+  MAILGUN_API_KEY?: string;
+  MAILGUN_DOMAIN?: string;
+  MAILGUN_REGION?: string;
+  MAILEROO_API_KEY?: string;
+  ELASTIC_EMAIL_API_KEY?: string;
   EMAIL_FROM_ADDRESS?: string;
   EMAIL_FROM_NAME?: string;
   EMAIL_API_SECRET?: string;
@@ -63,10 +90,11 @@ export type EmailStatus = {
   brevo: boolean;
   mailjet: boolean;
   resend: boolean;
-  limits: {
-    brevo: EmailProviderStatus;
-    mailjet: EmailProviderStatus;
-    resend: EmailProviderStatus;
+  mailtrap: boolean;
+  mailgun: boolean;
+  maileroo: boolean;
+  elasticemail: boolean;
+  limits: Record<EmailProviderId, EmailProviderStatus> & {
     combined: {
       freeDaily: number;
       safeCap: number;
@@ -144,10 +172,30 @@ function readEnv(env: EmailEnv = process.env): Required<EmailEnv> {
     MAILJET_FROM_EMAIL: trimmed(env.MAILJET_FROM_EMAIL),
     RESEND_API_KEY: trimmed(env.RESEND_API_KEY),
     RESEND_FROM_EMAIL: trimmed(env.RESEND_FROM_EMAIL),
+    MAILTRAP_API_TOKEN: trimmed(env.MAILTRAP_API_TOKEN),
+    MAILGUN_API_KEY: trimmed(env.MAILGUN_API_KEY),
+    MAILGUN_DOMAIN: trimmed(env.MAILGUN_DOMAIN) || MAILGUN_DEFAULT_DOMAIN,
+    MAILGUN_REGION: trimmed(env.MAILGUN_REGION) || "us",
+    MAILEROO_API_KEY: trimmed(env.MAILEROO_API_KEY),
+    ELASTIC_EMAIL_API_KEY: trimmed(env.ELASTIC_EMAIL_API_KEY),
     EMAIL_FROM_ADDRESS: trimmed(env.EMAIL_FROM_ADDRESS),
     EMAIL_FROM_NAME: trimmed(env.EMAIL_FROM_NAME),
     EMAIL_API_SECRET: trimmed(env.EMAIL_API_SECRET),
   };
+}
+
+function emailSecrets(env: Required<EmailEnv>): string[] {
+  return [
+    env.BREVO_API_KEY,
+    env.MAILJET_API_KEY,
+    env.MAILJET_SECRET_KEY,
+    env.RESEND_API_KEY,
+    env.MAILTRAP_API_TOKEN,
+    env.MAILGUN_API_KEY,
+    env.MAILEROO_API_KEY,
+    env.ELASTIC_EMAIL_API_KEY,
+    env.EMAIL_API_SECRET,
+  ];
 }
 
 export function brevoConfigured(env: EmailEnv = process.env): boolean {
@@ -161,6 +209,22 @@ export function mailjetConfigured(env: EmailEnv = process.env): boolean {
 
 export function resendConfigured(env: EmailEnv = process.env): boolean {
   return Boolean(readEnv(env).RESEND_API_KEY);
+}
+
+export function mailtrapConfigured(env: EmailEnv = process.env): boolean {
+  return Boolean(readEnv(env).MAILTRAP_API_TOKEN);
+}
+
+export function mailgunConfigured(env: EmailEnv = process.env): boolean {
+  return Boolean(readEnv(env).MAILGUN_API_KEY);
+}
+
+export function mailerooConfigured(env: EmailEnv = process.env): boolean {
+  return Boolean(readEnv(env).MAILEROO_API_KEY);
+}
+
+export function elasticEmailConfigured(env: EmailEnv = process.env): boolean {
+  return Boolean(readEnv(env).ELASTIC_EMAIL_API_KEY);
 }
 
 export function emailAuthRequired(env: EmailEnv = process.env): boolean {
@@ -227,10 +291,28 @@ function asOptionalString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function stripHtml(value: string): string {
+  return value.replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ");
+}
+
+export function defaultEmailSubject(text: string, html: string): string {
+  const source = text.trim() ? text : stripHtml(html);
+  const firstLine = source
+    .split(/\r?\n/)
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .find(Boolean);
+  if (!firstLine) return EMAIL_DEFAULT_SUBJECT;
+  if (firstLine.length <= EMAIL_DEFAULT_SUBJECT_MAX) return firstLine;
+  return firstLine.slice(0, EMAIL_DEFAULT_SUBJECT_MAX).trim();
+}
+
 function parseProvider(value: unknown): EmailProviderChoice | { error: string } {
   if (value === undefined || value === null || value === "") return "auto";
-  if (value === "auto" || value === "brevo" || value === "mailjet" || value === "resend") return value;
-  return { error: 'provider must be "auto", "brevo", "mailjet", or "resend".' };
+  if (value === "auto" || isEmailProviderId(value)) return value;
+  return {
+    error:
+      'provider must be "auto", "brevo", "mailjet", "resend", "mailtrap", "mailgun", "maileroo", or "elasticemail".',
+  };
 }
 
 export function parseEmailSendRequest(
@@ -242,16 +324,15 @@ export function parseEmailSendRequest(
   const recipients = parseRecipientList(body.to);
   if ("error" in recipients) return recipients;
 
-  const subject = asOptionalString(body.subject);
-  if (!subject) return { error: "Provide a subject." };
-  if (subject.length > EMAIL_MAX_SUBJECT) return { error: "The subject is too long." };
-
   const text = typeof body.text === "string" ? body.text : "";
   const html = typeof body.html === "string" ? body.html : "";
   if (!text.trim() && !html.trim()) return { error: "Provide text and/or html." };
   if (text.length > EMAIL_MAX_BODY || html.length > EMAIL_MAX_BODY) {
     return { error: "The message body is too long." };
   }
+
+  const subject = asOptionalString(body.subject) || defaultEmailSubject(text, html);
+  if (subject.length > EMAIL_MAX_SUBJECT) return { error: "The subject is too long." };
 
   const provider = parseProvider(body.provider);
   if (typeof provider !== "string") return provider;
@@ -261,7 +342,7 @@ export function parseEmailSendRequest(
   if (!from) {
     return {
       error:
-        "No sender address is configured. Set EMAIL_FROM_ADDRESS, BREVO_FROM_EMAIL, MAILJET_FROM_EMAIL, or RESEND_FROM_EMAIL, or pass from.",
+        "No sender address is configured. Set EMAIL_FROM_ADDRESS or a provider from-address, or pass from.",
     };
   }
   if (!isEmailAddress(from)) return { error: "The sender address is invalid." };
@@ -324,13 +405,7 @@ export function authorizeEmailRequest(request: Request, env: EmailEnv = process.
 
 function redactSecrets(message: string, env: Required<EmailEnv>): string {
   let next = message;
-  for (const secret of [
-    env.BREVO_API_KEY,
-    env.MAILJET_API_KEY,
-    env.MAILJET_SECRET_KEY,
-    env.RESEND_API_KEY,
-    env.EMAIL_API_SECRET,
-  ]) {
+  for (const secret of emailSecrets(env)) {
     if (secret && next.includes(secret)) next = next.split(secret).join("[redacted]");
   }
   return next;
@@ -362,13 +437,23 @@ function parseJson(text: string): unknown {
   }
 }
 
-function brevoErrorMessage(status: number, text: string): string {
+function jsonErrorMessage(status: number, text: string, fallback: string): string {
   const parsed = parseJson(text);
   if (parsed && typeof parsed === "object") {
-    const message = (parsed as { message?: unknown }).message;
-    if (typeof message === "string" && message.trim()) return message.trim();
+    const row = parsed as Record<string, unknown>;
+    for (const key of ["message", "Error", "error", "ErrorMessage"]) {
+      const value = row[key];
+      if (typeof value === "string" && value.trim()) return value.trim();
+    }
+    if (Array.isArray(row.errors) && typeof row.errors[0] === "string" && row.errors[0].trim()) {
+      return row.errors[0].trim();
+    }
   }
-  return text.trim() || `Brevo returned HTTP ${status}.`;
+  return text.trim() || fallback || `HTTP ${status}.`;
+}
+
+function brevoErrorMessage(status: number, text: string): string {
+  return jsonErrorMessage(status, text, `Brevo returned HTTP ${status}.`);
 }
 
 function mailjetErrorMessage(status: number, text: string): string {
@@ -389,16 +474,29 @@ function mailjetErrorMessage(status: number, text: string): string {
 }
 
 function resendErrorMessage(status: number, text: string): string {
-  const parsed = parseJson(text);
-  if (parsed && typeof parsed === "object") {
-    const message = (parsed as { message?: unknown }).message;
-    if (typeof message === "string" && message.trim()) return message.trim();
-  }
-  return text.trim() || `Resend returned HTTP ${status}.`;
+  return jsonErrorMessage(status, text, `Resend returned HTTP ${status}.`);
 }
 
-function resendFromHeader(parsed: ParsedSend): string {
+function namedFrom(parsed: ParsedSend): string {
   return parsed.fromName ? `${parsed.fromName} <${parsed.from}>` : parsed.from;
+}
+
+function failedAttempt(
+  error: string,
+  status: number,
+  body: string,
+  env: Required<EmailEnv>,
+  extraTransient = false,
+): ProviderAttempt {
+  const quota = looksLikeQuota(status, body);
+  const transient = extraTransient || looksLikeTransient(status);
+  return {
+    ok: false,
+    error: redactSecrets(error, env),
+    failover: quota || transient,
+    quota,
+    uncertain: transient,
+  };
 }
 
 async function sendBrevo(
@@ -442,16 +540,7 @@ async function sendBrevo(
     return { ok: true, messageId };
   }
 
-  const error = redactSecrets(brevoErrorMessage(response.status, text), env);
-  const quota = looksLikeQuota(response.status, text);
-  const transient = looksLikeTransient(response.status);
-  return {
-    ok: false,
-    error,
-    failover: quota || transient,
-    quota,
-    uncertain: transient,
-  };
+  return failedAttempt(brevoErrorMessage(response.status, text), response.status, text, env);
 }
 
 async function sendMailjet(
@@ -506,16 +595,13 @@ async function sendMailjet(
     }
   }
 
-  const error = redactSecrets(mailjetErrorMessage(response.status, text), env);
-  const quota = looksLikeQuota(response.status, text);
-  const transient = looksLikeTransient(response.status) || (response.ok && !parsedBody);
-  return {
-    ok: false,
-    error,
-    failover: quota || transient,
-    quota,
-    uncertain: transient,
-  };
+  return failedAttempt(
+    mailjetErrorMessage(response.status, text),
+    response.status,
+    text,
+    env,
+    response.ok && !parsedBody,
+  );
 }
 
 async function sendResend(
@@ -525,7 +611,7 @@ async function sendResend(
   fetchImpl: typeof fetch,
 ): Promise<ProviderAttempt> {
   const payload: Record<string, unknown> = {
-    from: resendFromHeader(parsed),
+    from: namedFrom(parsed),
     to,
     subject: parsed.subject,
   };
@@ -559,22 +645,239 @@ async function sendResend(
     return { ok: true, messageId };
   }
 
-  const error = redactSecrets(resendErrorMessage(response.status, text), env);
-  const quota = looksLikeQuota(response.status, text);
-  const transient = looksLikeTransient(response.status);
-  return {
-    ok: false,
-    error,
-    failover: quota || transient,
-    quota,
-    uncertain: transient,
+  return failedAttempt(resendErrorMessage(response.status, text), response.status, text, env);
+}
+
+async function sendMailtrap(
+  parsed: ParsedSend,
+  to: string,
+  env: Required<EmailEnv>,
+  fetchImpl: typeof fetch,
+): Promise<ProviderAttempt> {
+  const payload: Record<string, unknown> = {
+    from: { email: parsed.from, name: parsed.fromName },
+    to: [{ email: to }],
+    subject: parsed.subject,
   };
+  if (parsed.text.trim()) payload.text = parsed.text;
+  if (parsed.html.trim()) payload.html = parsed.html;
+  if (parsed.replyTo) payload.reply_to = { email: parsed.replyTo };
+
+  let response: Response;
+  try {
+    response = await fetchImpl(MAILTRAP_SEND_URL, {
+      method: "POST",
+      headers: {
+        accept: "application/json",
+        "content-type": "application/json",
+        authorization: `Bearer ${env.MAILTRAP_API_TOKEN}`,
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Mailtrap did not answer.";
+    return { ok: false, error: redactSecrets(message, env), failover: true, quota: false, uncertain: true };
+  }
+
+  const text = await readBodyText(response);
+  const parsedBody = parseJson(text);
+  if (response.ok && parsedBody && typeof parsedBody === "object") {
+    const success = (parsedBody as { success?: unknown }).success;
+    const ids = (parsedBody as { message_ids?: unknown }).message_ids;
+    if (success !== false) {
+      const messageId = Array.isArray(ids) && typeof ids[0] === "string" ? ids[0] : null;
+      return { ok: true, messageId };
+    }
+  }
+  if (response.ok && !parsedBody) {
+    return { ok: true, messageId: null };
+  }
+
+  return failedAttempt(
+    jsonErrorMessage(response.status, text, `Mailtrap returned HTTP ${response.status}.`),
+    response.status,
+    text,
+    env,
+    response.ok,
+  );
+}
+
+function mailgunSendUrl(env: Required<EmailEnv>): string {
+  const host = env.MAILGUN_REGION.toLowerCase() === "eu" ? "https://api.eu.mailgun.net" : "https://api.mailgun.net";
+  return `${host}/v3/${encodeURIComponent(env.MAILGUN_DOMAIN)}/messages`;
+}
+
+async function sendMailgun(
+  parsed: ParsedSend,
+  to: string,
+  env: Required<EmailEnv>,
+  fetchImpl: typeof fetch,
+): Promise<ProviderAttempt> {
+  const form = new URLSearchParams();
+  form.set("from", namedFrom(parsed));
+  form.set("to", to);
+  form.set("subject", parsed.subject);
+  if (parsed.text.trim()) form.set("text", parsed.text);
+  if (parsed.html.trim()) form.set("html", parsed.html);
+  if (parsed.replyTo) form.set("h:Reply-To", parsed.replyTo);
+
+  const token = Buffer.from(`api:${env.MAILGUN_API_KEY}`).toString("base64");
+
+  let response: Response;
+  try {
+    response = await fetchImpl(mailgunSendUrl(env), {
+      method: "POST",
+      headers: {
+        accept: "application/json",
+        authorization: `Basic ${token}`,
+      },
+      body: form,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Mailgun did not answer.";
+    return { ok: false, error: redactSecrets(message, env), failover: true, quota: false, uncertain: true };
+  }
+
+  const text = await readBodyText(response);
+  if (response.ok) {
+    const parsedBody = parseJson(text);
+    const messageId =
+      parsedBody && typeof parsedBody === "object" && typeof (parsedBody as { id?: unknown }).id === "string"
+        ? (parsedBody as { id: string }).id
+        : null;
+    return { ok: true, messageId };
+  }
+
+  return failedAttempt(
+    jsonErrorMessage(response.status, text, `Mailgun returned HTTP ${response.status}.`),
+    response.status,
+    text,
+    env,
+  );
+}
+
+async function sendMaileroo(
+  parsed: ParsedSend,
+  to: string,
+  env: Required<EmailEnv>,
+  fetchImpl: typeof fetch,
+): Promise<ProviderAttempt> {
+  const payload: Record<string, unknown> = {
+    from: { address: parsed.from, display_name: parsed.fromName },
+    to: [{ address: to }],
+    subject: parsed.subject,
+  };
+  if (parsed.text.trim()) payload.plain = parsed.text;
+  if (parsed.html.trim()) payload.html = parsed.html;
+  if (parsed.replyTo) payload.reply_to = { address: parsed.replyTo };
+
+  let response: Response;
+  try {
+    response = await fetchImpl(MAILEROO_SEND_URL, {
+      method: "POST",
+      headers: {
+        accept: "application/json",
+        "content-type": "application/json",
+        "X-Api-Key": env.MAILEROO_API_KEY,
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Maileroo did not answer.";
+    return { ok: false, error: redactSecrets(message, env), failover: true, quota: false, uncertain: true };
+  }
+
+  const text = await readBodyText(response);
+  const parsedBody = parseJson(text);
+  if (response.ok && parsedBody && typeof parsedBody === "object") {
+    const success = (parsedBody as { success?: unknown }).success;
+    if (success !== false) {
+      const data = (parsedBody as { data?: unknown }).data;
+      const reference =
+        data && typeof data === "object" && typeof (data as { reference_id?: unknown }).reference_id === "string"
+          ? (data as { reference_id: string }).reference_id
+          : null;
+      return { ok: true, messageId: reference };
+    }
+  }
+
+  return failedAttempt(
+    jsonErrorMessage(response.status, text, `Maileroo returned HTTP ${response.status}.`),
+    response.status,
+    text,
+    env,
+    response.ok,
+  );
+}
+
+async function sendElasticEmail(
+  parsed: ParsedSend,
+  to: string,
+  env: Required<EmailEnv>,
+  fetchImpl: typeof fetch,
+): Promise<ProviderAttempt> {
+  const bodyParts: Array<{ ContentType: "HTML" | "PlainText"; Content: string }> = [];
+  if (parsed.html.trim()) bodyParts.push({ ContentType: "HTML", Content: parsed.html });
+  if (parsed.text.trim()) bodyParts.push({ ContentType: "PlainText", Content: parsed.text });
+
+  const payload: Record<string, unknown> = {
+    Recipients: { To: [to] },
+    Content: {
+      From: namedFrom(parsed),
+      Subject: parsed.subject,
+      Body: bodyParts,
+    },
+  };
+  if (parsed.replyTo) {
+    (payload.Content as Record<string, unknown>).ReplyTo = parsed.replyTo;
+  }
+
+  let response: Response;
+  try {
+    response = await fetchImpl(ELASTIC_EMAIL_SEND_URL, {
+      method: "POST",
+      headers: {
+        accept: "application/json",
+        "content-type": "application/json",
+        "X-ElasticEmail-ApiKey": env.ELASTIC_EMAIL_API_KEY,
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Elastic Email did not answer.";
+    return { ok: false, error: redactSecrets(message, env), failover: true, quota: false, uncertain: true };
+  }
+
+  const text = await readBodyText(response);
+  if (response.ok) {
+    const parsedBody = parseJson(text);
+    const messageId =
+      parsedBody && typeof parsedBody === "object"
+        ? typeof (parsedBody as { MessageID?: unknown }).MessageID === "string"
+          ? (parsedBody as { MessageID: string }).MessageID
+          : typeof (parsedBody as { TransactionID?: unknown }).TransactionID === "string"
+            ? (parsedBody as { TransactionID: string }).TransactionID
+            : null
+        : null;
+    return { ok: true, messageId };
+  }
+
+  return failedAttempt(
+    jsonErrorMessage(response.status, text, `Elastic Email returned HTTP ${response.status}.`),
+    response.status,
+    text,
+    env,
+  );
 }
 
 function providerReady(provider: EmailProviderId, env: Required<EmailEnv>): boolean {
   if (provider === "brevo") return Boolean(env.BREVO_API_KEY);
   if (provider === "mailjet") return Boolean(env.MAILJET_API_KEY && env.MAILJET_SECRET_KEY);
-  return Boolean(env.RESEND_API_KEY);
+  if (provider === "resend") return Boolean(env.RESEND_API_KEY);
+  if (provider === "mailtrap") return Boolean(env.MAILTRAP_API_TOKEN);
+  if (provider === "mailgun") return Boolean(env.MAILGUN_API_KEY);
+  if (provider === "maileroo") return Boolean(env.MAILEROO_API_KEY);
+  return Boolean(env.ELASTIC_EMAIL_API_KEY);
 }
 
 function senderFor(parsed: ParsedSend, provider: EmailProviderId, env: Required<EmailEnv>): ParsedSend {
@@ -594,12 +897,13 @@ function senderFor(parsed: ParsedSend, provider: EmailProviderId, env: Required<
 }
 
 function quotaCapMessage(snapshot: EmailQuotaSnapshot): string {
+  const parts = EMAIL_PROVIDERS.map((provider) => {
+    const cap = EMAIL_SAFE_CAP[provider];
+    return `${EMAIL_PROVIDER_LABEL[provider]} is at ${Math.min(snapshot[provider], cap)}/${cap}`;
+  });
   return (
     `Daily safe sending cap reached for the ${snapshot.day} ${snapshot.dayTimezone} day. ` +
-    `Brevo is at ${Math.min(snapshot.brevo, EMAIL_SAFE_CAP.brevo)}/${EMAIL_SAFE_CAP.brevo}, ` +
-    `Mailjet is at ${Math.min(snapshot.mailjet, EMAIL_SAFE_CAP.mailjet)}/${EMAIL_SAFE_CAP.mailjet}, ` +
-    `and Resend is at ${Math.min(snapshot.resend, EMAIL_SAFE_CAP.resend)}/${EMAIL_SAFE_CAP.resend}. ` +
-    `Combined safe cap is ${EMAIL_COMBINED_SAFE_CAP}/day.`
+    `${parts.join(", ")}. Combined safe cap is ${EMAIL_COMBINED_SAFE_CAP}/day.`
   );
 }
 
@@ -615,53 +919,71 @@ function orderProviders(
   return ready.sort((left, right) => remainingFor(right, snapshot[right]) - remainingFor(left, snapshot[left]));
 }
 
+async function sendWithProvider(
+  provider: EmailProviderId,
+  parsed: ParsedSend,
+  to: string,
+  env: Required<EmailEnv>,
+  fetchImpl: typeof fetch,
+): Promise<ProviderAttempt> {
+  if (provider === "brevo") return sendBrevo(parsed, to, env, fetchImpl);
+  if (provider === "mailjet") return sendMailjet(parsed, to, env, fetchImpl);
+  if (provider === "resend") return sendResend(parsed, to, env, fetchImpl);
+  if (provider === "mailtrap") return sendMailtrap(parsed, to, env, fetchImpl);
+  if (provider === "mailgun") return sendMailgun(parsed, to, env, fetchImpl);
+  if (provider === "maileroo") return sendMaileroo(parsed, to, env, fetchImpl);
+  return sendElasticEmail(parsed, to, env, fetchImpl);
+}
+
+function providerLimit(
+  provider: EmailProviderId,
+  configured: boolean,
+  snapshot: EmailQuotaSnapshot,
+): EmailProviderStatus {
+  return {
+    configured,
+    freeDaily: EMAIL_FREE_DAILY[provider],
+    safeCap: EMAIL_SAFE_CAP[provider],
+    sentToday: snapshot[provider],
+    remaining: configured ? remainingFor(provider, snapshot[provider]) : 0,
+  };
+}
+
 export async function readEmailStatus(deps: EmailDeps = {}): Promise<EmailStatus> {
   const env = readEnv(deps.env);
   const quota = deps.quota ?? getEmailQuotaStore(deps.env as NodeJS.ProcessEnv | undefined);
   const day = utcDay(deps.now);
   const snapshot = await quota.snapshot(day);
-  const brevo = brevoConfigured(env);
-  const mailjet = mailjetConfigured(env);
-  const resend = resendConfigured(env);
-  const brevoRemaining = brevo ? remainingFor("brevo", snapshot.brevo) : 0;
-  const mailjetRemaining = mailjet ? remainingFor("mailjet", snapshot.mailjet) : 0;
-  const resendRemaining = resend ? remainingFor("resend", snapshot.resend) : 0;
+  const configured = {
+    brevo: brevoConfigured(env),
+    mailjet: mailjetConfigured(env),
+    resend: resendConfigured(env),
+    mailtrap: mailtrapConfigured(env),
+    mailgun: mailgunConfigured(env),
+    maileroo: mailerooConfigured(env),
+    elasticemail: elasticEmailConfigured(env),
+  };
+  const limits = {
+    brevo: providerLimit("brevo", configured.brevo, snapshot),
+    mailjet: providerLimit("mailjet", configured.mailjet, snapshot),
+    resend: providerLimit("resend", configured.resend, snapshot),
+    mailtrap: providerLimit("mailtrap", configured.mailtrap, snapshot),
+    mailgun: providerLimit("mailgun", configured.mailgun, snapshot),
+    maileroo: providerLimit("maileroo", configured.maileroo, snapshot),
+    elasticemail: providerLimit("elasticemail", configured.elasticemail, snapshot),
+    combined: {
+      freeDaily: EMAIL_COMBINED_FREE_DAILY,
+      safeCap: EMAIL_COMBINED_SAFE_CAP,
+      sentToday: EMAIL_PROVIDERS.reduce((sum, provider) => sum + snapshot[provider], 0),
+      remaining: EMAIL_PROVIDERS.reduce((sum, provider) => sum + (configured[provider] ? remainingFor(provider, snapshot[provider]) : 0), 0),
+    },
+  };
   const fromAddress = defaultFromAddress(env) || null;
 
   return {
     ok: true,
-    brevo,
-    mailjet,
-    resend,
-    limits: {
-      brevo: {
-        configured: brevo,
-        freeDaily: EMAIL_FREE_DAILY.brevo,
-        safeCap: EMAIL_SAFE_CAP.brevo,
-        sentToday: snapshot.brevo,
-        remaining: brevoRemaining,
-      },
-      mailjet: {
-        configured: mailjet,
-        freeDaily: EMAIL_FREE_DAILY.mailjet,
-        safeCap: EMAIL_SAFE_CAP.mailjet,
-        sentToday: snapshot.mailjet,
-        remaining: mailjetRemaining,
-      },
-      resend: {
-        configured: resend,
-        freeDaily: EMAIL_FREE_DAILY.resend,
-        safeCap: EMAIL_SAFE_CAP.resend,
-        sentToday: snapshot.resend,
-        remaining: resendRemaining,
-      },
-      combined: {
-        freeDaily: EMAIL_COMBINED_FREE_DAILY,
-        safeCap: EMAIL_COMBINED_SAFE_CAP,
-        sentToday: snapshot.brevo + snapshot.mailjet + snapshot.resend,
-        remaining: brevoRemaining + mailjetRemaining + resendRemaining,
-      },
-    },
+    ...configured,
+    limits,
     day,
     dayTimezone: EMAIL_DAY_TIMEZONE,
     tracking: snapshot.tracking,
@@ -683,13 +1005,9 @@ async function sendOne(
   const order = orderProviders(parsed.provider, env, snapshot);
   if (order.length === 0) {
     const missing =
-      parsed.provider === "brevo"
-        ? "Brevo is not configured. Set BREVO_API_KEY."
-        : parsed.provider === "mailjet"
-          ? "Mailjet is not configured. Set MAILJET_API_KEY and MAILJET_SECRET_KEY."
-          : parsed.provider === "resend"
-            ? "Resend is not configured. Set RESEND_API_KEY."
-            : "No email provider is configured. Set BREVO_API_KEY, MAILJET_API_KEY and MAILJET_SECRET_KEY, or RESEND_API_KEY.";
+      parsed.provider === "auto"
+        ? "No email provider is configured. Set BREVO_API_KEY, MAILJET_API_KEY and MAILJET_SECRET_KEY, RESEND_API_KEY, MAILTRAP_API_TOKEN, MAILGUN_API_KEY, MAILEROO_API_KEY, or ELASTIC_EMAIL_API_KEY."
+        : PROVIDER_MISSING[parsed.provider];
     return { to, sent: false, failed: true, provider: null, messageId: null, error: missing };
   }
 
@@ -700,19 +1018,12 @@ async function sendOne(
     lastProvider = provider;
     const reserved = await quota.reserve(provider, day, EMAIL_SAFE_CAP[provider]);
     if (!reserved) {
-      errors.push(
-        `${PROVIDER_LABEL[provider]} is at its safe daily cap of ${EMAIL_SAFE_CAP[provider]}.`,
-      );
+      errors.push(`${EMAIL_PROVIDER_LABEL[provider]} is at its safe daily cap of ${EMAIL_SAFE_CAP[provider]}.`);
       continue;
     }
 
     const attemptParsed = senderFor(parsed, provider, env);
-    const attempt =
-      provider === "brevo"
-        ? await sendBrevo(attemptParsed, to, env, fetchImpl)
-        : provider === "mailjet"
-          ? await sendMailjet(attemptParsed, to, env, fetchImpl)
-          : await sendResend(attemptParsed, to, env, fetchImpl);
+    const attempt = await sendWithProvider(provider, attemptParsed, to, env, fetchImpl);
 
     if (attempt.ok) {
       return { to, sent: true, failed: false, provider, messageId: attempt.messageId, error: null };
@@ -724,14 +1035,13 @@ async function sendOne(
       await quota.release(provider, day);
     }
 
-    errors.push(`${PROVIDER_LABEL[provider]}: ${attempt.error}`);
+    errors.push(`${EMAIL_PROVIDER_LABEL[provider]}: ${attempt.error}`);
     if (!attempt.failover || parsed.provider !== "auto") break;
   }
 
   const latest = await quota.snapshot(day);
   const autoCapped =
-    parsed.provider === "auto" &&
-    order.every((provider) => remainingFor(provider, latest[provider]) === 0);
+    parsed.provider === "auto" && order.every((provider) => remainingFor(provider, latest[provider]) === 0);
   const chosenCapped =
     parsed.provider !== "auto" && order[0] !== undefined && remainingFor(order[0], latest[order[0]]) === 0;
 
@@ -775,14 +1085,7 @@ export async function sendEmail(input: unknown, deps: EmailDeps = {}): Promise<E
 
 export function emailStatusContainsSecret(status: EmailStatus, env: EmailEnv = process.env): boolean {
   const blob = JSON.stringify(status);
-  const resolved = readEnv(env);
-  return [
-    resolved.BREVO_API_KEY,
-    resolved.MAILJET_API_KEY,
-    resolved.MAILJET_SECRET_KEY,
-    resolved.RESEND_API_KEY,
-    resolved.EMAIL_API_SECRET,
-  ]
+  return emailSecrets(readEnv(env))
     .filter(Boolean)
     .some((secret) => blob.includes(secret));
 }

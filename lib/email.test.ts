@@ -4,7 +4,9 @@ import { GET as getEmailStatus } from "../app/api/email/status/route";
 import { POST as postEmailSend } from "../app/api/email/send/route";
 import {
   authorizeEmailRequest,
+  defaultEmailSubject,
   emailStatusContainsSecret,
+  parseEmailSendRequest,
   parseRecipientList,
   readEmailStatus,
   sendEmail,
@@ -19,6 +21,11 @@ const env = {
   MAILJET_FROM_EMAIL: "mailjet@example.com",
   RESEND_API_KEY: "re_test_key",
   RESEND_FROM_EMAIL: "resend@example.com",
+  MAILTRAP_API_TOKEN: "mailtrap-test-token",
+  MAILGUN_API_KEY: "mailgun-test-key",
+  MAILGUN_DOMAIN: "beigefield.com",
+  MAILEROO_API_KEY: "maileroo-test-key",
+  ELASTIC_EMAIL_API_KEY: "elastic-test-key",
   EMAIL_FROM_ADDRESS: "desk@example.com",
   EMAIL_FROM_NAME: "Beigefield Desk",
 };
@@ -28,6 +35,12 @@ function jsonResponse(body: unknown, status = 200): Response {
     status,
     headers: { "content-type": "application/json" },
   });
+}
+
+function formBody(init?: RequestInit): URLSearchParams {
+  const body = init?.body;
+  if (body instanceof URLSearchParams) return body;
+  return new URLSearchParams(String(body ?? ""));
 }
 
 describe("email recipients", () => {
@@ -40,6 +53,34 @@ describe("email recipients", () => {
       "ada@example.com",
       "alan@example.com",
     ]);
+    assert.deepEqual(parseRecipientList("ada@example.com; alan@example.com bob@example.com"), [
+      "ada@example.com",
+      "alan@example.com",
+      "bob@example.com",
+    ]);
+  });
+});
+
+describe("email subject defaults", () => {
+  it("uses the first message line, or Message from MoneyFund when blank", () => {
+    assert.equal(defaultEmailSubject("Hello there\nMore", ""), "Hello there");
+    assert.equal(defaultEmailSubject("", "<p>HTML first line</p>"), "HTML first line");
+    assert.equal(defaultEmailSubject("   ", ""), "Message from MoneyFund");
+  });
+
+  it("accepts an omitted or blank subject", () => {
+    const omitted = parseEmailSendRequest(
+      { to: "ada@example.com", text: "First line of the note\nSecond" },
+      env,
+    );
+    assert.equal("error" in omitted, false);
+    if ("error" in omitted) return;
+    assert.equal(omitted.subject, "First line of the note");
+
+    const blank = parseEmailSendRequest({ to: "ada@example.com", subject: "  ", html: "<p>Hi</p>" }, env);
+    assert.equal("error" in blank, false);
+    if ("error" in blank) return;
+    assert.equal(blank.subject, "Hi");
   });
 });
 
@@ -50,14 +91,26 @@ describe("email status", () => {
     assert.equal(status.brevo, true);
     assert.equal(status.mailjet, true);
     assert.equal(status.resend, true);
+    assert.equal(status.mailtrap, true);
+    assert.equal(status.mailgun, true);
+    assert.equal(status.maileroo, true);
+    assert.equal(status.elasticemail, true);
     assert.equal(status.limits.brevo.freeDaily, 300);
     assert.equal(status.limits.mailjet.freeDaily, 200);
     assert.equal(status.limits.resend.freeDaily, 100);
+    assert.equal(status.limits.mailtrap.freeDaily, 150);
+    assert.equal(status.limits.mailgun.freeDaily, 100);
+    assert.equal(status.limits.maileroo.freeDaily, 100);
+    assert.equal(status.limits.elasticemail.freeDaily, 100);
     assert.equal(status.limits.brevo.safeCap, 299);
     assert.equal(status.limits.mailjet.safeCap, 199);
     assert.equal(status.limits.resend.safeCap, 99);
-    assert.equal(status.limits.combined.safeCap, 597);
-    assert.equal(status.limits.combined.freeDaily, 600);
+    assert.equal(status.limits.mailtrap.safeCap, 149);
+    assert.equal(status.limits.mailgun.safeCap, 99);
+    assert.equal(status.limits.maileroo.safeCap, 99);
+    assert.equal(status.limits.elasticemail.safeCap, 99);
+    assert.equal(status.limits.combined.safeCap, 1043);
+    assert.equal(status.limits.combined.freeDaily, 1050);
     assert.equal(status.day, "2026-12-20");
     assert.equal(status.dayTimezone, "UTC");
     assert.equal(status.fromAddress, "desk@example.com");
@@ -67,6 +120,10 @@ describe("email status", () => {
     assert.equal(blob.includes("brevo-test-key"), false);
     assert.equal(blob.includes("mailjet-test-secret"), false);
     assert.equal(blob.includes("re_test_key"), false);
+    assert.equal(blob.includes("mailtrap-test-token"), false);
+    assert.equal(blob.includes("mailgun-test-key"), false);
+    assert.equal(blob.includes("maileroo-test-key"), false);
+    assert.equal(blob.includes("elastic-test-key"), false);
   });
 });
 
@@ -178,6 +235,186 @@ describe("email send", () => {
     assert.equal(result.results[0]?.messageId, "resend-msg-1");
   });
 
+  it("sends through Mailtrap with a bearer token", async () => {
+    const quota = createMemoryEmailQuotaStore();
+    const result = await sendEmail(
+      {
+        to: "ada@example.com",
+        text: "Hi",
+        html: "<p>Hi</p>",
+        replyTo: "reply@example.com",
+        provider: "mailtrap",
+      },
+      {
+        env,
+        quota,
+        fetchImpl: async (url, init) => {
+          assert.equal(String(url), "https://send.api.mailtrap.io/api/send");
+          const headers = new Headers(init?.headers);
+          assert.equal(headers.get("authorization"), "Bearer mailtrap-test-token");
+          const payload = JSON.parse(String(init?.body)) as {
+            from: { email: string; name: string };
+            to: Array<{ email: string }>;
+            subject: string;
+            text: string;
+            html: string;
+            reply_to: { email: string };
+          };
+          assert.equal(payload.from.email, "desk@example.com");
+          assert.equal(payload.to[0]?.email, "ada@example.com");
+          assert.equal(payload.subject, "Hi");
+          assert.equal(payload.reply_to.email, "reply@example.com");
+          return jsonResponse({ success: true, message_ids: ["mailtrap-msg-1"] });
+        },
+      },
+    );
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.equal(result.results[0]?.provider, "mailtrap");
+    assert.equal(result.results[0]?.messageId, "mailtrap-msg-1");
+  });
+
+  it("sends through Mailgun with form encoding and basic auth", async () => {
+    const quota = createMemoryEmailQuotaStore();
+    const result = await sendEmail(
+      {
+        to: "ada@example.com",
+        subject: "Hello",
+        text: "Hi",
+        html: "<p>Hi</p>",
+        replyTo: "reply@example.com",
+        provider: "mailgun",
+      },
+      {
+        env,
+        quota,
+        fetchImpl: async (url, init) => {
+          assert.equal(String(url), "https://api.mailgun.net/v3/beigefield.com/messages");
+          const headers = new Headers(init?.headers);
+          assert.equal(
+            headers.get("authorization"),
+            `Basic ${Buffer.from("api:mailgun-test-key").toString("base64")}`,
+          );
+          const form = formBody(init);
+          assert.equal(form.get("from"), "Beigefield Desk <desk@example.com>");
+          assert.equal(form.get("to"), "ada@example.com");
+          assert.equal(form.get("subject"), "Hello");
+          assert.equal(form.get("text"), "Hi");
+          assert.equal(form.get("html"), "<p>Hi</p>");
+          assert.equal(form.get("h:Reply-To"), "reply@example.com");
+          return jsonResponse({ id: "<mailgun-msg-1>", message: "Queued. Thank you." });
+        },
+      },
+    );
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.equal(result.results[0]?.provider, "mailgun");
+    assert.equal(result.results[0]?.messageId, "<mailgun-msg-1>");
+  });
+
+  it("uses the Mailgun EU host when MAILGUN_REGION=eu", async () => {
+    const quota = createMemoryEmailQuotaStore();
+    const result = await sendEmail(
+      { to: "ada@example.com", subject: "Hello", text: "Hi", provider: "mailgun" },
+      {
+        env: { ...env, MAILGUN_REGION: "eu" },
+        quota,
+        fetchImpl: async (url) => {
+          assert.equal(String(url), "https://api.eu.mailgun.net/v3/beigefield.com/messages");
+          return jsonResponse({ id: "<mailgun-eu>" });
+        },
+      },
+    );
+    assert.equal(result.ok, true);
+  });
+
+  it("sends through Maileroo with X-Api-Key", async () => {
+    const quota = createMemoryEmailQuotaStore();
+    const result = await sendEmail(
+      {
+        to: "ada@example.com",
+        subject: "Hello",
+        text: "Hi",
+        html: "<p>Hi</p>",
+        replyTo: "reply@example.com",
+        provider: "maileroo",
+      },
+      {
+        env,
+        quota,
+        fetchImpl: async (url, init) => {
+          assert.equal(String(url), "https://smtp.maileroo.com/api/v2/emails");
+          const headers = new Headers(init?.headers);
+          assert.equal(headers.get("x-api-key"), "maileroo-test-key");
+          const payload = JSON.parse(String(init?.body)) as {
+            from: { address: string; display_name: string };
+            to: Array<{ address: string }>;
+            subject: string;
+            plain: string;
+            html: string;
+            reply_to: { address: string };
+          };
+          assert.equal(payload.from.address, "desk@example.com");
+          assert.equal(payload.from.display_name, "Beigefield Desk");
+          assert.equal(payload.to[0]?.address, "ada@example.com");
+          assert.equal(payload.plain, "Hi");
+          assert.equal(payload.reply_to.address, "reply@example.com");
+          return jsonResponse({
+            success: true,
+            message: "The email has been scheduled for delivery.",
+            data: { reference_id: "maileroo-ref-1" },
+          });
+        },
+      },
+    );
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.equal(result.results[0]?.provider, "maileroo");
+    assert.equal(result.results[0]?.messageId, "maileroo-ref-1");
+  });
+
+  it("sends through Elastic Email with the v4 transactional payload", async () => {
+    const quota = createMemoryEmailQuotaStore();
+    const result = await sendEmail(
+      {
+        to: "ada@example.com",
+        subject: "Hello",
+        text: "Hi",
+        html: "<p>Hi</p>",
+        replyTo: "reply@example.com",
+        provider: "elasticemail",
+      },
+      {
+        env,
+        quota,
+        fetchImpl: async (url, init) => {
+          assert.equal(String(url), "https://api.elasticemail.com/v4/emails/transactional");
+          const headers = new Headers(init?.headers);
+          assert.equal(headers.get("x-elasticemail-apikey"), "elastic-test-key");
+          const payload = JSON.parse(String(init?.body)) as {
+            Recipients: { To: string[] };
+            Content: {
+              From: string;
+              Subject: string;
+              ReplyTo: string;
+              Body: Array<{ ContentType: string; Content: string }>;
+            };
+          };
+          assert.deepEqual(payload.Recipients.To, ["ada@example.com"]);
+          assert.equal(payload.Content.From, "Beigefield Desk <desk@example.com>");
+          assert.equal(payload.Content.ReplyTo, "reply@example.com");
+          assert.equal(payload.Content.Body[0]?.ContentType, "HTML");
+          assert.equal(payload.Content.Body[1]?.ContentType, "PlainText");
+          return jsonResponse({ TransactionID: "txn-1", MessageID: "elastic-msg-1" });
+        },
+      },
+    );
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.equal(result.results[0]?.provider, "elasticemail");
+    assert.equal(result.results[0]?.messageId, "elastic-msg-1");
+  });
+
   it("uses onboarding@resend.dev when Resend has no configured from address", async () => {
     const quota = createMemoryEmailQuotaStore();
     const result = await sendEmail(
@@ -251,6 +488,31 @@ describe("email send", () => {
     assert.equal(result.results[0]?.provider, "resend");
   });
 
+  it("fails over from Mailtrap to Mailgun on a transient error", async () => {
+    const quota = createMemoryEmailQuotaStore();
+    const result = await sendEmail(
+      { to: "ada@example.com", text: "Hi", provider: "auto" },
+      {
+        env: {
+          MAILTRAP_API_TOKEN: env.MAILTRAP_API_TOKEN,
+          MAILGUN_API_KEY: env.MAILGUN_API_KEY,
+          EMAIL_FROM_ADDRESS: env.EMAIL_FROM_ADDRESS,
+        },
+        quota,
+        fetchImpl: async (url) => {
+          if (String(url).includes("mailtrap.io")) {
+            return jsonResponse({ errors: ["temporary outage"] }, 503);
+          }
+          assert.equal(String(url).includes("api.mailgun.net"), true);
+          return jsonResponse({ id: "<mailgun-failover>" });
+        },
+      },
+    );
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.equal(result.results[0]?.provider, "mailgun");
+  });
+
   it("stops a provider at the safe daily cap and fails over", async () => {
     const quota = createMemoryEmailQuotaStore();
     const day = utcDay(new Date("2026-12-20T01:00:00Z"));
@@ -279,14 +541,43 @@ describe("email send", () => {
     assert.equal(result.results[0]?.provider, "mailjet");
   });
 
-  it("returns a quota-cap message when both providers are at the safe cap", async () => {
+  it("stops Mailtrap at 149/day and fails over to Maileroo", async () => {
+    const quota = createMemoryEmailQuotaStore();
+    const day = "2026-12-20";
+    await quota.exhaust("mailtrap", day, EMAIL_SAFE_CAP.mailtrap);
+    const result = await sendEmail(
+      { to: "ada@example.com", text: "Hi", provider: "auto" },
+      {
+        env: {
+          MAILTRAP_API_TOKEN: env.MAILTRAP_API_TOKEN,
+          MAILEROO_API_KEY: env.MAILEROO_API_KEY,
+          EMAIL_FROM_ADDRESS: env.EMAIL_FROM_ADDRESS,
+        },
+        quota,
+        now: new Date("2026-12-20T12:00:00Z"),
+        fetchImpl: async (url) => {
+          assert.equal(String(url), "https://smtp.maileroo.com/api/v2/emails");
+          return jsonResponse({ success: true, data: { reference_id: "maileroo-cap" } });
+        },
+      },
+    );
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.equal(result.results[0]?.provider, "maileroo");
+  });
+
+  it("returns a quota-cap message when configured providers are at the safe cap", async () => {
     const quota = createMemoryEmailQuotaStore();
     const day = "2026-12-20";
     await quota.exhaust("brevo", day, EMAIL_SAFE_CAP.brevo);
     await quota.exhaust("mailjet", day, EMAIL_SAFE_CAP.mailjet);
     await quota.exhaust("resend", day, EMAIL_SAFE_CAP.resend);
+    await quota.exhaust("mailtrap", day, EMAIL_SAFE_CAP.mailtrap);
+    await quota.exhaust("mailgun", day, EMAIL_SAFE_CAP.mailgun);
+    await quota.exhaust("maileroo", day, EMAIL_SAFE_CAP.maileroo);
+    await quota.exhaust("elasticemail", day, EMAIL_SAFE_CAP.elasticemail);
     const result = await sendEmail(
-      { to: "ada@example.com", subject: "Hello", text: "Hi" },
+      { to: "ada@example.com", text: "Hi" },
       {
         env,
         quota,
@@ -301,8 +592,25 @@ describe("email send", () => {
     assert.match(result.error, /Daily safe sending cap reached/);
     assert.match(result.error, /299\/299/);
     assert.match(result.error, /199\/199/);
+    assert.match(result.error, /149\/149/);
     assert.match(result.error, /99\/99/);
-    assert.match(result.error, /597\/day/);
+    assert.match(result.error, /1043\/day/);
+  });
+
+  it("redacts provider secrets from send errors", async () => {
+    const quota = createMemoryEmailQuotaStore();
+    const result = await sendEmail(
+      { to: "ada@example.com", text: "Hi", provider: "mailtrap" },
+      {
+        env,
+        quota,
+        fetchImpl: async () => jsonResponse({ errors: [`bad token ${env.MAILTRAP_API_TOKEN}`] }, 401),
+      },
+    );
+    assert.equal(result.ok, false);
+    if (result.ok) return;
+    assert.equal(result.error.includes(env.MAILTRAP_API_TOKEN), false);
+    assert.match(result.error, /\[redacted\]/);
   });
 });
 
@@ -343,27 +651,51 @@ describe("email routes", () => {
       BREVO_API_KEY: process.env.BREVO_API_KEY,
       MAILJET_SECRET_KEY: process.env.MAILJET_SECRET_KEY,
       RESEND_API_KEY: process.env.RESEND_API_KEY,
+      MAILTRAP_API_TOKEN: process.env.MAILTRAP_API_TOKEN,
+      MAILGUN_API_KEY: process.env.MAILGUN_API_KEY,
+      MAILEROO_API_KEY: process.env.MAILEROO_API_KEY,
+      ELASTIC_EMAIL_API_KEY: process.env.ELASTIC_EMAIL_API_KEY,
       EMAIL_API_SECRET: process.env.EMAIL_API_SECRET,
     };
     process.env.BREVO_API_KEY = "brevo-live-secret";
     process.env.MAILJET_SECRET_KEY = "mailjet-live-secret";
     process.env.RESEND_API_KEY = "re_live_secret";
+    process.env.MAILTRAP_API_TOKEN = "mailtrap-live-secret";
+    process.env.MAILGUN_API_KEY = "mailgun-live-secret";
+    process.env.MAILEROO_API_KEY = "maileroo-live-secret";
+    process.env.ELASTIC_EMAIL_API_KEY = "elastic-live-secret";
     process.env.EMAIL_API_SECRET = "route-secret";
     try {
       const response = await getEmailStatus();
-      const payload = (await response.json()) as { brevo: boolean; resend: boolean; authRequired: boolean };
+      const payload = (await response.json()) as {
+        brevo: boolean;
+        resend: boolean;
+        mailtrap: boolean;
+        elasticemail: boolean;
+        authRequired: boolean;
+      };
       const blob = JSON.stringify(payload);
       assert.equal(payload.brevo, true);
       assert.equal(payload.resend, true);
+      assert.equal(payload.mailtrap, true);
+      assert.equal(payload.elasticemail, true);
       assert.equal(payload.authRequired, true);
       assert.equal(blob.includes("brevo-live-secret"), false);
       assert.equal(blob.includes("mailjet-live-secret"), false);
       assert.equal(blob.includes("re_live_secret"), false);
+      assert.equal(blob.includes("mailtrap-live-secret"), false);
+      assert.equal(blob.includes("mailgun-live-secret"), false);
+      assert.equal(blob.includes("maileroo-live-secret"), false);
+      assert.equal(blob.includes("elastic-live-secret"), false);
       assert.equal(blob.includes("route-secret"), false);
     } finally {
       restoreEnv("BREVO_API_KEY", previous.BREVO_API_KEY);
       restoreEnv("MAILJET_SECRET_KEY", previous.MAILJET_SECRET_KEY);
       restoreEnv("RESEND_API_KEY", previous.RESEND_API_KEY);
+      restoreEnv("MAILTRAP_API_TOKEN", previous.MAILTRAP_API_TOKEN);
+      restoreEnv("MAILGUN_API_KEY", previous.MAILGUN_API_KEY);
+      restoreEnv("MAILEROO_API_KEY", previous.MAILEROO_API_KEY);
+      restoreEnv("ELASTIC_EMAIL_API_KEY", previous.ELASTIC_EMAIL_API_KEY);
       restoreEnv("EMAIL_API_SECRET", previous.EMAIL_API_SECRET);
     }
   });
