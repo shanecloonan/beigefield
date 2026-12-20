@@ -9,24 +9,44 @@ import { createServiceSupabaseClient } from "@/lib/eth-scanner/service-supabase"
 
 export const EMAIL_DAY_TIMEZONE = "UTC";
 
-export const EMAIL_PROVIDERS = ["brevo", "mailjet", "resend"] as const;
+export const EMAIL_PROVIDERS = [
+  "brevo",
+  "mailjet",
+  "resend",
+  "mailtrap",
+  "mailgun",
+  "maileroo",
+  "elasticemail",
+] as const;
 
 export const EMAIL_FREE_DAILY = {
   brevo: 300,
   mailjet: 200,
   resend: 100,
+  mailtrap: 150,
+  mailgun: 100,
+  maileroo: 100,
+  elasticemail: 100,
 } as const;
 
 export const EMAIL_SAFE_CAP = {
   brevo: 299,
   mailjet: 199,
   resend: 99,
+  mailtrap: 149,
+  mailgun: 99,
+  maileroo: 99,
+  elasticemail: 99,
 } as const;
 
-export const EMAIL_COMBINED_FREE_DAILY =
-  EMAIL_FREE_DAILY.brevo + EMAIL_FREE_DAILY.mailjet + EMAIL_FREE_DAILY.resend;
-export const EMAIL_COMBINED_SAFE_CAP =
-  EMAIL_SAFE_CAP.brevo + EMAIL_SAFE_CAP.mailjet + EMAIL_SAFE_CAP.resend;
+export const EMAIL_COMBINED_FREE_DAILY = EMAIL_PROVIDERS.reduce(
+  (sum, provider) => sum + EMAIL_FREE_DAILY[provider],
+  0,
+);
+export const EMAIL_COMBINED_SAFE_CAP = EMAIL_PROVIDERS.reduce(
+  (sum, provider) => sum + EMAIL_SAFE_CAP[provider],
+  0,
+);
 
 export type EmailProviderId = (typeof EMAIL_PROVIDERS)[number];
 export type EmailQuotaTracking = "supabase" | "memory";
@@ -35,10 +55,7 @@ export type EmailQuotaSnapshot = {
   day: string;
   dayTimezone: typeof EMAIL_DAY_TIMEZONE;
   tracking: EmailQuotaTracking;
-  brevo: number;
-  mailjet: number;
-  resend: number;
-};
+} & Record<EmailProviderId, number>;
 
 export type EmailQuotaStore = {
   snapshot(day: string): Promise<EmailQuotaSnapshot>;
@@ -47,12 +64,24 @@ export type EmailQuotaStore = {
   exhaust(provider: EmailProviderId, day: string, cap: number): Promise<void>;
 };
 
-type DayCounts = { brevo: number; mailjet: number; resend: number };
+type DayCounts = Record<EmailProviderId, number>;
 
 const processMemoryDays = new Map<string, DayCounts>();
 
+export function isEmailProviderId(value: unknown): value is EmailProviderId {
+  return typeof value === "string" && (EMAIL_PROVIDERS as readonly string[]).includes(value);
+}
+
 function emptyCounts(): DayCounts {
-  return { brevo: 0, mailjet: 0, resend: 0 };
+  return {
+    brevo: 0,
+    mailjet: 0,
+    resend: 0,
+    mailtrap: 0,
+    mailgun: 0,
+    maileroo: 0,
+    elasticemail: 0,
+  };
 }
 
 function memoryCounts(days: Map<string, DayCounts>, day: string): DayCounts {
@@ -61,6 +90,19 @@ function memoryCounts(days: Map<string, DayCounts>, day: string): DayCounts {
   const created = emptyCounts();
   days.set(day, created);
   return created;
+}
+
+function snapshotFromCounts(
+  day: string,
+  tracking: EmailQuotaTracking,
+  counts: DayCounts,
+): EmailQuotaSnapshot {
+  return {
+    day,
+    dayTimezone: EMAIL_DAY_TIMEZONE,
+    tracking,
+    ...counts,
+  };
 }
 
 export function utcDay(now = new Date()): string {
@@ -72,15 +114,7 @@ export function createMemoryEmailQuotaStore(
 ): EmailQuotaStore {
   return {
     async snapshot(day) {
-      const counts = memoryCounts(days, day);
-      return {
-        day,
-        dayTimezone: EMAIL_DAY_TIMEZONE,
-        tracking: "memory",
-        brevo: counts.brevo,
-        mailjet: counts.mailjet,
-        resend: counts.resend,
-      };
+      return snapshotFromCounts(day, "memory", memoryCounts(days, day));
     },
     async reserve(provider, day, cap) {
       const counts = memoryCounts(days, day);
@@ -138,18 +172,11 @@ export function createSupabaseEmailQuotaStore(
         for (const row of data ?? []) {
           const provider = row && typeof row === "object" ? (row as { provider?: unknown }).provider : null;
           const sent = row && typeof row === "object" ? asCount((row as { sent_count?: unknown }).sent_count) : null;
-          if ((provider === "brevo" || provider === "mailjet" || provider === "resend") && sent !== null) {
+          if (isEmailProviderId(provider) && sent !== null) {
             counts[provider] = sent;
           }
         }
-        return {
-          day,
-          dayTimezone: EMAIL_DAY_TIMEZONE,
-          tracking: "supabase",
-          brevo: counts.brevo,
-          mailjet: counts.mailjet,
-          resend: counts.resend,
-        };
+        return snapshotFromCounts(day, "supabase", counts);
       } catch {
         return fallbackSnapshot(day);
       }

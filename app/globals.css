@@ -996,6 +996,38 @@ body {
   }
 }
 
+.email-remaining {
+  margin: 1.15rem 0 0;
+  color: var(--taupe);
+  font-size: 0.82rem;
+  font-weight: 300;
+  letter-spacing: 0.08em;
+}
+
+.email-simple textarea {
+  min-height: 8.5rem;
+}
+
+.email-fold {
+  margin-top: 1.5rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid rgb(43 36 28 / 16%);
+}
+
+.email-fold summary {
+  cursor: pointer;
+  color: var(--taupe);
+  font-size: 0.72rem;
+  font-weight: 300;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.email-fold[open] summary {
+  margin-bottom: 1rem;
+  color: var(--ink);
+}
+
 .email-badges {
   display: grid;
   gap: 0.85rem;
@@ -1011,9 +1043,10 @@ body {
   margin: 0.35rem 0 0;
   color: var(--ink);
   font-family: var(--font-serif);
-  font-size: 1.55rem;
+  font-size: 1.35rem;
   font-weight: 500;
   line-height: 1.1;
+  white-space: nowrap;
 }
 
 .email-badge[data-ready="no"] .email-badge-cap {

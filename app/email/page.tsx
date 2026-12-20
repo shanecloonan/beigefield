@@ -5,7 +5,7 @@ import Link from "next/link";
 
 const title = `Email — ${site.name}`;
 const description =
-  "Send mail through Brevo, Mailjet, and Resend, with 299/day, 199/day, and 99/day safe caps and a scriptable /api/email/send route.";
+  "Paste emails, write a message, and send. Auto routing uses the configured free-tier providers and a scriptable /api/email/send route.";
 
 export const metadata: Metadata = {
   title,
@@ -39,13 +39,11 @@ export default function EmailPage() {
         <Link className="ton-mark" href="/">
           Beigefield
         </Link>
-        <p className="ton-kicker">Mail · Brevo, Mailjet, and Resend</p>
+        <p className="ton-kicker">Mail</p>
         <h1>Email</h1>
         <p className="ton-lede">
-          Compose a message or send from a script. Auto routing uses both free
-          tiers and fails over when a provider hits its safe daily cap, a rate
-          limit, or a transient error. Caps stay one below each free tier:
-          Brevo 299/day, Mailjet 199/day, Resend 99/day, 597/day combined.
+          Paste the addresses, write the message, and send. Subject, provider,
+          and API details stay folded away until you need them.
         </p>
         <EmailDesk />
       </main>
