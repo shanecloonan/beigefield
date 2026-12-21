@@ -1,4 +1,4 @@
-import { authorizeEmailRequest } from "@/lib/email";
+import { applyDeskEmailCopy, authorizeEmailRequest } from "@/lib/email";
 import { sendEmailBurst } from "@/lib/email-burst";
 
 export const runtime = "nodejs";
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     return json({ ok: false, error: "The message could not be read. Nothing was sent." }, 400);
   }
 
-  const result = await sendEmailBurst(body);
+  const result = await sendEmailBurst(applyDeskEmailCopy(body, request));
   if (result.ok) return json(result, 200);
   if (result.results && (result.sent ?? 0) === 0) return json(result, 502);
   return json(result, 400);

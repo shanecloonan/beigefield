@@ -1,16 +1,18 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { GET as getEmailStatus } from "../app/api/email/status/route";
 import { POST as postEmailSend } from "../app/api/email/send/route";
 import {
+  applyDeskEmailCopy,
   authorizeEmailRequest,
-  defaultEmailSubject,
   emailStatusContainsSecret,
   parseEmailSendRequest,
   parseRecipientList,
   readEmailStatus,
   sendEmail,
 } from "./email";
+import { EMAIL_HARDCODED_BODY, EMAIL_HARDCODED_SUBJECT } from "./email-copy";
 import { EMAIL_SAFE_CAP, createMemoryEmailQuotaStore, utcDay } from "./email-quota";
 
 const env = {
@@ -61,26 +63,73 @@ describe("email recipients", () => {
   });
 });
 
-describe("email subject defaults", () => {
-  it("uses the first message line, or Message from MoneyFund when blank", () => {
-    assert.equal(defaultEmailSubject("Hello there\nMore", ""), "Hello there");
-    assert.equal(defaultEmailSubject("", "<p>HTML first line</p>"), "HTML first line");
-    assert.equal(defaultEmailSubject("   ", ""), "Message from MoneyFund");
+describe("hardcoded email copy", () => {
+  it("keeps the exact subject and four-paragraph body", () => {
+    assert.equal(EMAIL_HARDCODED_SUBJECT, "MoneyFund");
+    assert.equal(
+      EMAIL_HARDCODED_BODY,
+      [
+        "My name is Shane, founder of MoneyFund.",
+        "",
+        "Im emailing you today to tell you that the permanent underclass is coming.",
+        "",
+        "Investing in my vision for the future is one of very few ways left to free yourself from Ai enslavement.",
+        "",
+        "Visit MoneyFund .com to secure generational wealth for your bloodline today.",
+      ].join("\n"),
+    );
+    assert.equal(EMAIL_HARDCODED_BODY.split(/\n{2,}/).length, 4);
   });
 
-  it("accepts an omitted or blank subject", () => {
-    const omitted = parseEmailSendRequest(
-      { to: "ada@example.com", text: "First line of the note\nSecond" },
-      env,
-    );
+  it("defaults omitted subject, text, and message to the hardcoded copy", () => {
+    const omitted = parseEmailSendRequest({ to: "ada@example.com" }, env);
     assert.equal("error" in omitted, false);
     if ("error" in omitted) return;
-    assert.equal(omitted.subject, "First line of the note");
+    assert.equal(omitted.subject, EMAIL_HARDCODED_SUBJECT);
+    assert.equal(omitted.text, EMAIL_HARDCODED_BODY);
+    assert.equal(omitted.html, "");
 
-    const blank = parseEmailSendRequest({ to: "ada@example.com", subject: "  ", html: "<p>Hi</p>" }, env);
+    const blank = parseEmailSendRequest(
+      { to: "ada@example.com", subject: "  ", text: "  ", message: "  " },
+      env,
+    );
     assert.equal("error" in blank, false);
     if ("error" in blank) return;
-    assert.equal(blank.subject, "Hi");
+    assert.equal(blank.subject, EMAIL_HARDCODED_SUBJECT);
+    assert.equal(blank.text, EMAIL_HARDCODED_BODY);
+  });
+
+  it("accepts message as the body when text is omitted", () => {
+    const parsed = parseEmailSendRequest(
+      { to: "ada@example.com", message: "Custom note from a script" },
+      env,
+    );
+    assert.equal("error" in parsed, false);
+    if ("error" in parsed) return;
+    assert.equal(parsed.subject, EMAIL_HARDCODED_SUBJECT);
+    assert.equal(parsed.text, "Custom note from a script");
+  });
+
+  it("forces the hardcoded copy on same-origin /email requests", () => {
+    const request = new Request("https://www.beigefield.com/api/email/send", {
+      method: "POST",
+      headers: { origin: "https://www.beigefield.com" },
+    });
+    const rewritten = applyDeskEmailCopy(
+      { to: "ada@example.com", subject: "Hello", text: "Hi", html: "<p>Hi</p>" },
+      request,
+    ) as { subject: string; text: string; html: string; to: string };
+    assert.equal(rewritten.to, "ada@example.com");
+    assert.equal(rewritten.subject, EMAIL_HARDCODED_SUBJECT);
+    assert.equal(rewritten.text, EMAIL_HARDCODED_BODY);
+    assert.equal(rewritten.html, "");
+
+    const scripted = applyDeskEmailCopy(
+      { to: "ada@example.com", subject: "Hello", text: "Hi" },
+      new Request("https://www.beigefield.com/api/email/send", { method: "POST" }),
+    ) as { subject: string; text: string };
+    assert.equal(scripted.subject, "Hello");
+    assert.equal(scripted.text, "Hi");
   });
 });
 
@@ -135,6 +184,35 @@ describe("email status", () => {
 });
 
 describe("email send", () => {
+  it("sends the hardcoded copy when only recipients are provided", async () => {
+    const quota = createMemoryEmailQuotaStore();
+    const result = await sendEmail(
+      { to: "ada@example.com", provider: "brevo" },
+      {
+        env,
+        quota,
+        fetchImpl: async (_url, init) => {
+          const payload = JSON.parse(String(init?.body)) as {
+            subject?: string;
+            textContent?: string;
+            htmlContent?: string;
+          };
+          assert.equal(payload.subject, EMAIL_HARDCODED_SUBJECT);
+          assert.equal(payload.textContent, EMAIL_HARDCODED_BODY);
+          assert.match(payload.htmlContent ?? "", /moneyfund-email-layout/);
+          assert.match(payload.htmlContent ?? "", /alt="MoneyFund.com"/);
+          assert.match(payload.htmlContent ?? "", /My name is Shane, founder of MoneyFund\./);
+          assert.match(
+            payload.htmlContent ?? "",
+            /Visit MoneyFund \.com to secure generational wealth for your bloodline today\./,
+          );
+          return jsonResponse({ messageId: "<hardcoded>" }, 201);
+        },
+      },
+    );
+    assert.equal(result.ok, true);
+  });
+
   it("sends each recipient separately through Brevo", async () => {
     const quota = createMemoryEmailQuotaStore();
     const seen: string[] = [];
@@ -387,7 +465,7 @@ describe("email send", () => {
           };
           assert.equal(payload.from.email, "desk@example.com");
           assert.equal(payload.to[0]?.email, "ada@example.com");
-          assert.equal(payload.subject, "Hi");
+          assert.equal(payload.subject, EMAIL_HARDCODED_SUBJECT);
           assert.equal(payload.reply_to.email, "reply@example.com");
           return jsonResponse({ success: true, message_ids: ["mailtrap-msg-1"] });
         },
@@ -978,6 +1056,23 @@ describe("email auth", () => {
       headers: { origin: "https://www.beigefield.com" },
     });
     assert.equal(authorizeEmailRequest(sameOrigin, locked), true);
+  });
+});
+
+describe("email desk UI", () => {
+  it("shows recipients, send, remaining badge, and a read-only hardcoded preview", () => {
+    const desk = readFileSync(new URL("../components/email/email-desk.tsx", import.meta.url), "utf8");
+    const page = readFileSync(new URL("../app/email/page.tsx", import.meta.url), "utf8");
+    assert.match(desk, /EMAIL_HARDCODED_SUBJECT/);
+    assert.match(desk, /EMAIL_HARDCODED_BODY/);
+    assert.match(desk, /left today/);
+    assert.match(desk, /Send \$\{BURST_SIZE\}/);
+    assert.match(desk, /name="to"/);
+    assert.match(desk, /Drop a spreadsheet here/);
+    assert.equal(desk.includes('name="body"'), false);
+    assert.equal(desk.includes("Write the message"), false);
+    assert.equal(desk.includes('name="subject"'), false);
+    assert.match(page, /paste the addresses and send/);
   });
 });
 

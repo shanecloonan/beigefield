@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { CopyButton } from "@/components/ton/copy-button";
+import { EMAIL_HARDCODED_BODY, EMAIL_HARDCODED_SUBJECT } from "@/lib/email-copy";
 
 const BURST_SIZE = 40;
 const SPREADSHEET_ACCEPT = ".xlsx,.xls,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv";
@@ -21,11 +22,8 @@ const PROVIDERS = [
 ] as const;
 
 type ProviderId = (typeof PROVIDERS)[number];
-type ProviderChoice = "auto" | ProviderId;
-type BodyKind = "text" | "html";
 
-const PROVIDER_LABEL: Record<ProviderChoice, string> = {
-  auto: "Auto",
+const PROVIDER_LABEL: Record<ProviderId, string> = {
   brevo: "Brevo",
   mailjet: "Mailjet",
   resend: "Resend",
@@ -128,6 +126,7 @@ type UploadResponse = RecipientStats & {
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PREVIEW_PARAGRAPHS = EMAIL_HARDCODED_BODY.split(/\n{2,}/);
 
 function extractEmails(value: string): string[] {
   const seen = new Set<string>();
@@ -179,14 +178,7 @@ function originBase(): string {
 export function EmailDesk() {
   const [status, setStatus] = useState<EmailStatus | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
-  const [provider, setProvider] = useState<ProviderChoice>("auto");
   const [recipients, setRecipients] = useState("");
-  const [subject, setSubject] = useState("");
-  const [bodyKind, setBodyKind] = useState<BodyKind>("text");
-  const [body, setBody] = useState("");
-  const [replyTo, setReplyTo] = useState("");
-  const [fromName, setFromName] = useState("");
-  const [apiKey, setApiKey] = useState("");
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -251,9 +243,7 @@ export function EmailDesk() {
     return `curl -sS -X POST ${base}/api/email/send \\
   -H "Content-Type: application/json"${auth} \\
   -d '{
-    "to": ["ada@example.com", "alan@example.com"],
-    "text": "Sent through /api/email/send",
-    "provider": "auto"
+    "to": ["ada@example.com", "alan@example.com"]
   }'`;
   }, [origin, status?.authRequired]);
 
@@ -269,8 +259,6 @@ export function EmailDesk() {
 ${authLine}  },
   body: JSON.stringify({
     to: "ada@example.com",
-    html: "<p>Sent through /api/email/send</p>",
-    provider: "auto",
   }),
 });
 console.log(await response.json());`;
@@ -286,8 +274,6 @@ console.log(await response.json());`;
 headers = {"Content-Type": "application/json"}
 ${auth}payload = {
     "to": ["ada@example.com"],
-    "text": "Sent through /api/email/send",
-    "provider": "auto",
 }
 request = urllib.request.Request(
     "${base}/api/email/send",
@@ -297,13 +283,6 @@ request = urllib.request.Request(
 )
 print(urllib.request.urlopen(request).read().decode())`;
   }, [origin, status?.authRequired]);
-
-  function authHeaders(json = false): Record<string, string> {
-    const headers: Record<string, string> = {};
-    if (json) headers["Content-Type"] = "application/json";
-    if (apiKey.trim()) headers.Authorization = `Bearer ${apiKey.trim()}`;
-    return headers;
-  }
 
   async function uploadSpreadsheet(file: File) {
     if (uploading) return;
@@ -320,7 +299,6 @@ print(urllib.request.urlopen(request).read().decode())`;
       form.set("file", file);
       const response = await fetch("/api/email/recipients", {
         method: "POST",
-        headers: authHeaders(),
         body: form,
       });
       const payload = (await response.json()) as UploadResponse;
@@ -359,15 +337,8 @@ print(urllib.request.urlopen(request).read().decode())`;
     try {
       const response = await fetch("/api/email/burst", {
         method: "POST",
-        headers: authHeaders(true),
-        body: JSON.stringify({
-          subject: subject.trim() || undefined,
-          text: bodyKind === "text" ? body : undefined,
-          html: bodyKind === "html" ? body : undefined,
-          replyTo: replyTo.trim() || undefined,
-          fromName: fromName.trim() || undefined,
-          provider,
-        }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
       });
       const payload = (await response.json()) as SendResponse & { stats?: RecipientStats };
       setResults(payload.results ?? []);
@@ -391,11 +362,6 @@ print(urllib.request.urlopen(request).read().decode())`;
     }
   }
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    await sendBurst();
-  }
-
   async function sendManual() {
     if (sending) return;
     setSending(true);
@@ -404,15 +370,9 @@ print(urllib.request.urlopen(request).read().decode())`;
     try {
       const response = await fetch("/api/email/send", {
         method: "POST",
-        headers: authHeaders(true),
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           to: extracted.length > 0 ? extracted : recipients,
-          subject: subject.trim() || undefined,
-          text: bodyKind === "text" ? body : undefined,
-          html: bodyKind === "html" ? body : undefined,
-          replyTo: replyTo.trim() || undefined,
-          fromName: fromName.trim() || undefined,
-          provider,
         }),
       });
       const payload = (await response.json()) as SendResponse;
@@ -432,6 +392,15 @@ print(urllib.request.urlopen(request).read().decode())`;
     } finally {
       setSending(false);
     }
+  }
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (extracted.length > 0) {
+      await sendManual();
+      return;
+    }
+    await sendBurst();
   }
 
   const remaining = status?.limits.combined.remaining ?? 0;
@@ -501,130 +470,36 @@ print(urllib.request.urlopen(request).read().decode())`;
 
       <form className="ton-form email-simple" onSubmit={(event) => void onSubmit(event)}>
         <label className="ton-field">
-          <span>Message</span>
+          <span>Emails</span>
           <textarea
-            name="body"
-            value={body}
-            onChange={(event) => setBody(event.target.value)}
-            placeholder="Write the message"
-            required
+            name="to"
+            value={recipients}
+            onChange={(event) => setRecipients(event.target.value)}
+            placeholder="ada@example.com, alan@example.com"
           />
         </label>
+        <p className="ton-hint">
+          {extracted.length === 0
+            ? "Paste addresses to send those, or leave this blank to send the next 40 from the stored list."
+            : `${extracted.length} ${extracted.length === 1 ? "address" : "addresses"} ready.`}
+        </p>
+        <div className="email-preview">
+          <p className="ton-kicker">Subject</p>
+          <p className="email-preview-subject">{EMAIL_HARDCODED_SUBJECT}</p>
+          <p className="ton-kicker">Message</p>
+          {PREVIEW_PARAGRAPHS.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+        </div>
         <div className="ton-submit">
           <button
             className="ton-button"
             type="submit"
-            disabled={sending || !stats || stats.total < BURST_SIZE}
+            disabled={sending || (extracted.length === 0 && (!stats || stats.total < BURST_SIZE))}
           >
-            {sending ? "Sending" : `Send ${BURST_SIZE}`}
+            {sending ? "Sending" : extracted.length > 0 ? "Send" : `Send ${BURST_SIZE}`}
           </button>
         </div>
-
-        <details className="email-fold">
-          <summary>Advanced</summary>
-          <label className="ton-field">
-            <span>Subject</span>
-            <input
-              name="subject"
-              value={subject}
-              onChange={(event) => setSubject(event.target.value)}
-              placeholder="Optional — first line of the message if blank"
-            />
-          </label>
-          <div className="ton-field">
-            <span>Provider</span>
-            <div className="ton-choice" role="group" aria-label="Provider">
-              {(["auto", ...PROVIDERS] as const).map((choice) => (
-                <button
-                  key={choice}
-                  type="button"
-                  className="ton-button ton-button-quiet ton-button-tiny"
-                  aria-pressed={provider === choice}
-                  onClick={() => setProvider(choice)}
-                >
-                  {PROVIDER_LABEL[choice]}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="ton-field">
-            <span>Body format</span>
-            <div className="ton-choice" role="group" aria-label="Body format">
-              <button
-                type="button"
-                className="ton-button ton-button-quiet ton-button-tiny"
-                aria-pressed={bodyKind === "text"}
-                onClick={() => setBodyKind("text")}
-              >
-                Plain text
-              </button>
-              <button
-                type="button"
-                className="ton-button ton-button-quiet ton-button-tiny"
-                aria-pressed={bodyKind === "html"}
-                onClick={() => setBodyKind("html")}
-              >
-                HTML
-              </button>
-            </div>
-          </div>
-          <label className="ton-field">
-            <span>Reply-to</span>
-            <input
-              name="replyTo"
-              type="email"
-              value={replyTo}
-              onChange={(event) => setReplyTo(event.target.value)}
-              placeholder="Optional"
-            />
-          </label>
-          <label className="ton-field">
-            <span>Sender name</span>
-            <input
-              name="fromName"
-              value={fromName}
-              onChange={(event) => setFromName(event.target.value)}
-              placeholder="Optional"
-            />
-          </label>
-          {status?.authRequired ? (
-            <label className="ton-field">
-              <span>API key</span>
-              <input
-                name="apiKey"
-                type="password"
-                value={apiKey}
-                onChange={(event) => setApiKey(event.target.value)}
-                placeholder="Optional on this page"
-                autoComplete="off"
-              />
-            </label>
-          ) : null}
-          <label className="ton-field">
-            <span>Manual emails</span>
-            <textarea
-              name="to"
-              value={recipients}
-              onChange={(event) => setRecipients(event.target.value)}
-              placeholder="ada@example.com, alan@example.com"
-            />
-          </label>
-          <p className="ton-hint">
-            {extracted.length === 0
-              ? "Optional one-off send. Paste addresses separated by commas, spaces, semicolons, or new lines."
-              : `${extracted.length} ${extracted.length === 1 ? "address" : "addresses"} ready for a one-off send.`}
-          </p>
-          <div className="ton-submit">
-            <button
-              className="ton-button ton-button-quiet"
-              type="button"
-              disabled={sending || extracted.length === 0}
-              onClick={() => void sendManual()}
-            >
-              Send pasted addresses
-            </button>
-          </div>
-        </details>
       </form>
 
       {notice ? <p className={results.some((row) => row.failed) ? "ton-error" : "ton-good"}>{notice}</p> : null}
@@ -683,9 +558,9 @@ print(urllib.request.urlopen(request).read().decode())`;
         </p>
         <p className="ton-section-copy">
           POST <span className="ton-mono">/api/email/send</span> with{" "}
-          <span className="ton-mono">to</span> and{" "}
-          <span className="ton-mono">text</span> or <span className="ton-mono">html</span>.
-          Subject is optional. Status is at <span className="ton-mono">GET /api/email/status</span>.
+          <span className="ton-mono">to</span>. Subject and message default to the
+          hardcoded copy when omitted. Status is at{" "}
+          <span className="ton-mono">GET /api/email/status</span>.
           Provider may be auto, brevo, mailjet, resend, resend2, resend3, resend4, resend5, mailtrap, mailgun, maileroo, or elasticemail.
         </p>
         <ScriptBlock label="curl" value={curlExample} />
