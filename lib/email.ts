@@ -5,6 +5,7 @@
  */
 
 import { timingSafeEqual } from "node:crypto";
+import { EMAIL_HARDCODED_BODY, EMAIL_HARDCODED_SUBJECT } from "@/lib/email-copy";
 import { applyBrandedEmail } from "@/lib/email-template";
 import {
   EMAIL_COMBINED_FREE_DAILY,
@@ -27,8 +28,7 @@ import {
 export const EMAIL_MAX_RECIPIENTS = 50;
 export const EMAIL_MAX_SUBJECT = 500;
 export const EMAIL_MAX_BODY = 200_000;
-export const EMAIL_DEFAULT_SUBJECT = "Message from MoneyFund";
-export const EMAIL_DEFAULT_SUBJECT_MAX = 120;
+export { EMAIL_HARDCODED_BODY, EMAIL_HARDCODED_SUBJECT };
 
 const BREVO_SEND_URL = "https://api.brevo.com/v3/smtp/email";
 const MAILJET_SEND_URL = "https://api.mailjet.com/v3.1/send";
@@ -370,21 +370,6 @@ function asOptionalString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function stripHtml(value: string): string {
-  return value.replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ");
-}
-
-export function defaultEmailSubject(text: string, html: string): string {
-  const source = text.trim() ? text : stripHtml(html);
-  const firstLine = source
-    .split(/\r?\n/)
-    .map((line) => line.replace(/\s+/g, " ").trim())
-    .find(Boolean);
-  if (!firstLine) return EMAIL_DEFAULT_SUBJECT;
-  if (firstLine.length <= EMAIL_DEFAULT_SUBJECT_MAX) return firstLine;
-  return firstLine.slice(0, EMAIL_DEFAULT_SUBJECT_MAX).trim();
-}
-
 function parseProvider(value: unknown): EmailProviderChoice | { error: string } {
   if (value === undefined || value === null || value === "") return "auto";
   if (value === "auto" || isEmailProviderId(value)) return value;
@@ -403,14 +388,21 @@ export function parseEmailSendRequest(
   const recipients = parseRecipientList(body.to);
   if ("error" in recipients) return recipients;
 
-  const text = typeof body.text === "string" ? body.text : "";
+  const providedText = typeof body.text === "string" ? body.text : "";
+  const providedMessage = typeof body.message === "string" ? body.message : "";
   const html = typeof body.html === "string" ? body.html : "";
-  if (!text.trim() && !html.trim()) return { error: "Provide text and/or html." };
+  const text = providedText.trim()
+    ? providedText
+    : providedMessage.trim()
+      ? providedMessage
+      : html.trim()
+        ? ""
+        : EMAIL_HARDCODED_BODY;
   if (text.length > EMAIL_MAX_BODY || html.length > EMAIL_MAX_BODY) {
     return { error: "The message body is too long." };
   }
 
-  const subject = asOptionalString(body.subject) || defaultEmailSubject(text, html);
+  const subject = asOptionalString(body.subject) || EMAIL_HARDCODED_SUBJECT;
   if (subject.length > EMAIL_MAX_SUBJECT) return { error: "The subject is too long." };
 
   const provider = parseProvider(body.provider);
@@ -480,6 +472,19 @@ export function authorizeEmailRequest(request: Request, env: EmailEnv = process.
   if (!emailAuthRequired(env)) return true;
   if (requestHasEmailSecret(request, env)) return true;
   return requestIsSameOrigin(request);
+}
+
+/** Same-origin /email sends always use the hardcoded subject and body. */
+export function applyDeskEmailCopy(input: unknown, request: Request): unknown {
+  if (!requestIsSameOrigin(request)) return input;
+  if (!input || typeof input !== "object" || Array.isArray(input)) return input;
+  return {
+    ...(input as Record<string, unknown>),
+    subject: EMAIL_HARDCODED_SUBJECT,
+    text: EMAIL_HARDCODED_BODY,
+    message: EMAIL_HARDCODED_BODY,
+    html: "",
+  };
 }
 
 function redactSecrets(message: string, env: Required<EmailEnv>): string {

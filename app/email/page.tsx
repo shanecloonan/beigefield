@@ -5,7 +5,7 @@ import Link from "next/link";
 
 const title = `Email — ${site.name}`;
 const description =
-  "Paste emails, write a message, and send. Auto routing uses the configured free-tier providers and a scriptable /api/email/send route.";
+  "Paste emails and send the hardcoded MoneyFund alert. Auto routing uses the configured free-tier providers and a scriptable /api/email/send route.";
 
 export const metadata: Metadata = {
   title,
@@ -42,8 +42,8 @@ export default function EmailPage() {
         <p className="ton-kicker">Mail</p>
         <h1>Email</h1>
         <p className="ton-lede">
-          Paste the addresses, write the message, and send. Subject, provider,
-          and API details stay folded away until you need them.
+          Paste the addresses and send. Every message uses the same subject and
+          copy.
         </p>
         <EmailDesk />
       </main>

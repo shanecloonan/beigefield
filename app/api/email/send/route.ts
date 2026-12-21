@@ -1,4 +1,4 @@
-import { authorizeEmailRequest, sendEmail } from "@/lib/email";
+import { applyDeskEmailCopy, authorizeEmailRequest, sendEmail } from "@/lib/email";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     return json({ ok: false, error: "The message could not be read. Nothing was sent." }, 400);
   }
 
-  const result = await sendEmail(body);
+  const result = await sendEmail(applyDeskEmailCopy(body, request));
   if (result.ok) return json(result, 200);
   return json(result, result.results ? 502 : 400);
 }
