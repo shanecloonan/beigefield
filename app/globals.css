@@ -1008,6 +1008,29 @@ body {
   min-height: 8.5rem;
 }
 
+.email-preview {
+  margin-top: 1.35rem;
+  padding-top: 0.95rem;
+  border-top: 1px solid rgb(43 36 28 / 16%);
+}
+
+.email-preview-subject {
+  margin: 0.35rem 0 1rem;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.email-preview p:not(.ton-kicker):not(.email-preview-subject) {
+  margin: 0.7rem 0 0;
+  color: var(--ink);
+  font-size: 0.98rem;
+  font-weight: 300;
+  line-height: 1.55;
+}
+
 .email-fold {
   margin-top: 1.5rem;
   padding-top: 0.85rem;
