@@ -42,9 +42,9 @@ Live compose desk and scriptable send API. Keys stay in the host environment; se
 | Route | Purpose |
 | --- | --- |
 | `GET /api/email/status` | Which providers are configured, UTC-day counts, and the safe caps. Never returns secret values. |
-| `POST /api/email/send` | Send to one or more recipients. `provider` is `auto` (default), `brevo`, `mailjet`, `resend`, `mailtrap`, `mailgun`, `maileroo`, or `elasticemail`. `subject` is optional. |
+| `POST /api/email/send` | Send to one or more recipients. `provider` is `auto` (default), `brevo`, `mailjet`, `resend`, `resend2`, `resend3`, `resend4`, `resend5`, `mailtrap`, `mailgun`, `maileroo`, or `elasticemail`. `subject` is optional. |
 
-Free tiers are Brevo 300/day, Mailjet 200/day, Resend 100/day, Mailtrap 150/day, Mailgun 100/day, Maileroo ~100/day, and Elastic Email 100/day. Sending stops one below each: **299**, **199**, **99**, **149**, **99**, **99**, **99**, **1043/day** combined. Auto routing uses whichever providers have keys set and fails over on a safe-cap hit, quota/rate-limit, or transient error. Daily counts persist in Supabase (`email_daily_sends`) when the service role is set; otherwise they stay in the server process. If `subject` is omitted or blank, the API uses the first line of the message, or `Message from MoneyFund`.
+Free tiers are Brevo 300/day, Mailjet 200/day, Resend 100/day on each of up to five accounts, Mailtrap 150/day, Mailgun 100/day, Maileroo ~100/day, and Elastic Email 100/day. Sending stops one below each: **299**, **199**, **99** per Resend slot, **149**, **99**, **99**, **99**, **1439/day** combined. Auto routing uses whichever providers have keys set, fills each Resend slot to 99/day, then spills to the next slot, and fails over on a safe-cap hit, quota/rate-limit, or transient error. Daily counts persist in Supabase (`email_daily_sends`) when the service role is set; otherwise they stay in the server process. If `subject` is omitted or blank, the API uses the first line of the message, or `Message from MoneyFund`.
 
 ## `/test` — ETH funds-at-risk scanner desk
 

@@ -7,6 +7,10 @@ const PROVIDERS = [
   "brevo",
   "mailjet",
   "resend",
+  "resend2",
+  "resend3",
+  "resend4",
+  "resend5",
   "mailtrap",
   "mailgun",
   "maileroo",
@@ -22,6 +26,10 @@ const PROVIDER_LABEL: Record<ProviderChoice, string> = {
   brevo: "Brevo",
   mailjet: "Mailjet",
   resend: "Resend",
+  resend2: "Resend 2",
+  resend3: "Resend 3",
+  resend4: "Resend 4",
+  resend5: "Resend 5",
   mailtrap: "Mailtrap",
   mailgun: "Mailgun",
   maileroo: "Maileroo",
@@ -32,6 +40,10 @@ const FALLBACK_CAP: Record<ProviderId, number> = {
   brevo: 299,
   mailjet: 199,
   resend: 99,
+  resend2: 99,
+  resend3: 99,
+  resend4: 99,
+  resend5: 99,
   mailtrap: 149,
   mailgun: 99,
   maileroo: 99,
@@ -42,6 +54,10 @@ const FALLBACK_FREE: Record<ProviderId, number> = {
   brevo: 300,
   mailjet: 200,
   resend: 100,
+  resend2: 100,
+  resend3: 100,
+  resend4: 100,
+  resend5: 100,
   mailtrap: 150,
   mailgun: 100,
   maileroo: 100,
@@ -406,8 +422,8 @@ print(urllib.request.urlopen(request).read().decode())`;
       <details className="email-fold" id="limits">
         <summary>API & Limits</summary>
         <p className="ton-section-copy">
-          Free tiers total 1,050/day. This desk stops one send early on each
-          provider, 1,043/day combined. Counts use the UTC day
+          Free tiers total 1,450/day. This desk stops one send early on each
+          provider, 1,439/day combined. Counts use the UTC day
           {status ? ` (${status.day} ${status.dayTimezone})` : ""}.
         </p>
         <div className="email-badges">
@@ -423,9 +439,9 @@ print(urllib.request.urlopen(request).read().decode())`;
           ))}
           <article className="email-badge">
             <p className="ton-kicker">Combined</p>
-            <p className="email-badge-cap">1043/day safe</p>
+            <p className="email-badge-cap">1439/day safe</p>
             <p className="ton-hint">
-              Free tier 1050/day.{" "}
+              Free tier 1450/day.{" "}
               {status
                 ? `${status.limits.combined.sentToday} sent, ${status.limits.combined.remaining} left today.`
                 : "Waiting for status."}
@@ -446,7 +462,7 @@ print(urllib.request.urlopen(request).read().decode())`;
           <span className="ton-mono">to</span> and{" "}
           <span className="ton-mono">text</span> or <span className="ton-mono">html</span>.
           Subject is optional. Status is at <span className="ton-mono">GET /api/email/status</span>.
-          Provider may be auto, brevo, mailjet, resend, mailtrap, mailgun, maileroo, or elasticemail.
+          Provider may be auto, brevo, mailjet, resend, resend2, resend3, resend4, resend5, mailtrap, mailgun, maileroo, or elasticemail.
         </p>
         <ScriptBlock label="curl" value={curlExample} />
         <ScriptBlock label="Node" value={nodeExample} />
