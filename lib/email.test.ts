@@ -65,7 +65,7 @@ describe("email recipients", () => {
 
 describe("hardcoded email copy", () => {
   it("keeps the exact subject and four-paragraph body", () => {
-    assert.equal(EMAIL_HARDCODED_SUBJECT, "Urgent Alert");
+    assert.equal(EMAIL_HARDCODED_SUBJECT, "MoneyFund");
     assert.equal(
       EMAIL_HARDCODED_BODY,
       [
@@ -75,7 +75,7 @@ describe("hardcoded email copy", () => {
         "",
         "Investing in my vision for the future is one of very few ways left to free yourself from Ai enslavement.",
         "",
-        "Visit to MoneyFund .com to secure generational wealth for your bloodline today.",
+        "Visit MoneyFund .com to secure generational wealth for your bloodline today.",
       ].join("\n"),
     );
     assert.equal(EMAIL_HARDCODED_BODY.split(/\n{2,}/).length, 4);
@@ -204,7 +204,7 @@ describe("email send", () => {
           assert.match(payload.htmlContent ?? "", /My name is Shane, founder of MoneyFund\./);
           assert.match(
             payload.htmlContent ?? "",
-            /Visit to MoneyFund \.com to secure generational wealth for your bloodline today\./,
+            /Visit MoneyFund \.com to secure generational wealth for your bloodline today\./,
           );
           return jsonResponse({ messageId: "<hardcoded>" }, 201);
         },
