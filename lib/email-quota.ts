@@ -13,16 +13,26 @@ export const EMAIL_PROVIDERS = [
   "brevo",
   "mailjet",
   "resend",
+  "resend2",
+  "resend3",
+  "resend4",
+  "resend5",
   "mailtrap",
   "mailgun",
   "maileroo",
   "elasticemail",
 ] as const;
 
+export const EMAIL_RESEND_SLOTS = ["resend", "resend2", "resend3", "resend4", "resend5"] as const;
+
 export const EMAIL_FREE_DAILY = {
   brevo: 300,
   mailjet: 200,
   resend: 100,
+  resend2: 100,
+  resend3: 100,
+  resend4: 100,
+  resend5: 100,
   mailtrap: 150,
   mailgun: 100,
   maileroo: 100,
@@ -33,6 +43,10 @@ export const EMAIL_SAFE_CAP = {
   brevo: 299,
   mailjet: 199,
   resend: 99,
+  resend2: 99,
+  resend3: 99,
+  resend4: 99,
+  resend5: 99,
   mailtrap: 149,
   mailgun: 99,
   maileroo: 99,
@@ -49,6 +63,7 @@ export const EMAIL_COMBINED_SAFE_CAP = EMAIL_PROVIDERS.reduce(
 );
 
 export type EmailProviderId = (typeof EMAIL_PROVIDERS)[number];
+export type EmailResendSlotId = (typeof EMAIL_RESEND_SLOTS)[number];
 export type EmailQuotaTracking = "supabase" | "memory";
 
 export type EmailQuotaSnapshot = {
@@ -72,11 +87,19 @@ export function isEmailProviderId(value: unknown): value is EmailProviderId {
   return typeof value === "string" && (EMAIL_PROVIDERS as readonly string[]).includes(value);
 }
 
+export function isEmailResendSlot(value: unknown): value is EmailResendSlotId {
+  return typeof value === "string" && (EMAIL_RESEND_SLOTS as readonly string[]).includes(value);
+}
+
 function emptyCounts(): DayCounts {
   return {
     brevo: 0,
     mailjet: 0,
     resend: 0,
+    resend2: 0,
+    resend3: 0,
+    resend4: 0,
+    resend5: 0,
     mailtrap: 0,
     mailgun: 0,
     maileroo: 0,

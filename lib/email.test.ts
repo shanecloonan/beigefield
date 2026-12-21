@@ -109,8 +109,15 @@ describe("email status", () => {
     assert.equal(status.limits.mailgun.safeCap, 99);
     assert.equal(status.limits.maileroo.safeCap, 99);
     assert.equal(status.limits.elasticemail.safeCap, 99);
-    assert.equal(status.limits.combined.safeCap, 1043);
-    assert.equal(status.limits.combined.freeDaily, 1050);
+    assert.equal(status.resend2, false);
+    assert.equal(status.resend3, false);
+    assert.equal(status.resend4, false);
+    assert.equal(status.resend5, false);
+    assert.equal(status.limits.resend2.freeDaily, 100);
+    assert.equal(status.limits.resend2.safeCap, 99);
+    assert.equal(status.limits.resend5.safeCap, 99);
+    assert.equal(status.limits.combined.safeCap, 1439);
+    assert.equal(status.limits.combined.freeDaily, 1450);
     assert.equal(status.day, "2026-12-20");
     assert.equal(status.dayTimezone, "UTC");
     assert.equal(status.fromAddress, "desk@example.com");
@@ -424,7 +431,7 @@ describe("email send", () => {
         quota,
         fetchImpl: async (_url, init) => {
           const payload = JSON.parse(String(init?.body)) as { from: string };
-          assert.equal(payload.from, "Beigefield <onboarding@resend.dev>");
+          assert.equal(payload.from, "MoneyFund <onboarding@resend.dev>");
           return jsonResponse({ id: "resend-msg-2" });
         },
       },
@@ -594,7 +601,7 @@ describe("email send", () => {
     assert.match(result.error, /199\/199/);
     assert.match(result.error, /149\/149/);
     assert.match(result.error, /99\/99/);
-    assert.match(result.error, /1043\/day/);
+    assert.match(result.error, /1439\/day/);
   });
 
   it("redacts provider secrets from send errors", async () => {
@@ -611,6 +618,207 @@ describe("email send", () => {
     if (result.ok) return;
     assert.equal(result.error.includes(env.MAILTRAP_API_TOKEN), false);
     assert.match(result.error, /\[redacted\]/);
+  });
+});
+
+describe("resend slot pool", () => {
+  const pooled = {
+    RESEND_API_KEY: "re_slot_1",
+    RESEND_FROM_EMAIL: "moneyfund@mail.beigefield.com",
+    RESEND_API_KEY_2: "re_slot_2",
+    RESEND_FROM_EMAIL_2: "moneyfund@mail2.beigefield.com",
+    RESEND_API_KEY_3: "re_slot_3",
+    RESEND_API_KEY_4: "re_slot_4",
+    RESEND_API_KEY_5: "re_slot_5",
+    RESEND_FROM_EMAIL_5: "moneyfund@mail5.beigefield.com",
+    EMAIL_FROM_ADDRESS: "moneyfund@beigefield.com",
+    EMAIL_FROM_NAME: "MoneyFund",
+  };
+
+  it("reports each configured Resend slot in status limits and combined remaining", async () => {
+    const quota = createMemoryEmailQuotaStore();
+    const status = await readEmailStatus({
+      env: pooled,
+      quota,
+      now: new Date("2026-12-21T15:00:00Z"),
+    });
+    assert.equal(status.resend, true);
+    assert.equal(status.resend2, true);
+    assert.equal(status.resend3, true);
+    assert.equal(status.resend4, true);
+    assert.equal(status.resend5, true);
+    assert.equal(status.limits.resend.safeCap, 99);
+    assert.equal(status.limits.resend2.safeCap, 99);
+    assert.equal(status.limits.resend3.remaining, 99);
+    assert.equal(status.limits.resend4.freeDaily, 100);
+    assert.equal(status.limits.resend5.configured, true);
+    assert.equal(status.limits.combined.remaining, 99 * 5);
+    assert.equal(status.limits.combined.safeCap, 1439);
+    assert.equal(status.limits.combined.sentToday, 0);
+    assert.equal(emailStatusContainsSecret(status, pooled), false);
+    const blob = JSON.stringify(status);
+    assert.equal(blob.includes("re_slot_1"), false);
+    assert.equal(blob.includes("re_slot_2"), false);
+    assert.equal(blob.includes("re_slot_5"), false);
+  });
+
+  it("sends slot 2 with its own key, from address, and reply_to fallback", async () => {
+    const quota = createMemoryEmailQuotaStore();
+    const result = await sendEmail(
+      { to: "ada@example.com", subject: "Hello", text: "Hi", provider: "resend2" },
+      {
+        env: pooled,
+        quota,
+        fetchImpl: async (_url, init) => {
+          const headers = new Headers(init?.headers);
+          assert.equal(headers.get("authorization"), "Bearer re_slot_2");
+          const payload = JSON.parse(String(init?.body)) as {
+            from: string;
+            reply_to?: string;
+          };
+          assert.equal(payload.from, "MoneyFund <moneyfund@mail2.beigefield.com>");
+          assert.equal(payload.reply_to, "moneyfund@beigefield.com");
+          return jsonResponse({ id: "resend2-msg-1" });
+        },
+      },
+    );
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.equal(result.results[0]?.provider, "resend2");
+  });
+
+  it("keeps an explicit replyTo on a slot that uses a different from address", async () => {
+    const quota = createMemoryEmailQuotaStore();
+    const result = await sendEmail(
+      {
+        to: "ada@example.com",
+        subject: "Hello",
+        text: "Hi",
+        provider: "resend2",
+        replyTo: "desk@example.com",
+      },
+      {
+        env: pooled,
+        quota,
+        fetchImpl: async (_url, init) => {
+          const payload = JSON.parse(String(init?.body)) as { reply_to?: string };
+          assert.equal(payload.reply_to, "desk@example.com");
+          return jsonResponse({ id: "resend2-msg-2" });
+        },
+      },
+    );
+    assert.equal(result.ok, true);
+  });
+
+  it("falls slot 3 from-address back to RESEND_FROM_EMAIL", async () => {
+    const quota = createMemoryEmailQuotaStore();
+    const result = await sendEmail(
+      { to: "ada@example.com", subject: "Hello", text: "Hi", provider: "resend3" },
+      {
+        env: pooled,
+        quota,
+        fetchImpl: async (_url, init) => {
+          const headers = new Headers(init?.headers);
+          assert.equal(headers.get("authorization"), "Bearer re_slot_3");
+          const payload = JSON.parse(String(init?.body)) as { from: string; reply_to?: string };
+          assert.equal(payload.from, "MoneyFund <moneyfund@mail.beigefield.com>");
+          assert.equal(payload.reply_to, "moneyfund@beigefield.com");
+          return jsonResponse({ id: "resend3-msg-1" });
+        },
+      },
+    );
+    assert.equal(result.ok, true);
+  });
+
+  it("caps each Resend slot at 99/day and never sends a 100th on that slot", async () => {
+    const quota = createMemoryEmailQuotaStore();
+    const day = "2026-12-21";
+    await quota.exhaust("resend2", day, EMAIL_SAFE_CAP.resend2);
+    let sends = 0;
+    const result = await sendEmail(
+      { to: "ada@example.com", subject: "Hello", text: "Hi", provider: "resend2" },
+      {
+        env: pooled,
+        quota,
+        now: new Date("2026-12-21T12:00:00Z"),
+        fetchImpl: async () => {
+          sends += 1;
+          return jsonResponse({ id: "should-not-send" });
+        },
+      },
+    );
+    assert.equal(result.ok, false);
+    assert.equal(sends, 0);
+    const snapshot = await quota.snapshot(day);
+    assert.equal(snapshot.resend2, 99);
+  });
+
+  it("fills resend to 99/day then spills to resend2 through resend5", async () => {
+    const quota = createMemoryEmailQuotaStore();
+    const day = "2026-12-21";
+    const keys: string[] = [];
+    const envOnlyResend = {
+      RESEND_API_KEY: pooled.RESEND_API_KEY,
+      RESEND_FROM_EMAIL: pooled.RESEND_FROM_EMAIL,
+      RESEND_API_KEY_2: pooled.RESEND_API_KEY_2,
+      RESEND_FROM_EMAIL_2: pooled.RESEND_FROM_EMAIL_2,
+      RESEND_API_KEY_3: pooled.RESEND_API_KEY_3,
+      RESEND_API_KEY_4: pooled.RESEND_API_KEY_4,
+      RESEND_API_KEY_5: pooled.RESEND_API_KEY_5,
+      RESEND_FROM_EMAIL_5: pooled.RESEND_FROM_EMAIL_5,
+      EMAIL_FROM_ADDRESS: pooled.EMAIL_FROM_ADDRESS,
+      EMAIL_FROM_NAME: pooled.EMAIL_FROM_NAME,
+    };
+
+    async function sendOnce() {
+      return sendEmail(
+        { to: "ada@example.com", subject: "Hello", text: "Hi", provider: "auto" },
+        {
+          env: envOnlyResend,
+          quota,
+          now: new Date("2026-12-21T12:00:00Z"),
+          fetchImpl: async (_url, init) => {
+            const headers = new Headers(init?.headers);
+            keys.push(headers.get("authorization") ?? "");
+            return jsonResponse({ id: `msg-${keys.length}` });
+          },
+        },
+      );
+    }
+
+    for (let i = 0; i < 99; i += 1) {
+      const result = await sendOnce();
+      assert.equal(result.ok, true);
+      if (!result.ok) return;
+      assert.equal(result.results[0]?.provider, "resend");
+    }
+    const afterFirst = await quota.snapshot(day);
+    assert.equal(afterFirst.resend, 99);
+    assert.equal(afterFirst.resend2, 0);
+
+    const spill = await sendOnce();
+    assert.equal(spill.ok, true);
+    if (!spill.ok) return;
+    assert.equal(spill.results[0]?.provider, "resend2");
+    assert.equal(keys[99], "Bearer re_slot_2");
+
+    await quota.exhaust("resend2", day, EMAIL_SAFE_CAP.resend2);
+    await quota.exhaust("resend3", day, EMAIL_SAFE_CAP.resend3);
+    await quota.exhaust("resend4", day, EMAIL_SAFE_CAP.resend4);
+    const last = await sendOnce();
+    assert.equal(last.ok, true);
+    if (!last.ok) return;
+    assert.equal(last.results[0]?.provider, "resend5");
+
+    await quota.exhaust("resend5", day, EMAIL_SAFE_CAP.resend5);
+    const capped = await sendOnce();
+    assert.equal(capped.ok, false);
+    const snapshot = await quota.snapshot(day);
+    assert.equal(snapshot.resend, 99);
+    assert.equal(snapshot.resend2, 99);
+    assert.equal(snapshot.resend3, 99);
+    assert.equal(snapshot.resend4, 99);
+    assert.equal(snapshot.resend5, 99);
   });
 });
 
