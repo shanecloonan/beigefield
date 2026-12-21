@@ -54,6 +54,7 @@ describe("email send log query", () => {
     assert.equal(query.query, "underclass");
     assert.equal(query.status, "failed");
     assert.equal(query.mode, "burst");
+    assert.equal(query.delivery, "all");
     assert.equal(query.from, "2026-12-20T00:00:00.000Z");
     assert.equal(query.to, "2026-12-21T23:59:59.999Z");
     assert.equal(query.page, 2);
@@ -149,7 +150,28 @@ describe("email send log store", () => {
           throw new Error("disk full");
         },
         async search() {
-          return { rows: [], total: 0, page: 1, pageSize: 20, pageCount: 1 };
+          return {
+            rows: [],
+            total: 0,
+            page: 1,
+            pageSize: 20,
+            pageCount: 1,
+            summary: {
+              total: 0,
+              sent: 0,
+              failed: 0,
+              delivered: 0,
+              bounced: 0,
+              complained: 0,
+              delivery_delayed: 0,
+              opened: 0,
+              clicked: 0,
+              pending: 0,
+            },
+          };
+        },
+        async upsertDelivery() {
+          return 0;
         },
       },
     );
@@ -211,7 +233,28 @@ describe("email send logging", () => {
             throw new Error("log unavailable");
           },
           async search() {
-            return { rows: [], total: 0, page: 1, pageSize: 20, pageCount: 1 };
+            return {
+              rows: [],
+              total: 0,
+              page: 1,
+              pageSize: 20,
+              pageCount: 1,
+              summary: {
+                total: 0,
+                sent: 0,
+                failed: 0,
+                delivered: 0,
+                bounced: 0,
+                complained: 0,
+                delivery_delayed: 0,
+                opened: 0,
+                clicked: 0,
+                pending: 0,
+              },
+            };
+          },
+          async upsertDelivery() {
+            return 0;
           },
         },
         fetchImpl: async () => jsonResponse({ messageId: "ok" }, 201),
@@ -235,7 +278,28 @@ describe("email send logging", () => {
             throw new Error("log unavailable");
           },
           async search() {
-            return { rows: [], total: 0, page: 1, pageSize: 20, pageCount: 1 };
+            return {
+              rows: [],
+              total: 0,
+              page: 1,
+              pageSize: 20,
+              pageCount: 1,
+              summary: {
+                total: 0,
+                sent: 0,
+                failed: 0,
+                delivered: 0,
+                bounced: 0,
+                complained: 0,
+                delivery_delayed: 0,
+                opened: 0,
+                clicked: 0,
+                pending: 0,
+              },
+            };
+          },
+          async upsertDelivery() {
+            return 0;
           },
         },
         fetchImpl: async (_url, init) => {
@@ -407,5 +471,23 @@ describe("email send log migration", () => {
     assert.match(sql, /email_search_send_logs/);
     assert.match(sql, /recipient_email/);
     assert.match(sql, /resend_id/);
+  });
+});
+
+describe("email delivery tracking migration", () => {
+  it("adds delivery columns, unique resend_id, search summary, and upsert", () => {
+    const sql = readFileSync(
+      new URL("../supabase/migrations/20261221060000_email_delivery_tracking.sql", import.meta.url),
+      "utf8",
+    );
+    assert.match(sql, /delivery_status text/);
+    assert.match(sql, /delivery_updated_at timestamptz/);
+    assert.match(sql, /delivery_metadata jsonb/);
+    assert.match(sql, /email_send_logs_delivery_status_idx/);
+    assert.match(sql, /email_send_logs_resend_id_uidx/);
+    assert.match(sql, /p_delivery_status text default null/);
+    assert.match(sql, /email_upsert_delivery_events/);
+    assert.match(sql, /grant execute on function public\.email_upsert_delivery_events\(jsonb\) to service_role/);
+    assert.match(sql, /grant select, insert, update on public\.email_send_logs to service_role/);
   });
 });

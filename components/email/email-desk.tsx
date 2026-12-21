@@ -21,6 +21,17 @@ const EMAIL_SEND_LOG_PAGE_SIZE = 20;
 
 type EmailSendLogModeFilter = "all" | "single" | "burst";
 type EmailSendLogStatusFilter = "all" | "sent" | "failed";
+type EmailDeliveryStatusFilter =
+  | "all"
+  | "pending"
+  | "delivered"
+  | "bounced"
+  | "complained"
+  | "delivery_delayed"
+  | "opened"
+  | "clicked"
+  | "sent"
+  | "suppressed";
 
 type EmailSendLogEntry = {
   id: number;
@@ -32,6 +43,29 @@ type EmailSendLogEntry = {
   resendId: string | null;
   errorMessage: string | null;
   sentAt: string;
+  deliveryStatus: string | null;
+  deliveryUpdatedAt: string | null;
+};
+
+type EmailDeliverySummary = {
+  total: number;
+  sent: number;
+  failed: number;
+  delivered: number;
+  bounced: number;
+  complained: number;
+  delivery_delayed: number;
+  opened: number;
+  pending: number;
+};
+
+type DeliverySyncResult = {
+  ok: boolean;
+  synced?: number;
+  accountsChecked?: number;
+  counts?: Record<string, number>;
+  errors?: string[];
+  error?: string;
 };
 
 const SPREADSHEET_ACCEPT = ".xlsx,.xls,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv";
@@ -149,6 +183,7 @@ type SendLogFilters = {
   query: string;
   status: EmailSendLogStatusFilter;
   mode: EmailSendLogModeFilter;
+  delivery: EmailDeliveryStatusFilter;
   from: string;
   to: string;
 };
@@ -159,6 +194,7 @@ type SendLogPage = {
   page: number;
   pageSize: number;
   pageCount: number;
+  summary: EmailDeliverySummary;
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -168,9 +204,34 @@ const EMPTY_FILTERS: SendLogFilters = {
   query: "",
   status: "all",
   mode: "all",
+  delivery: "all",
   from: "",
   to: "",
 };
+
+const EMPTY_SUMMARY: EmailDeliverySummary = {
+  total: 0,
+  sent: 0,
+  failed: 0,
+  delivered: 0,
+  bounced: 0,
+  complained: 0,
+  delivery_delayed: 0,
+  opened: 0,
+  pending: 0,
+};
+
+const DELIVERY_PILLS: Array<{
+  key: Exclude<EmailDeliveryStatusFilter, "all" | "sent" | "suppressed" | "opened" | "clicked">;
+  label: string;
+  summaryKey: keyof EmailDeliverySummary;
+}> = [
+  { key: "delivered", label: "Delivered", summaryKey: "delivered" },
+  { key: "bounced", label: "Bounced", summaryKey: "bounced" },
+  { key: "complained", label: "Complained", summaryKey: "complained" },
+  { key: "delivery_delayed", label: "Delayed", summaryKey: "delivery_delayed" },
+  { key: "pending", label: "Pending", summaryKey: "pending" },
+];
 
 function extractEmails(value: string): string[] {
   const seen = new Set<string>();
@@ -210,6 +271,22 @@ function parseRecipientStats(value: unknown): RecipientStats | null {
   return { total, minSendCount, currentRound, sentInCurrentRound };
 }
 
+function parseSummary(value: unknown): EmailDeliverySummary {
+  if (!value || typeof value !== "object") return EMPTY_SUMMARY;
+  const row = value as Record<string, unknown>;
+  return {
+    total: asCount(row.total) ?? 0,
+    sent: asCount(row.sent) ?? 0,
+    failed: asCount(row.failed) ?? 0,
+    delivered: asCount(row.delivered) ?? 0,
+    bounced: asCount(row.bounced) ?? 0,
+    complained: asCount(row.complained) ?? 0,
+    delivery_delayed: asCount(row.delivery_delayed) ?? 0,
+    opened: asCount(row.opened) ?? 0,
+    pending: asCount(row.pending) ?? 0,
+  };
+}
+
 function parseSendLogPage(value: unknown): SendLogPage | null {
   if (!value || typeof value !== "object") return null;
   const row = value as Record<string, unknown>;
@@ -244,9 +321,11 @@ function parseSendLogPage(value: unknown): SendLogPage | null {
       resendId: typeof entry.resendId === "string" ? entry.resendId : null,
       errorMessage: typeof entry.errorMessage === "string" ? entry.errorMessage : null,
       sentAt: entry.sentAt,
+      deliveryStatus: typeof entry.deliveryStatus === "string" ? entry.deliveryStatus : null,
+      deliveryUpdatedAt: typeof entry.deliveryUpdatedAt === "string" ? entry.deliveryUpdatedAt : null,
     });
   }
-  return { rows, total, page, pageSize, pageCount };
+  return { rows, total, page, pageSize, pageCount, summary: parseSummary(row.summary) };
 }
 
 function originBase(): string {
@@ -278,6 +357,21 @@ function previewSnippet(body: string): string {
   return body.replace(/\s+/g, " ").trim();
 }
 
+function deliveryLabel(row: Pick<EmailSendLogEntry, "status" | "deliveryStatus">): string {
+  if (row.deliveryStatus === "delivery_delayed") return "Delayed";
+  if (row.deliveryStatus && row.deliveryStatus !== "sent") {
+    return row.deliveryStatus.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+  }
+  if (row.status === "failed") return "—";
+  return "Pending";
+}
+
+function deliveryTone(row: Pick<EmailSendLogEntry, "status" | "deliveryStatus">): string {
+  if (row.deliveryStatus && row.deliveryStatus !== "sent") return row.deliveryStatus;
+  if (row.status === "failed") return "none";
+  return "pending";
+}
+
 export function EmailDesk() {
   const [status, setStatus] = useState<EmailStatus | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
@@ -299,6 +393,9 @@ export function EmailDesk() {
   const [logs, setLogs] = useState<SendLogPage | null>(null);
   const [logError, setLogError] = useState<string | null>(null);
   const [logLoading, setLogLoading] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [syncFailed, setSyncFailed] = useState(false);
   const [inspected, setInspected] = useState<EmailSendLogEntry | null>(null);
   const fileInput = useRef<HTMLInputElement | null>(null);
 
@@ -345,6 +442,7 @@ export function EmailDesk() {
       if (filters.query.trim()) params.set("q", filters.query.trim());
       params.set("status", filters.status);
       params.set("mode", filters.mode);
+      params.set("delivery", filters.delivery);
       if (filters.from) params.set("from", filters.from);
       if (filters.to) params.set("to", filters.to);
       params.set("page", String(page));
@@ -580,6 +678,52 @@ print(urllib.request.urlopen(request).read().decode())`;
     void refreshLogs(1, EMPTY_FILTERS);
   }
 
+  function toggleDeliveryFilter(delivery: EmailDeliveryStatusFilter) {
+    const nextDelivery = appliedFilters.delivery === delivery ? "all" : delivery;
+    const next = { ...appliedFilters, delivery: nextDelivery };
+    setLogFilters((current) => ({ ...current, delivery: nextDelivery }));
+    setAppliedFilters(next);
+    setLogPage(1);
+    void refreshLogs(1, next);
+  }
+
+  async function syncDelivery() {
+    if (syncing) return;
+    setSyncing(true);
+    setSyncNotice(null);
+    try {
+      const response = await fetch("/api/email/sync-delivery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const payload = (await response.json()) as DeliverySyncResult;
+      if (!response.ok || !payload.ok) {
+        setSyncFailed(true);
+        setSyncNotice(payload.error || payload.errors?.[0] || "Delivery status could not be synced.");
+        return;
+      }
+      const counts = payload.counts ?? {};
+      const parts = [
+        `${payload.synced ?? 0} synced`,
+        `${payload.accountsChecked ?? 0} ${(payload.accountsChecked ?? 0) === 1 ? "account" : "accounts"}`,
+        `${counts.delivered ?? 0} delivered`,
+        `${counts.bounced ?? 0} bounced`,
+        `${counts.complained ?? 0} complained`,
+      ];
+      if (payload.errors && payload.errors.length > 0) parts.push(payload.errors[0] ?? "");
+      setSyncFailed(Boolean(payload.errors && payload.errors.length > 0));
+      setSyncNotice(`Last synced: ${parts.filter(Boolean).join(" · ")}`);
+      await refreshLogs(1, appliedFilters);
+      setLogPage(1);
+    } catch {
+      setSyncFailed(true);
+      setSyncNotice("The delivery sync request did not answer.");
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   function goToLogPage(nextPage: number) {
     const pageCount = logs?.pageCount ?? 1;
     const page = Math.min(Math.max(1, nextPage), pageCount);
@@ -756,13 +900,52 @@ print(urllib.request.urlopen(request).read().decode())`;
             <p className="ton-kicker">Lookup</p>
             <h2 id="email-history-title">Send log</h2>
           </div>
-          <p className="ton-hint">
-            {logs
-              ? `${logs.total.toLocaleString("en-US")} matching ${logs.total === 1 ? "send" : "sends"}`
-              : logLoading
-                ? "Reading the send log"
-                : "Search any address to see what it received."}
-          </p>
+          <div className="email-history-head-actions">
+            <p className="ton-hint">
+              {logs
+                ? `${logs.total.toLocaleString("en-US")} matching ${logs.total === 1 ? "send" : "sends"}`
+                : logLoading
+                  ? "Reading the send log"
+                  : "Search any address to see what it received."}
+            </p>
+            <button
+              className="ton-button"
+              type="button"
+              disabled={syncing}
+              onClick={() => void syncDelivery()}
+            >
+              {syncing ? (
+                <>
+                  <span className="email-spinner" aria-hidden="true" />
+                  Syncing
+                </>
+              ) : (
+                "Sync Delivery"
+              )}
+            </button>
+          </div>
+        </div>
+        {syncNotice ? <p className={syncFailed ? "ton-error" : "ton-good"}>{syncNotice}</p> : null}
+
+        <div className="email-delivery-stats" aria-label="Delivery totals">
+          {DELIVERY_PILLS.map((pill) => {
+            const active = appliedFilters.delivery === pill.key;
+            const count = logs?.summary[pill.summaryKey] ?? 0;
+            return (
+              <button
+                key={pill.key}
+                className="email-delivery-stat"
+                type="button"
+                data-delivery={pill.key}
+                data-active={active ? "yes" : "no"}
+                aria-pressed={active}
+                onClick={() => toggleDeliveryFilter(pill.key)}
+              >
+                <span className="ton-kicker">{pill.label}</span>
+                <strong>{logs ? count.toLocaleString("en-US") : "—"}</strong>
+              </button>
+            );
+          })}
         </div>
 
         <form className="email-filters" onSubmit={applyLogFilters}>
@@ -821,6 +1004,30 @@ print(urllib.request.urlopen(request).read().decode())`;
             </select>
           </label>
           <label className="ton-field">
+            <span>Delivery</span>
+            <select
+              name="delivery"
+              value={logFilters.delivery}
+              onChange={(event) =>
+                setLogFilters((current) => ({
+                  ...current,
+                  delivery: event.target.value as EmailDeliveryStatusFilter,
+                }))
+              }
+            >
+              <option value="all">All</option>
+              <option value="pending">Pending</option>
+              <option value="delivered">Delivered</option>
+              <option value="bounced">Bounced</option>
+              <option value="complained">Complained</option>
+              <option value="delivery_delayed">Delayed</option>
+              <option value="opened">Opened</option>
+              <option value="clicked">Clicked</option>
+              <option value="sent">Sent</option>
+              <option value="suppressed">Suppressed</option>
+            </select>
+          </label>
+          <label className="ton-field">
             <span>From</span>
             <input
               type="date"
@@ -858,6 +1065,7 @@ print(urllib.request.urlopen(request).read().decode())`;
                 <th>Recipient</th>
                 <th>Subject</th>
                 <th>Status</th>
+                <th>Delivery</th>
                 <th>Mode</th>
                 <th>Message</th>
               </tr>
@@ -873,6 +1081,11 @@ print(urllib.request.urlopen(request).read().decode())`;
                   <td data-label="Status">
                     <span className="email-pill" data-status={row.status}>
                       {row.status}
+                    </span>
+                  </td>
+                  <td data-label="Delivery">
+                    <span className="email-pill" data-delivery={deliveryTone(row)}>
+                      {deliveryLabel(row)}
                     </span>
                   </td>
                   <td data-label="Mode">
@@ -900,6 +1113,9 @@ print(urllib.request.urlopen(request).read().decode())`;
               <div className="email-history-card-top">
                 <span className="email-pill" data-status={row.status}>
                   {row.status}
+                </span>
+                <span className="email-pill" data-delivery={deliveryTone(row)}>
+                  {deliveryLabel(row)}
                 </span>
                 <span className="email-pill" data-mode={row.mode}>
                   {row.mode}
@@ -965,6 +1181,15 @@ print(urllib.request.urlopen(request).read().decode())`;
                   <span className="email-pill" data-status={inspected.status}>
                     {inspected.status}
                   </span>
+                </dd>
+              </div>
+              <div>
+                <dt>Delivery</dt>
+                <dd>
+                  <span className="email-pill" data-delivery={deliveryTone(inspected)}>
+                    {deliveryLabel(inspected)}
+                  </span>
+                  {inspected.deliveryUpdatedAt ? ` · ${formatLocalTimestamp(inspected.deliveryUpdatedAt)}` : ""}
                 </dd>
               </div>
               <div>
@@ -1036,7 +1261,9 @@ print(urllib.request.urlopen(request).read().decode())`;
           <span className="ton-mono">to</span>. Subject and message default to the
           hardcoded copy when omitted. Status is at{" "}
           <span className="ton-mono">GET /api/email/status</span>. Send history is at{" "}
-          <span className="ton-mono">GET /api/email/logs</span>.
+          <span className="ton-mono">GET /api/email/logs</span>. Delivery
+          sync is at <span className="ton-mono">POST /api/email/sync-delivery</span>.
+          Resend webhooks post to <span className="ton-mono">POST /api/email/webhook</span>.
           Provider may be auto, brevo, mailjet, resend, resend2, resend3, resend4, resend5, mailtrap, mailgun, maileroo, or elasticemail.
         </p>
         <ScriptBlock label="curl" value={curlExample} />
