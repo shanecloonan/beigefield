@@ -1069,6 +1069,8 @@ describe("email desk UI", () => {
     assert.match(desk, /Send \$\{BURST_SIZE\}/);
     assert.match(desk, /name="to"/);
     assert.match(desk, /Drop a spreadsheet here/);
+    assert.match(desk, /Send log/);
+    assert.match(desk, /\/api\/email\/logs/);
     assert.equal(desk.includes('name="body"'), false);
     assert.equal(desk.includes("Write the message"), false);
     assert.equal(desk.includes('name="subject"'), false);

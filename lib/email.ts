@@ -6,6 +6,12 @@
 
 import { timingSafeEqual } from "node:crypto";
 import { EMAIL_HARDCODED_BODY, EMAIL_HARDCODED_SUBJECT } from "@/lib/email-copy";
+import {
+  getEmailSendLogStore,
+  recordEmailSendLogs,
+  type EmailSendLogStore,
+  type EmailSendMode,
+} from "@/lib/email-send-log";
 import { applyBrandedEmail } from "@/lib/email-template";
 import {
   EMAIL_COMBINED_FREE_DAILY,
@@ -179,6 +185,8 @@ export type EmailDeps = {
   fetchImpl?: typeof fetch;
   quota?: EmailQuotaStore;
   now?: Date;
+  sendLogs?: EmailSendLogStore | null;
+  sendMode?: EmailSendMode;
 };
 
 type ParsedSend = {
@@ -467,11 +475,28 @@ export function requestIsSameOrigin(request: Request): boolean {
   }
 }
 
+function requestRefererIsSameOrigin(request: Request): boolean {
+  const referer = request.headers.get("referer");
+  if (!referer) return false;
+  try {
+    return new URL(referer).host === new URL(request.url).host;
+  } catch {
+    return false;
+  }
+}
+
 /** Scripts need the secret when it is set. The /email page may call from the same origin. */
 export function authorizeEmailRequest(request: Request, env: EmailEnv = process.env): boolean {
   if (!emailAuthRequired(env)) return true;
   if (requestHasEmailSecret(request, env)) return true;
   return requestIsSameOrigin(request);
+}
+
+/** GET lookups from /email may omit Origin; accept a same-host Referer as well. */
+export function authorizeEmailDeskRequest(request: Request, env: EmailEnv = process.env): boolean {
+  if (authorizeEmailRequest(request, env)) return true;
+  if (!emailAuthRequired(env)) return true;
+  return requestRefererIsSameOrigin(request);
 }
 
 /** Same-origin /email sends always use the hardcoded subject and body. */
@@ -1166,6 +1191,22 @@ export async function sendEmail(input: unknown, deps: EmailDeps = {}): Promise<E
 
   const sent = results.filter((result) => result.sent).length;
   const failed = results.length - sent;
+  const sentAt = (deps.now ?? new Date()).toISOString();
+  const body = outgoing.text.trim() ? outgoing.text : outgoing.html;
+  const logStore = deps.sendLogs === undefined ? getEmailSendLogStore() : deps.sendLogs;
+  await recordEmailSendLogs(
+    results.map((result) => ({
+      recipientEmail: result.to,
+      subject: outgoing.subject,
+      body,
+      mode: deps.sendMode ?? "single",
+      status: result.sent ? "sent" : "failed",
+      resendId: result.sent ? result.messageId : null,
+      errorMessage: result.failed ? result.error : null,
+      sentAt,
+    })),
+    logStore,
+  );
   if (sent === 0) {
     return {
       ok: false,

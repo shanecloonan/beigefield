@@ -35,7 +35,7 @@ export default function EmailPage() {
         <span className="corner corner-bl" />
         <span className="corner corner-br" />
       </div>
-      <main className="ton-main">
+      <main className="ton-main email-main">
         <Link className="ton-mark" href="/">
           Beigefield
         </Link>
@@ -44,7 +44,8 @@ export default function EmailPage() {
         <p className="ton-lede">
           Drop a spreadsheet, or paste the addresses and send. Every message
           uses the same subject and copy. Bursts take the next 40 addresses
-          from the stored list.
+          from the stored list. The send log keeps a permanent, filterable
+          history of every message.
         </p>
         <EmailDesk />
       </main>

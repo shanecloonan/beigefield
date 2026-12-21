@@ -95,7 +95,7 @@ export async function sendEmailBurst(
 
   let result: EmailSendResult;
   try {
-    result = await sendEmail({ ...body, to: emails }, deps);
+    result = await sendEmail({ ...body, to: emails }, { ...deps, sendMode: "burst" });
   } catch (error) {
     for (const row of claimed) await store.releaseClaim(row.email);
     const message = error instanceof Error ? error.message : "The burst did not send.";
