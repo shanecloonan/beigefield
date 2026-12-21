@@ -17,6 +17,22 @@ import {
 import { parseSpreadsheetFileInBrowser } from "@/lib/email-spreadsheet-client";
 
 const BURST_SIZE = 40;
+const EMAIL_SEND_LOG_PAGE_SIZE = 20;
+
+type EmailSendLogModeFilter = "all" | "single" | "burst";
+type EmailSendLogStatusFilter = "all" | "sent" | "failed";
+
+type EmailSendLogEntry = {
+  id: number;
+  recipientEmail: string;
+  subject: string;
+  body: string;
+  mode: "single" | "burst";
+  status: "sent" | "failed";
+  resendId: string | null;
+  errorMessage: string | null;
+  sentAt: string;
+};
 const SPREADSHEET_ACCEPT = ".xlsx,.xls,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv";
 
 const PROVIDERS = [
@@ -127,8 +143,33 @@ type RecipientStats = {
   sentInCurrentRound: number;
 };
 
+type SendLogFilters = {
+  email: string;
+  query: string;
+  status: EmailSendLogStatusFilter;
+  mode: EmailSendLogModeFilter;
+  from: string;
+  to: string;
+};
+
+type SendLogPage = {
+  rows: EmailSendLogEntry[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pageCount: number;
+};
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PREVIEW_PARAGRAPHS = EMAIL_HARDCODED_BODY.split(/\n{2,}/);
+const EMPTY_FILTERS: SendLogFilters = {
+  email: "",
+  query: "",
+  status: "all",
+  mode: "all",
+  from: "",
+  to: "",
+};
 
 function extractEmails(value: string): string[] {
   const seen = new Set<string>();
@@ -168,6 +209,45 @@ function parseRecipientStats(value: unknown): RecipientStats | null {
   return { total, minSendCount, currentRound, sentInCurrentRound };
 }
 
+function parseSendLogPage(value: unknown): SendLogPage | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Record<string, unknown>;
+  if (row.ok !== true || !Array.isArray(row.rows)) return null;
+  const total = asCount(row.total);
+  const page = asCount(row.page);
+  const pageSize = asCount(row.pageSize);
+  const pageCount = asCount(row.pageCount);
+  if (total === null || page === null || pageSize === null || pageCount === null) return null;
+  const rows: EmailSendLogEntry[] = [];
+  for (const item of row.rows) {
+    if (!item || typeof item !== "object") continue;
+    const entry = item as Partial<EmailSendLogEntry>;
+    if (
+      typeof entry.id !== "number" ||
+      typeof entry.recipientEmail !== "string" ||
+      typeof entry.subject !== "string" ||
+      typeof entry.body !== "string" ||
+      (entry.mode !== "single" && entry.mode !== "burst") ||
+      (entry.status !== "sent" && entry.status !== "failed") ||
+      typeof entry.sentAt !== "string"
+    ) {
+      continue;
+    }
+    rows.push({
+      id: entry.id,
+      recipientEmail: entry.recipientEmail,
+      subject: entry.subject,
+      body: entry.body,
+      mode: entry.mode,
+      status: entry.status,
+      resendId: typeof entry.resendId === "string" ? entry.resendId : null,
+      errorMessage: typeof entry.errorMessage === "string" ? entry.errorMessage : null,
+      sentAt: entry.sentAt,
+    });
+  }
+  return { rows, total, page, pageSize, pageCount };
+}
+
 function originBase(): string {
   if (typeof window === "undefined") return "";
   return window.location.origin;
@@ -181,6 +261,22 @@ async function paintUi(): Promise<void> {
   });
 }
 
+function formatLocalTimestamp(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function previewSnippet(body: string): string {
+  return body.replace(/\s+/g, " ").trim();
+}
+
 export function EmailDesk() {
   const [status, setStatus] = useState<EmailStatus | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
@@ -191,10 +287,18 @@ export function EmailDesk() {
   const [notice, setNotice] = useState<string | null>(null);
   const [uploadNotice, setUploadNotice] = useState<string | null>(null);
   const [uploadFailed, setUploadFailed] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ saved: number; total: number } | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [stats, setStats] = useState<RecipientStats | null>(null);
   const [results, setResults] = useState<RecipientResult[]>([]);
   const [origin, setOrigin] = useState("");
+  const [logFilters, setLogFilters] = useState<SendLogFilters>(EMPTY_FILTERS);
+  const [appliedFilters, setAppliedFilters] = useState<SendLogFilters>(EMPTY_FILTERS);
+  const [logPage, setLogPage] = useState(1);
+  const [logs, setLogs] = useState<SendLogPage | null>(null);
+  const [logError, setLogError] = useState<string | null>(null);
+  const [logLoading, setLogLoading] = useState(false);
+  const [inspected, setInspected] = useState<EmailSendLogEntry | null>(null);
   const fileInput = useRef<HTMLInputElement | null>(null);
 
   const extracted = useMemo(() => extractEmails(recipients), [recipients]);
@@ -232,10 +336,45 @@ export function EmailDesk() {
     }
   }
 
+  async function refreshLogs(page = logPage, filters = appliedFilters) {
+    setLogLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (filters.email.trim()) params.set("email", filters.email.trim());
+      if (filters.query.trim()) params.set("q", filters.query.trim());
+      params.set("status", filters.status);
+      params.set("mode", filters.mode);
+      if (filters.from) params.set("from", filters.from);
+      if (filters.to) params.set("to", filters.to);
+      params.set("page", String(page));
+      params.set("pageSize", String(EMAIL_SEND_LOG_PAGE_SIZE));
+      const response = await fetch(`/api/email/logs?${params.toString()}`, { cache: "no-store" });
+      const payload: unknown = await response.json();
+      const parsed = parseSendLogPage(payload);
+      if (!response.ok || !parsed) {
+        const error =
+          payload && typeof payload === "object" && typeof (payload as { error?: unknown }).error === "string"
+            ? (payload as { error: string }).error
+            : "The send log could not be read.";
+        setLogError(error);
+        return;
+      }
+      setLogs(parsed);
+      setLogError(null);
+    } catch {
+      setLogError("The send log could not be read.");
+    } finally {
+      setLogLoading(false);
+    }
+  }
+
   useEffect(() => {
     setOrigin(originBase());
     void refreshStatus();
     void refreshRecipients();
+    void refreshLogs(1, EMPTY_FILTERS);
+    // Initial desk load only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const curlExample = useMemo(() => {
@@ -301,6 +440,7 @@ print(urllib.request.urlopen(request).read().decode())`;
     }
     setUploading(true);
     setUploadFailed(false);
+    setUploadProgress(null);
     setUploadNotice("Reading spreadsheet…");
     try {
       await paintUi();
@@ -311,10 +451,12 @@ print(urllib.request.urlopen(request).read().decode())`;
         return;
       }
 
+      setUploadProgress({ saved: 0, total: parsed.emails.length });
       setUploadNotice(formatRecipientUploadProgress(0, parsed.emails.length));
       const uploaded = await uploadRecipientEmailChunks(parsed.emails, {
         skipped: parsed.skipped,
         onProgress: ({ saved, total }) => {
+          setUploadProgress({ saved, total });
           setUploadNotice(formatRecipientUploadProgress(saved, total));
         },
       });
@@ -373,6 +515,8 @@ print(urllib.request.urlopen(request).read().decode())`;
       }
       await refreshStatus();
       await refreshRecipients();
+      await refreshLogs(1, appliedFilters);
+      setLogPage(1);
     } catch {
       setNotice("The burst request did not answer.");
     } finally {
@@ -405,6 +549,8 @@ print(urllib.request.urlopen(request).read().decode())`;
         );
       }
       await refreshStatus();
+      await refreshLogs(1, appliedFilters);
+      setLogPage(1);
     } catch {
       setNotice("The send request did not answer.");
     } finally {
@@ -421,6 +567,27 @@ print(urllib.request.urlopen(request).read().decode())`;
     await sendBurst();
   }
 
+  function applyLogFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAppliedFilters(logFilters);
+    setLogPage(1);
+    void refreshLogs(1, logFilters);
+  }
+
+  function resetLogFilters() {
+    setLogFilters(EMPTY_FILTERS);
+    setAppliedFilters(EMPTY_FILTERS);
+    setLogPage(1);
+    void refreshLogs(1, EMPTY_FILTERS);
+  }
+
+  function goToLogPage(nextPage: number) {
+    const pageCount = logs?.pageCount ?? 1;
+    const page = Math.min(Math.max(1, nextPage), pageCount);
+    setLogPage(page);
+    void refreshLogs(page, appliedFilters);
+  }
+
   const remaining = status?.limits.combined.remaining ?? 0;
   const todayCap = status
     ? PROVIDERS.reduce(
@@ -428,19 +595,55 @@ print(urllib.request.urlopen(request).read().decode())`;
         0,
       )
     : 0;
+  const uploadPercent =
+    uploadProgress && uploadProgress.total > 0
+      ? Math.min(100, Math.round((uploadProgress.saved / uploadProgress.total) * 100))
+      : uploading
+        ? 8
+        : 0;
 
   return (
-    <>
-      <p className="email-remaining" aria-live="polite">
-        {status
-          ? `${remaining} / ${todayCap} left today`
-          : "Checking today’s remaining sends"}
-      </p>
+    <div className="email-desk">
+      <section className="email-stats" aria-label="Desk totals">
+        <article className="email-stat">
+          <p className="ton-kicker">Left today</p>
+          <p className="email-stat-value">{status ? remaining.toLocaleString("en-US") : "—"}</p>
+          <p className="email-remaining" aria-live="polite">
+            {status
+              ? `${remaining} / ${todayCap} left today`
+              : "Checking today’s remaining sends"}
+          </p>
+        </article>
+        <article className="email-stat">
+          <p className="ton-kicker">Recipients</p>
+          <p className="email-stat-value">{stats ? stats.total.toLocaleString("en-US") : "—"}</p>
+          <p className="email-remaining" aria-live="polite">
+            {stats
+              ? `${stats.total} recipients · round ${stats.currentRound || 1} · ${stats.sentInCurrentRound} sent this round`
+              : "Checking the recipient list"}
+          </p>
+        </article>
+        <article className="email-stat">
+          <p className="ton-kicker">Current round</p>
+          <p className="email-stat-value">{stats ? stats.currentRound || 1 : "—"}</p>
+          <p className="ton-hint">
+            {stats
+              ? `${stats.sentInCurrentRound.toLocaleString("en-US")} sent this round`
+              : "Waiting for the stored list."}
+          </p>
+        </article>
+        <article className="email-stat">
+          <p className="ton-kicker">Send log</p>
+          <p className="email-stat-value">{logs ? logs.total.toLocaleString("en-US") : "—"}</p>
+          <p className="ton-hint">Permanent history of every send attempt.</p>
+        </article>
+      </section>
       {statusError ? <p className="ton-error">{statusError}</p> : null}
 
       <label
         className="email-drop"
         data-dragging={dragging ? "yes" : "no"}
+        data-uploading={uploading ? "yes" : "no"}
         onDragEnter={(event) => {
           event.preventDefault();
           setDragging(true);
@@ -457,7 +660,12 @@ print(urllib.request.urlopen(request).read().decode())`;
       >
         <span className="ton-kicker">Opt-in list</span>
         <strong>{uploading ? "Reading spreadsheet…" : "Drop a spreadsheet here"}</strong>
-        <span>Column B holds the email addresses. Accepts .xlsx, .xls, and .csv. Large files are read in the browser. Click to browse.</span>
+        <span className="email-drop-copy">Column B holds the email addresses. Accepts .xlsx, .xls, and .csv. Large files are read in the browser. Click to browse.</span>
+        {uploading || uploadProgress ? (
+          <span className="email-progress" aria-hidden="true">
+            <span className="email-progress-bar" style={{ width: `${uploadPercent}%` }} />
+          </span>
+        ) : null}
         <input
           ref={fileInput}
           type="file"
@@ -471,13 +679,6 @@ print(urllib.request.urlopen(request).read().decode())`;
       </label>
       {uploadNotice ? <p className={uploadFailed ? "ton-error" : "ton-good"}>{uploadNotice}</p> : null}
       {listError && !uploadNotice ? <p className="ton-error">{listError}</p> : null}
-      {stats || !listError ? (
-        <p className="email-remaining" aria-live="polite">
-          {stats
-            ? `${stats.total} recipients · round ${stats.currentRound || 1} · ${stats.sentInCurrentRound} sent this round`
-            : "Checking the recipient list"}
-        </p>
-      ) : null}
       {stats && stats.total < BURST_SIZE ? (
         <p className="ton-error">
           A burst sends exactly {BURST_SIZE} emails. The list has {stats.total}{" "}
@@ -486,39 +687,53 @@ print(urllib.request.urlopen(request).read().decode())`;
         </p>
       ) : null}
 
-      <form className="ton-form email-simple" onSubmit={(event) => void onSubmit(event)}>
-        <label className="ton-field">
-          <span>Emails</span>
-          <textarea
-            name="to"
-            value={recipients}
-            onChange={(event) => setRecipients(event.target.value)}
-            placeholder="ada@example.com, alan@example.com"
-          />
-        </label>
-        <p className="ton-hint">
-          {extracted.length === 0
-            ? "Paste addresses to send those, or leave this blank to send the next 40 from the stored list."
-            : `${extracted.length} ${extracted.length === 1 ? "address" : "addresses"} ready.`}
-        </p>
-        <div className="email-preview">
+      <div className="email-compose">
+        <form className="ton-form email-simple" onSubmit={(event) => void onSubmit(event)}>
+          <div className="email-panel">
+            <p className="ton-kicker">Single send</p>
+            <label className="ton-field">
+              <span>Emails</span>
+              <textarea
+                name="to"
+                value={recipients}
+                onChange={(event) => setRecipients(event.target.value)}
+                placeholder="ada@example.com, alan@example.com"
+              />
+            </label>
+            <p className="ton-hint">
+              {extracted.length === 0
+                ? "Paste addresses to send those, or leave this blank to send the next 40 from the stored list."
+                : `${extracted.length} ${extracted.length === 1 ? "address" : "addresses"} ready.`}
+            </p>
+            <div className="email-actions">
+              <button
+                className="ton-button"
+                type="submit"
+                disabled={sending || (extracted.length === 0 && (!stats || stats.total < BURST_SIZE))}
+              >
+                {sending ? "Sending" : extracted.length > 0 ? "Send" : `Send ${BURST_SIZE}`}
+              </button>
+              <button
+                className="ton-button ton-button-quiet"
+                type="button"
+                disabled={sending || !stats || stats.total < BURST_SIZE}
+                onClick={() => void sendBurst()}
+              >
+                {sending ? "Sending" : `Send ${BURST_SIZE}`}
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <aside className="email-preview">
           <p className="ton-kicker">Subject</p>
           <p className="email-preview-subject">{EMAIL_HARDCODED_SUBJECT}</p>
           <p className="ton-kicker">Message</p>
           {PREVIEW_PARAGRAPHS.map((paragraph) => (
             <p key={paragraph}>{paragraph}</p>
           ))}
-        </div>
-        <div className="ton-submit">
-          <button
-            className="ton-button"
-            type="submit"
-            disabled={sending || (extracted.length === 0 && (!stats || stats.total < BURST_SIZE))}
-          >
-            {sending ? "Sending" : extracted.length > 0 ? "Send" : `Send ${BURST_SIZE}`}
-          </button>
-        </div>
-      </form>
+        </aside>
+      </div>
 
       {notice ? <p className={results.some((row) => row.failed) ? "ton-error" : "ton-good"}>{notice}</p> : null}
       {results.length > 0 ? (
@@ -534,6 +749,249 @@ print(urllib.request.urlopen(request).read().decode())`;
             </li>
           ))}
         </ol>
+      ) : null}
+
+      <section className="email-history" aria-labelledby="email-history-title">
+        <div className="email-history-head">
+          <div>
+            <p className="ton-kicker">Lookup</p>
+            <h2 id="email-history-title">Send log</h2>
+          </div>
+          <p className="ton-hint">
+            {logs
+              ? `${logs.total.toLocaleString("en-US")} matching ${logs.total === 1 ? "send" : "sends"}`
+              : logLoading
+                ? "Reading the send log"
+                : "Search any address to see what it received."}
+          </p>
+        </div>
+
+        <form className="email-filters" onSubmit={applyLogFilters}>
+          <label className="ton-field">
+            <span>Recipient</span>
+            <input
+              name="email"
+              value={logFilters.email}
+              onChange={(event) => setLogFilters((current) => ({ ...current, email: event.target.value }))}
+              placeholder="ada@example.com"
+              autoComplete="off"
+            />
+          </label>
+          <label className="ton-field">
+            <span>Subject or message</span>
+            <input
+              name="q"
+              value={logFilters.query}
+              onChange={(event) => setLogFilters((current) => ({ ...current, query: event.target.value }))}
+              placeholder="Search subject or body"
+              autoComplete="off"
+            />
+          </label>
+          <label className="ton-field">
+            <span>Status</span>
+            <select
+              name="status"
+              value={logFilters.status}
+              onChange={(event) =>
+                setLogFilters((current) => ({
+                  ...current,
+                  status: event.target.value as EmailSendLogStatusFilter,
+                }))
+              }
+            >
+              <option value="all">All</option>
+              <option value="sent">Sent</option>
+              <option value="failed">Failed</option>
+            </select>
+          </label>
+          <label className="ton-field">
+            <span>Mode</span>
+            <select
+              name="mode"
+              value={logFilters.mode}
+              onChange={(event) =>
+                setLogFilters((current) => ({
+                  ...current,
+                  mode: event.target.value as EmailSendLogModeFilter,
+                }))
+              }
+            >
+              <option value="all">All</option>
+              <option value="single">Single</option>
+              <option value="burst">Burst</option>
+            </select>
+          </label>
+          <label className="ton-field">
+            <span>From</span>
+            <input
+              type="date"
+              name="from"
+              value={logFilters.from}
+              onChange={(event) => setLogFilters((current) => ({ ...current, from: event.target.value }))}
+            />
+          </label>
+          <label className="ton-field">
+            <span>To</span>
+            <input
+              type="date"
+              name="to"
+              value={logFilters.to}
+              onChange={(event) => setLogFilters((current) => ({ ...current, to: event.target.value }))}
+            />
+          </label>
+          <div className="email-filter-actions">
+            <button className="ton-button" type="submit" disabled={logLoading}>
+              {logLoading ? "Searching" : "Search"}
+            </button>
+            <button className="ton-button ton-button-quiet" type="button" onClick={resetLogFilters}>
+              Reset
+            </button>
+          </div>
+        </form>
+
+        {logError ? <p className="ton-error">{logError}</p> : null}
+
+        <div className="email-history-table-wrap">
+          <table className="email-history-table">
+            <thead>
+              <tr>
+                <th>When</th>
+                <th>Recipient</th>
+                <th>Subject</th>
+                <th>Status</th>
+                <th>Mode</th>
+                <th>Message</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(logs?.rows ?? []).map((row) => (
+                <tr key={row.id}>
+                  <td data-label="When">{formatLocalTimestamp(row.sentAt)}</td>
+                  <td data-label="Recipient">
+                    <span className="ton-mono">{row.recipientEmail}</span>
+                  </td>
+                  <td data-label="Subject">{row.subject}</td>
+                  <td data-label="Status">
+                    <span className="email-pill" data-status={row.status}>
+                      {row.status}
+                    </span>
+                  </td>
+                  <td data-label="Mode">
+                    <span className="email-pill" data-mode={row.mode}>
+                      {row.mode}
+                    </span>
+                  </td>
+                  <td data-label="Message">
+                    <button className="email-inspect" type="button" onClick={() => setInspected(row)}>
+                      {previewSnippet(row.body).slice(0, 72) || "View message"}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {logs && logs.rows.length === 0 ? (
+            <p className="email-history-empty">No sends match these filters yet.</p>
+          ) : null}
+        </div>
+
+        <div className="email-history-cards">
+          {(logs?.rows ?? []).map((row) => (
+            <article className="email-history-card" key={`card-${row.id}`}>
+              <div className="email-history-card-top">
+                <span className="email-pill" data-status={row.status}>
+                  {row.status}
+                </span>
+                <span className="email-pill" data-mode={row.mode}>
+                  {row.mode}
+                </span>
+              </div>
+              <p className="ton-mono">{row.recipientEmail}</p>
+              <p className="email-history-card-subject">{row.subject}</p>
+              <p className="ton-hint">{formatLocalTimestamp(row.sentAt)}</p>
+              <button className="email-inspect" type="button" onClick={() => setInspected(row)}>
+                View full message
+              </button>
+            </article>
+          ))}
+        </div>
+
+        <div className="email-pager">
+          <button
+            className="ton-button ton-button-quiet"
+            type="button"
+            disabled={logLoading || (logs?.page ?? 1) <= 1}
+            onClick={() => goToLogPage((logs?.page ?? 1) - 1)}
+          >
+            Previous
+          </button>
+          <p className="ton-hint">
+            Page {logs?.page ?? logPage} of {logs?.pageCount ?? 1}
+          </p>
+          <button
+            className="ton-button ton-button-quiet"
+            type="button"
+            disabled={logLoading || (logs?.page ?? 1) >= (logs?.pageCount ?? 1)}
+            onClick={() => goToLogPage((logs?.page ?? 1) + 1)}
+          >
+            Next
+          </button>
+        </div>
+      </section>
+
+      {inspected ? (
+        <div className="email-inspector" role="dialog" aria-modal="true" aria-labelledby="email-inspector-title">
+          <div className="email-inspector-card">
+            <div className="email-history-head">
+              <div>
+                <p className="ton-kicker">Sent message</p>
+                <h2 id="email-inspector-title">{inspected.subject}</h2>
+              </div>
+              <button className="ton-button ton-button-quiet" type="button" onClick={() => setInspected(null)}>
+                Close
+              </button>
+            </div>
+            <dl className="email-inspector-meta">
+              <div>
+                <dt>Recipient</dt>
+                <dd className="ton-mono">{inspected.recipientEmail}</dd>
+              </div>
+              <div>
+                <dt>When</dt>
+                <dd>{formatLocalTimestamp(inspected.sentAt)}</dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd>
+                  <span className="email-pill" data-status={inspected.status}>
+                    {inspected.status}
+                  </span>
+                </dd>
+              </div>
+              <div>
+                <dt>Mode</dt>
+                <dd>
+                  <span className="email-pill" data-mode={inspected.mode}>
+                    {inspected.mode}
+                  </span>
+                </dd>
+              </div>
+              {inspected.resendId ? (
+                <div>
+                  <dt>Message ID</dt>
+                  <dd className="ton-mono">{inspected.resendId}</dd>
+                </div>
+              ) : null}
+              {inspected.errorMessage ? (
+                <div>
+                  <dt>Error</dt>
+                  <dd>{inspected.errorMessage}</dd>
+                </div>
+              ) : null}
+            </dl>
+            <pre className="email-inspector-body">{inspected.body}</pre>
+          </div>
+        </div>
       ) : null}
 
       <details className="email-fold" id="limits">
@@ -578,14 +1036,15 @@ print(urllib.request.urlopen(request).read().decode())`;
           POST <span className="ton-mono">/api/email/send</span> with{" "}
           <span className="ton-mono">to</span>. Subject and message default to the
           hardcoded copy when omitted. Status is at{" "}
-          <span className="ton-mono">GET /api/email/status</span>.
+          <span className="ton-mono">GET /api/email/status</span>. Send history is at{" "}
+          <span className="ton-mono">GET /api/email/logs</span>.
           Provider may be auto, brevo, mailjet, resend, resend2, resend3, resend4, resend5, mailtrap, mailgun, maileroo, or elasticemail.
         </p>
         <ScriptBlock label="curl" value={curlExample} />
         <ScriptBlock label="Node" value={nodeExample} />
         <ScriptBlock label="Python" value={pythonExample} />
       </details>
-    </>
+    </div>
   );
 }
 
