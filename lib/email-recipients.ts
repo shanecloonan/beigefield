@@ -188,7 +188,9 @@ export function createSupabaseEmailRecipientStore(
     },
     async upsert(emails) {
       const { data, error } = await client.rpc("email_upsert_recipients", { p_emails: emails });
-      if (error) throw new Error("The recipient list could not be saved to Supabase.");
+      if (error) {
+        throw new Error(error.message || "The recipient list could not be saved to Supabase.");
+      }
       const stats = asStats(data);
       const row = data && typeof data === "object" ? (data as Record<string, unknown>) : {};
       return {

@@ -61,4 +61,34 @@ describe("spreadsheet column B", () => {
     if (empty.ok) return;
     assert.match(empty.error, /column B/);
   });
+
+  it("reads a large column B list from CSV and Uint8Array workbooks", () => {
+    const rows = ["name,email"];
+    for (let index = 1; index <= 3200; index += 1) {
+      rows.push(`Person ${index}, User${index}@Example.com `);
+    }
+    rows.push("Dup,user1@example.com");
+    rows.push("Bad,not-an-email");
+    const csv = parseSpreadsheetColumnB(new TextEncoder().encode(rows.join("\n")), "huge.csv");
+    assert.equal(csv.ok, true);
+    if (!csv.ok) return;
+    assert.equal(csv.emails.length, 3200);
+    assert.equal(csv.emails[0], "user1@example.com");
+    assert.equal(csv.emails[3199], "user3200@example.com");
+    assert.equal(csv.skipped, 3);
+
+    const sheetRows: unknown[][] = [["Name", "Email"]];
+    for (let index = 1; index <= 2500; index += 1) {
+      sheetRows.push([`Person ${index}`, `Lead${index}@Example.com`]);
+    }
+    const xlsx = parseSpreadsheetColumnB(
+      new Uint8Array(workbookBuffer(sheetRows, "xlsx")),
+      "huge.xlsx",
+    );
+    assert.equal(xlsx.ok, true);
+    if (!xlsx.ok) return;
+    assert.equal(xlsx.emails.length, 2500);
+    assert.equal(xlsx.emails[0], "lead1@example.com");
+    assert.equal(xlsx.emails[2499], "lead2500@example.com");
+  });
 });
