@@ -42,9 +42,14 @@ Live compose desk and scriptable send API. Keys stay in the host environment; se
 | Route | Purpose |
 | --- | --- |
 | `GET /api/email/status` | Which providers are configured, UTC-day counts, and the safe caps. Never returns secret values. |
+| `GET /api/email/recipients` | Opt-in list totals: recipient count, current round, and how many have been sent in that round. |
+| `POST /api/email/recipients` | Upload a `.xlsx`, `.xls`, or `.csv` spreadsheet. Column B is parsed for emails and upserted into `email_recipients` without resetting existing send counts. |
+| `POST /api/email/burst` | Send exactly 40 emails from the stored list, lowest `send_count` first. Refuses when fewer than 40 recipients are stored. |
 | `POST /api/email/send` | Send to one or more recipients. `provider` is `auto` (default), `brevo`, `mailjet`, `resend`, `resend2`, `resend3`, `resend4`, `resend5`, `mailtrap`, `mailgun`, `maileroo`, or `elasticemail`. `subject` is optional. Every send is wrapped in the MoneyFund.com HTML layout with the banner at `/moneyfund-email-header.jpg`. |
 
 Free tiers are Brevo 300/day, Mailjet 200/day, Resend 100/day on each of up to five accounts, Mailtrap 150/day, Mailgun 100/day, Maileroo ~100/day, and Elastic Email 100/day. Sending stops one below each: **299**, **199**, **99** per Resend slot, **149**, **99**, **99**, **99**, **1439/day** combined. Auto routing uses whichever providers have keys set, fills each Resend slot to 99/day, then spills to the next slot, and fails over on a safe-cap hit, quota/rate-limit, or transient error. Daily counts persist in Supabase (`email_daily_sends`) when the service role is set; otherwise they stay in the server process. If `subject` is omitted or blank, the API uses the first line of the message, or `Message from MoneyFund`.
+
+The desk stores the opt-in list in `email_recipients`. Each burst sends exactly 40 addresses, ordered by `send_count`, then `last_sent_at`, `created_at`, and `id`, so the full list is mailed once before anyone is mailed twice. Apply `supabase/migrations/20261221040000_email_recipients.sql` on the live database before using the dropzone.
 
 ## `/test` — ETH funds-at-risk scanner desk
 

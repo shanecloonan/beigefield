@@ -19,7 +19,7 @@ const nextConfig: NextConfig = {
   // CosmJS stays in the server bundle. Turbopack's hashed
   // serverExternalPackages aliases are not resolvable on Vercel, and every
   // route that imported them returned 500.
-  serverExternalPackages: ["postgres"],
+  serverExternalPackages: ["postgres", "xlsx"],
   outputFileTracingIncludes: {
     "/api/test/run": pythonTrace,
     "/api/test/research": pythonTrace,
