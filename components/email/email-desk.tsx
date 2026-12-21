@@ -33,6 +33,7 @@ type EmailSendLogEntry = {
   errorMessage: string | null;
   sentAt: string;
 };
+
 const SPREADSHEET_ACCEPT = ".xlsx,.xls,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv";
 
 const PROVIDERS = [
@@ -370,9 +371,7 @@ export function EmailDesk() {
 
   useEffect(() => {
     setOrigin(originBase());
-    void refreshStatus();
-    void refreshRecipients();
-    void refreshLogs(1, EMPTY_FILTERS);
+    void Promise.all([refreshStatus(), refreshRecipients(), refreshLogs(1, EMPTY_FILTERS)]);
     // Initial desk load only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -719,7 +718,7 @@ print(urllib.request.urlopen(request).read().decode())`;
                 disabled={sending || !stats || stats.total < BURST_SIZE}
                 onClick={() => void sendBurst()}
               >
-                {sending ? "Sending" : `Send ${BURST_SIZE}`}
+                {sending ? "Sending" : `Burst ${BURST_SIZE}`}
               </button>
             </div>
           </div>
