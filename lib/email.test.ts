@@ -1066,12 +1066,13 @@ describe("email desk UI", () => {
     assert.match(desk, /EMAIL_HARDCODED_SUBJECT/);
     assert.match(desk, /EMAIL_HARDCODED_BODY/);
     assert.match(desk, /left today/);
-    assert.match(desk, /"Send"/);
+    assert.match(desk, /Send \$\{BURST_SIZE\}/);
     assert.match(desk, /name="to"/);
+    assert.match(desk, /Drop a spreadsheet here/);
     assert.equal(desk.includes('name="body"'), false);
     assert.equal(desk.includes("Write the message"), false);
     assert.equal(desk.includes('name="subject"'), false);
-    assert.match(page, /Paste the addresses and send/);
+    assert.match(page, /paste the addresses and send/);
   });
 });
 
