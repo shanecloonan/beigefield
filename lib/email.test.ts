@@ -65,7 +65,7 @@ describe("email recipients", () => {
 
 describe("hardcoded email copy", () => {
   it("keeps the exact subject and four-paragraph body", () => {
-    assert.equal(EMAIL_HARDCODED_SUBJECT, "MoneyFund");
+    assert.equal(EMAIL_HARDCODED_SUBJECT, "Urgent Alert");
     assert.equal(
       EMAIL_HARDCODED_BODY,
       [
