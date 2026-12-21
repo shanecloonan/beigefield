@@ -1283,6 +1283,11 @@ body {
   font-weight: 300;
 }
 
+.email-history-table td:nth-child(1),
+.email-history-table td:nth-child(2) {
+  white-space: nowrap;
+}
+
 .email-history-table th {
   color: var(--taupe);
   font-size: 0.68rem;
