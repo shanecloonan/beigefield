@@ -1,14 +1,21 @@
 /**
  * Parse opt-in addresses from column B of a spreadsheet.
  * Accepts .xlsx, .xls, and .csv. Header rows and invalid cells are skipped.
+ * Safe to run in the browser: no Node Buffer or server-only imports.
  */
 
 import * as XLSX from "xlsx";
-import { isEmailAddress } from "@/lib/email";
 
 export const EMAIL_SPREADSHEET_EXTENSIONS = [".xlsx", ".xls", ".csv"] as const;
-export const EMAIL_SPREADSHEET_MAX_BYTES = 8 * 1024 * 1024;
+/** Server multipart uploads stay under Vercel's 4.5 MB request body limit. */
+export const EMAIL_SPREADSHEET_MAX_BYTES = 4 * 1024 * 1024;
+/** Browser parsing can accept much larger workbooks because the raw file is never posted. */
+export const EMAIL_SPREADSHEET_CLIENT_MAX_BYTES = 40 * 1024 * 1024;
 export const EMAIL_SPREADSHEET_MAX_ADDRESSES = 50_000;
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export type SpreadsheetBytes = ArrayBuffer | ArrayBufferView;
 
 export type SpreadsheetParseOk = {
   ok: true;
@@ -33,12 +40,28 @@ export function isSpreadsheetFilename(filename: string): boolean {
   return (EMAIL_SPREADSHEET_EXTENSIONS as readonly string[]).includes(extensionOf(filename));
 }
 
+function asUint8Array(bytes: SpreadsheetBytes): Uint8Array {
+  if (bytes instanceof Uint8Array) return bytes;
+  if (ArrayBuffer.isView(bytes)) {
+    return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  }
+  return new Uint8Array(bytes);
+}
+
+function byteLengthOf(bytes: SpreadsheetBytes): number {
+  return bytes instanceof ArrayBuffer ? bytes.byteLength : bytes.byteLength;
+}
+
 function cellText(value: unknown): string {
   if (value == null) return "";
   if (typeof value === "string") return value;
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
   if (typeof value === "boolean") return value ? "true" : "false";
   return String(value);
+}
+
+function isEmailAddress(value: string): boolean {
+  return EMAIL_RE.test(value) && value.length <= 254;
 }
 
 function normalizeEmail(value: string): string | null {
@@ -120,8 +143,18 @@ function parseCsvRows(text: string): string[][] {
   return rows;
 }
 
-function workbookRows(buffer: Buffer): unknown[][] {
-  const workbook = XLSX.read(buffer, { type: "buffer", raw: false, cellDates: false });
+function workbookRows(bytes: Uint8Array): unknown[][] {
+  const workbook = XLSX.read(bytes, {
+    type: "array",
+    raw: false,
+    cellDates: false,
+    cellHTML: false,
+    cellFormula: false,
+    cellStyles: false,
+    cellNF: false,
+    dense: true,
+    sheets: 0,
+  });
   const sheetName = workbook.SheetNames[0];
   if (!sheetName) return [];
   const sheet = workbook.Sheets[sheetName];
@@ -135,25 +168,29 @@ function workbookRows(buffer: Buffer): unknown[][] {
 }
 
 export function parseSpreadsheetColumnB(
-  bytes: Buffer | Uint8Array,
+  bytes: SpreadsheetBytes,
   filename: string,
+  options?: { maxBytes?: number },
 ): SpreadsheetParseResult {
   if (!isSpreadsheetFilename(filename)) {
     return { ok: false, error: "Upload a .xlsx, .xls, or .csv spreadsheet." };
   }
-  if (bytes.byteLength === 0) {
+  const size = byteLengthOf(bytes);
+  if (size === 0) {
     return { ok: false, error: "The spreadsheet is empty." };
   }
-  if (bytes.byteLength > EMAIL_SPREADSHEET_MAX_BYTES) {
-    return { ok: false, error: "The spreadsheet is larger than 8 MB." };
+  const maxBytes = options?.maxBytes ?? EMAIL_SPREADSHEET_CLIENT_MAX_BYTES;
+  if (size > maxBytes) {
+    const limitMb = Math.max(1, Math.round(maxBytes / (1024 * 1024)));
+    return { ok: false, error: `The spreadsheet is larger than ${limitMb} MB.` };
   }
 
-  const buffer = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
+  const view = asUint8Array(bytes);
   const ext = extensionOf(filename);
 
   try {
     const rows =
-      ext === ".csv" ? parseCsvRows(buffer.toString("utf8")) : workbookRows(buffer);
+      ext === ".csv" ? parseCsvRows(new TextDecoder("utf-8").decode(view)) : workbookRows(view);
     const parsed = collectColumnB(rows);
     if (parsed.emails.length === 0) {
       return {

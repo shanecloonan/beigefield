@@ -3,6 +3,18 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { CopyButton } from "@/components/ton/copy-button";
 import { EMAIL_HARDCODED_BODY, EMAIL_HARDCODED_SUBJECT } from "@/lib/email-copy";
+import {
+  formatRecipientUploadProgress,
+  formatRecipientUploadTotals,
+  readRecipientUploadResponse,
+  recipientUploadErrorMessage,
+  uploadRecipientEmailChunks,
+} from "@/lib/email-recipient-upload";
+import {
+  EMAIL_SPREADSHEET_CLIENT_MAX_BYTES,
+  isSpreadsheetFilename,
+} from "@/lib/email-spreadsheet";
+import { parseSpreadsheetFileInBrowser } from "@/lib/email-spreadsheet-client";
 
 const BURST_SIZE = 40;
 const SPREADSHEET_ACCEPT = ".xlsx,.xls,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv";
@@ -115,16 +127,6 @@ type RecipientStats = {
   sentInCurrentRound: number;
 };
 
-type UploadResponse = RecipientStats & {
-  ok: boolean;
-  error?: string;
-  parsed?: number;
-  added?: number;
-  alreadyExisting?: number;
-  skipped?: number;
-  filename?: string;
-};
-
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PREVIEW_PARAGRAPHS = EMAIL_HARDCODED_BODY.split(/\n{2,}/);
 
@@ -166,13 +168,17 @@ function parseRecipientStats(value: unknown): RecipientStats | null {
   return { total, minSendCount, currentRound, sentInCurrentRound };
 }
 
-function isSpreadsheetFile(file: File): boolean {
-  return /\.(xlsx|xls|csv)$/i.test(file.name);
-}
-
 function originBase(): string {
   if (typeof window === "undefined") return "";
   return window.location.origin;
+}
+
+async function paintUi(): Promise<void> {
+  await new Promise<void>((resolve) => {
+    requestAnimationFrame(() => {
+      window.setTimeout(resolve, 0);
+    });
+  });
 }
 
 export function EmailDesk() {
@@ -212,20 +218,17 @@ export function EmailDesk() {
   async function refreshRecipients() {
     try {
       const response = await fetch("/api/email/recipients", { cache: "no-store" });
-      const payload: unknown = await response.json();
+      const { payload, text } = await readRecipientUploadResponse(response);
       const parsed = parseRecipientStats(payload);
       if (!response.ok || !parsed) {
-        const error =
-          payload && typeof payload === "object" && typeof (payload as { error?: unknown }).error === "string"
-            ? (payload as { error: string }).error
-            : "The recipient list could not be read.";
-        setListError(error);
+        setListError(recipientUploadErrorMessage(response.status, payload, text));
         return;
       }
       setStats(parsed);
       setListError(null);
-    } catch {
-      setListError("The recipient list could not be read.");
+    } catch (error) {
+      const detail = error instanceof Error && error.message ? error.message : "network error";
+      setListError(`The recipient list could not be read: ${detail}`);
     }
   }
 
@@ -286,36 +289,51 @@ print(urllib.request.urlopen(request).read().decode())`;
 
   async function uploadSpreadsheet(file: File) {
     if (uploading) return;
-    if (!isSpreadsheetFile(file)) {
+    if (!isSpreadsheetFilename(file.name)) {
       setUploadFailed(true);
       setUploadNotice("Upload a .xlsx, .xls, or .csv spreadsheet.");
       return;
     }
+    if (file.size > EMAIL_SPREADSHEET_CLIENT_MAX_BYTES) {
+      setUploadFailed(true);
+      setUploadNotice("The spreadsheet is larger than 40 MB.");
+      return;
+    }
     setUploading(true);
-    setUploadNotice(null);
     setUploadFailed(false);
+    setUploadNotice("Reading spreadsheet…");
     try {
-      const form = new FormData();
-      form.set("file", file);
-      const response = await fetch("/api/email/recipients", {
-        method: "POST",
-        body: form,
-      });
-      const payload = (await response.json()) as UploadResponse;
-      const parsedStats = parseRecipientStats(payload);
-      if (parsedStats) setStats(parsedStats);
-      if (!response.ok || !payload.ok) {
+      await paintUi();
+      const parsed = await parseSpreadsheetFileInBrowser(file);
+      if (!parsed.ok) {
         setUploadFailed(true);
-        setUploadNotice(payload.error || "The spreadsheet could not be saved.");
+        setUploadNotice(parsed.error);
         return;
       }
-      setUploadNotice(
-        `Parsed ${payload.parsed ?? 0} from column B. Added ${payload.added ?? 0}, already on the list ${payload.alreadyExisting ?? 0}. Total recipients ${payload.total ?? 0}. Sent in round ${payload.currentRound ?? 0}: ${payload.sentInCurrentRound ?? 0}.`,
-      );
+
+      setUploadNotice(formatRecipientUploadProgress(0, parsed.emails.length));
+      const uploaded = await uploadRecipientEmailChunks(parsed.emails, {
+        skipped: parsed.skipped,
+        onProgress: ({ saved, total }) => {
+          setUploadNotice(formatRecipientUploadProgress(saved, total));
+        },
+      });
+      if (uploaded.totals) setStats(uploaded.totals);
+      if (!uploaded.ok) {
+        setUploadFailed(true);
+        const savedNote =
+          uploaded.saved > 0
+            ? ` Saved ${uploaded.saved.toLocaleString("en-US")} of ${parsed.emails.length.toLocaleString("en-US")} before the error.`
+            : "";
+        setUploadNotice(`${uploaded.error}${savedNote}`);
+        return;
+      }
+      setUploadNotice(formatRecipientUploadTotals(uploaded.totals));
       setListError(null);
-    } catch {
+    } catch (error) {
       setUploadFailed(true);
-      setUploadNotice("The spreadsheet upload did not answer.");
+      const detail = error instanceof Error && error.message ? error.message : "The spreadsheet upload did not answer.";
+      setUploadNotice(detail);
     } finally {
       setUploading(false);
       if (fileInput.current) fileInput.current.value = "";
@@ -438,8 +456,8 @@ print(urllib.request.urlopen(request).read().decode())`;
         onDrop={onDrop}
       >
         <span className="ton-kicker">Opt-in list</span>
-        <strong>{uploading ? "Reading spreadsheet" : "Drop a spreadsheet here"}</strong>
-        <span>Column B holds the email addresses. Accepts .xlsx, .xls, and .csv. Click to browse.</span>
+        <strong>{uploading ? "Reading spreadsheet…" : "Drop a spreadsheet here"}</strong>
+        <span>Column B holds the email addresses. Accepts .xlsx, .xls, and .csv. Large files are read in the browser. Click to browse.</span>
         <input
           ref={fileInput}
           type="file"
