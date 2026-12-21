@@ -153,8 +153,15 @@ describe("email send", () => {
           assert.equal(String(url), "https://api.brevo.com/v3/smtp/email");
           const headers = new Headers(init?.headers);
           assert.equal(headers.get("api-key"), "brevo-test-key");
-          const payload = JSON.parse(String(init?.body)) as { to: Array<{ email: string }> };
+          const payload = JSON.parse(String(init?.body)) as {
+            to: Array<{ email: string }>;
+            textContent?: string;
+            htmlContent?: string;
+          };
           assert.equal(payload.to.length, 1);
+          assert.equal(payload.textContent, "Hi");
+          assert.match(payload.htmlContent ?? "", /moneyfund-email-layout/);
+          assert.match(payload.htmlContent ?? "", /alt="MoneyFund.com"/);
           seen.push(payload.to[0]?.email ?? "");
           return jsonResponse({ messageId: `<${payload.to[0]?.email}>` }, 201);
         },
@@ -201,6 +208,114 @@ describe("email send", () => {
     assert.equal(result.results[0]?.messageId, "42");
   });
 
+  it("wraps every provider payload in the MoneyFund HTML layout and keeps text", async () => {
+    const cases: Array<{
+      provider: "brevo" | "mailjet" | "resend" | "resend5" | "mailtrap" | "mailgun" | "maileroo" | "elasticemail";
+      env: Record<string, string>;
+      read: (init?: RequestInit) => { text: string; html: string };
+    }> = [
+      {
+        provider: "brevo",
+        env,
+        read: (init) => {
+          const payload = JSON.parse(String(init?.body)) as { textContent: string; htmlContent: string };
+          return { text: payload.textContent, html: payload.htmlContent };
+        },
+      },
+      {
+        provider: "mailjet",
+        env,
+        read: (init) => {
+          const payload = JSON.parse(String(init?.body)) as {
+            Messages: Array<{ TextPart: string; HTMLPart: string }>;
+          };
+          return { text: payload.Messages[0]?.TextPart ?? "", html: payload.Messages[0]?.HTMLPart ?? "" };
+        },
+      },
+      {
+        provider: "resend",
+        env,
+        read: (init) => {
+          const payload = JSON.parse(String(init?.body)) as { text: string; html: string };
+          return { text: payload.text, html: payload.html };
+        },
+      },
+      {
+        provider: "resend5",
+        env: { ...env, RESEND_API_KEY_5: "re_slot_5", RESEND_FROM_EMAIL_5: "resend5@example.com" },
+        read: (init) => {
+          const payload = JSON.parse(String(init?.body)) as { text: string; html: string };
+          return { text: payload.text, html: payload.html };
+        },
+      },
+      {
+        provider: "mailtrap",
+        env,
+        read: (init) => {
+          const payload = JSON.parse(String(init?.body)) as { text: string; html: string };
+          return { text: payload.text, html: payload.html };
+        },
+      },
+      {
+        provider: "mailgun",
+        env,
+        read: (init) => {
+          const form = formBody(init);
+          return { text: form.get("text") ?? "", html: form.get("html") ?? "" };
+        },
+      },
+      {
+        provider: "maileroo",
+        env,
+        read: (init) => {
+          const payload = JSON.parse(String(init?.body)) as { plain: string; html: string };
+          return { text: payload.plain, html: payload.html };
+        },
+      },
+      {
+        provider: "elasticemail",
+        env,
+        read: (init) => {
+          const payload = JSON.parse(String(init?.body)) as {
+            Content: { Body: Array<{ ContentType: string; Content: string }> };
+          };
+          const html = payload.Content.Body.find((part) => part.ContentType === "HTML")?.Content ?? "";
+          const text = payload.Content.Body.find((part) => part.ContentType === "PlainText")?.Content ?? "";
+          return { text, html };
+        },
+      },
+    ];
+
+    for (const row of cases) {
+      const quota = createMemoryEmailQuotaStore();
+      const result = await sendEmail(
+        { to: "ada@example.com", subject: "Hello", text: "Plain note", provider: row.provider },
+        {
+          env: row.env,
+          quota,
+          fetchImpl: async (_url, init) => {
+            const bodies = row.read(init);
+            assert.equal(bodies.text, "Plain note");
+            assert.match(bodies.html, /moneyfund-email-layout/);
+            assert.match(bodies.html, /alt="MoneyFund.com"/);
+            assert.match(bodies.html, /Plain note/);
+            if (row.provider === "mailjet") {
+              return jsonResponse({
+                Messages: [{ Status: "success", To: [{ Email: "ada@example.com", MessageID: 1 }] }],
+              });
+            }
+            if (row.provider === "mailtrap") return jsonResponse({ success: true, message_ids: ["m"] });
+            if (row.provider === "maileroo") return jsonResponse({ success: true, data: { reference_id: "m" } });
+            if (row.provider === "elasticemail") return jsonResponse({ MessageID: "m" });
+            if (row.provider === "brevo") return jsonResponse({ messageId: "m" }, 201);
+            return jsonResponse({ id: "m" });
+          },
+        },
+      );
+      assert.equal(result.ok, true, row.provider);
+    }
+  });
+
   it("sends through Resend with a bearer token", async () => {
     const quota = createMemoryEmailQuotaStore();
     const result = await sendEmail(
@@ -231,7 +346,10 @@ describe("email send", () => {
           assert.equal(payload.from, "Beigefield Desk <resend@example.com>");
           assert.equal(payload.reply_to, "reply@example.com");
           assert.equal(payload.text, "Hi");
-          assert.equal(payload.html, "<p>Hi</p>");
+          assert.match(payload.html, /moneyfund-email-layout/);
+          assert.match(payload.html, /alt="MoneyFund.com"/);
+          assert.match(payload.html, /https:\/\/www\.beigefield\.com\/moneyfund-email-header\.jpg/);
+          assert.match(payload.html, /<p>Hi<\/p>/);
           return jsonResponse({ id: "resend-msg-1" });
         },
       },
@@ -307,7 +425,10 @@ describe("email send", () => {
           assert.equal(form.get("to"), "ada@example.com");
           assert.equal(form.get("subject"), "Hello");
           assert.equal(form.get("text"), "Hi");
-          assert.equal(form.get("html"), "<p>Hi</p>");
+          const html = form.get("html") ?? "";
+          assert.match(html, /moneyfund-email-layout/);
+          assert.match(html, /alt="MoneyFund.com"/);
+          assert.match(html, /<p>Hi<\/p>/);
           assert.equal(form.get("h:Reply-To"), "reply@example.com");
           return jsonResponse({ id: "<mailgun-msg-1>", message: "Queued. Thank you." });
         },
@@ -412,6 +533,8 @@ describe("email send", () => {
           assert.equal(payload.Content.ReplyTo, "reply@example.com");
           assert.equal(payload.Content.Body[0]?.ContentType, "HTML");
           assert.equal(payload.Content.Body[1]?.ContentType, "PlainText");
+          assert.match(payload.Content.Body[0]?.Content ?? "", /moneyfund-email-layout/);
+          assert.equal(payload.Content.Body[1]?.Content, "Hi");
           return jsonResponse({ TransactionID: "txn-1", MessageID: "elastic-msg-1" });
         },
       },
@@ -675,9 +798,14 @@ describe("resend slot pool", () => {
           const payload = JSON.parse(String(init?.body)) as {
             from: string;
             reply_to?: string;
+            text?: string;
+            html?: string;
           };
           assert.equal(payload.from, "MoneyFund <moneyfund@mail2.beigefield.com>");
           assert.equal(payload.reply_to, "moneyfund@beigefield.com");
+          assert.equal(payload.text, "Hi");
+          assert.match(payload.html ?? "", /moneyfund-email-layout/);
+          assert.match(payload.html ?? "", /https:\/\/www\.beigefield\.com\/moneyfund-email-header\.jpg/);
           return jsonResponse({ id: "resend2-msg-1" });
         },
       },

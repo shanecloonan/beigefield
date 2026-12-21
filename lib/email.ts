@@ -5,6 +5,7 @@
  */
 
 import { timingSafeEqual } from "node:crypto";
+import { applyBrandedEmail } from "@/lib/email-template";
 import {
   EMAIL_COMBINED_FREE_DAILY,
   EMAIL_COMBINED_SAFE_CAP,
@@ -104,6 +105,9 @@ export type EmailEnv = {
   EMAIL_FROM_ADDRESS?: string;
   EMAIL_FROM_NAME?: string;
   EMAIL_API_SECRET?: string;
+  SITE_URL?: string;
+  NEXT_PUBLIC_SITE_URL?: string;
+  EMAIL_SITE_URL?: string;
 } & Record<string, string | undefined>;
 
 export type EmailProviderStatus = {
@@ -222,6 +226,9 @@ function readEnv(env: EmailEnv = process.env): Required<EmailEnv> {
     EMAIL_FROM_ADDRESS: trimmed(env.EMAIL_FROM_ADDRESS),
     EMAIL_FROM_NAME: trimmed(env.EMAIL_FROM_NAME),
     EMAIL_API_SECRET: trimmed(env.EMAIL_API_SECRET),
+    SITE_URL: trimmed(env.SITE_URL),
+    NEXT_PUBLIC_SITE_URL: trimmed(env.NEXT_PUBLIC_SITE_URL),
+    EMAIL_SITE_URL: trimmed(env.EMAIL_SITE_URL),
   };
 }
 
@@ -1140,13 +1147,16 @@ export async function sendEmail(input: unknown, deps: EmailDeps = {}): Promise<E
   const parsed = parseEmailSendRequest(input, env);
   if ("error" in parsed) return { ok: false, error: parsed.error };
 
+  const branded = applyBrandedEmail(parsed, env);
+  const outgoing = { ...parsed, text: branded.text, html: branded.html };
+
   const fetchImpl = deps.fetchImpl ?? fetch;
   const quota = deps.quota ?? getEmailQuotaStore(deps.env as NodeJS.ProcessEnv | undefined);
   const day = utcDay(deps.now);
   const results: EmailRecipientResult[] = [];
 
-  for (const to of parsed.recipients) {
-    results.push(await sendOne(parsed, to, env, fetchImpl, quota, day));
+  for (const to of outgoing.recipients) {
+    results.push(await sendOne(outgoing, to, env, fetchImpl, quota, day));
   }
 
   const sent = results.filter((result) => result.sent).length;
