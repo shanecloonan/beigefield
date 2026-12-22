@@ -23,6 +23,9 @@ const RESEND_SLOT_KEYS: Record<EmailResendSlotId, string> = {
   resend3: "RESEND_API_KEY_3",
   resend4: "RESEND_API_KEY_4",
   resend5: "RESEND_API_KEY_5",
+  resend6: "RESEND_API_KEY_6",
+  resend7: "RESEND_API_KEY_7",
+  resend8: "RESEND_API_KEY_8",
 };
 
 const WEBHOOK_EVENT_STATUS: Record<string, string> = {
