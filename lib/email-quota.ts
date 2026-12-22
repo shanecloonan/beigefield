@@ -17,13 +17,25 @@ export const EMAIL_PROVIDERS = [
   "resend3",
   "resend4",
   "resend5",
+  "resend6",
+  "resend7",
+  "resend8",
   "mailtrap",
   "mailgun",
   "maileroo",
   "elasticemail",
 ] as const;
 
-export const EMAIL_RESEND_SLOTS = ["resend", "resend2", "resend3", "resend4", "resend5"] as const;
+export const EMAIL_RESEND_SLOTS = [
+  "resend",
+  "resend2",
+  "resend3",
+  "resend4",
+  "resend5",
+  "resend6",
+  "resend7",
+  "resend8",
+] as const;
 
 export const EMAIL_FREE_DAILY = {
   brevo: 300,
@@ -33,6 +45,9 @@ export const EMAIL_FREE_DAILY = {
   resend3: 100,
   resend4: 100,
   resend5: 100,
+  resend6: 100,
+  resend7: 100,
+  resend8: 100,
   mailtrap: 150,
   mailgun: 100,
   maileroo: 100,
@@ -47,6 +62,9 @@ export const EMAIL_SAFE_CAP = {
   resend3: 99,
   resend4: 99,
   resend5: 99,
+  resend6: 99,
+  resend7: 99,
+  resend8: 99,
   mailtrap: 149,
   mailgun: 99,
   maileroo: 99,
@@ -100,6 +118,9 @@ function emptyCounts(): DayCounts {
     resend3: 0,
     resend4: 0,
     resend5: 0,
+    resend6: 0,
+    resend7: 0,
+    resend8: 0,
     mailtrap: 0,
     mailgun: 0,
     maileroo: 0,

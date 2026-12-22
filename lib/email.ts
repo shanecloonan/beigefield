@@ -53,6 +53,9 @@ export const EMAIL_PROVIDER_LABEL: Record<EmailProviderId, string> = {
   resend3: "Resend 3",
   resend4: "Resend 4",
   resend5: "Resend 5",
+  resend6: "Resend 6",
+  resend7: "Resend 7",
+  resend8: "Resend 8",
   mailtrap: "Mailtrap",
   mailgun: "Mailgun",
   maileroo: "Maileroo",
@@ -67,6 +70,9 @@ const PROVIDER_MISSING: Record<EmailProviderId, string> = {
   resend3: "Resend 3 is not configured. Set RESEND_API_KEY_3.",
   resend4: "Resend 4 is not configured. Set RESEND_API_KEY_4.",
   resend5: "Resend 5 is not configured. Set RESEND_API_KEY_5.",
+  resend6: "Resend 6 is not configured. Set RESEND_API_KEY_6.",
+  resend7: "Resend 7 is not configured. Set RESEND_API_KEY_7.",
+  resend8: "Resend 8 is not configured. Set RESEND_API_KEY_8.",
   mailtrap: "Mailtrap is not configured. Set MAILTRAP_API_TOKEN.",
   mailgun: "Mailgun is not configured. Set MAILGUN_API_KEY.",
   maileroo: "Maileroo is not configured. Set MAILEROO_API_KEY.",
@@ -82,6 +88,9 @@ const RESEND_SLOT_ENV: Record<
   resend3: { key: "RESEND_API_KEY_3", from: "RESEND_FROM_EMAIL_3" },
   resend4: { key: "RESEND_API_KEY_4", from: "RESEND_FROM_EMAIL_4" },
   resend5: { key: "RESEND_API_KEY_5", from: "RESEND_FROM_EMAIL_5" },
+  resend6: { key: "RESEND_API_KEY_6", from: "RESEND_FROM_EMAIL_6" },
+  resend7: { key: "RESEND_API_KEY_7", from: "RESEND_FROM_EMAIL_7" },
+  resend8: { key: "RESEND_API_KEY_8", from: "RESEND_FROM_EMAIL_8" },
 };
 
 export type EmailProviderChoice = "auto" | EmailProviderId;
@@ -102,6 +111,12 @@ export type EmailEnv = {
   RESEND_FROM_EMAIL_4?: string;
   RESEND_API_KEY_5?: string;
   RESEND_FROM_EMAIL_5?: string;
+  RESEND_API_KEY_6?: string;
+  RESEND_FROM_EMAIL_6?: string;
+  RESEND_API_KEY_7?: string;
+  RESEND_FROM_EMAIL_7?: string;
+  RESEND_API_KEY_8?: string;
+  RESEND_FROM_EMAIL_8?: string;
   MAILTRAP_API_TOKEN?: string;
   MAILGUN_API_KEY?: string;
   MAILGUN_DOMAIN?: string;
@@ -133,6 +148,9 @@ export type EmailStatus = {
   resend3: boolean;
   resend4: boolean;
   resend5: boolean;
+  resend6: boolean;
+  resend7: boolean;
+  resend8: boolean;
   mailtrap: boolean;
   mailgun: boolean;
   maileroo: boolean;
@@ -225,6 +243,12 @@ function readEnv(env: EmailEnv = process.env): Required<EmailEnv> {
     RESEND_FROM_EMAIL_4: trimmed(env.RESEND_FROM_EMAIL_4),
     RESEND_API_KEY_5: trimmed(env.RESEND_API_KEY_5),
     RESEND_FROM_EMAIL_5: trimmed(env.RESEND_FROM_EMAIL_5),
+    RESEND_API_KEY_6: trimmed(env.RESEND_API_KEY_6),
+    RESEND_FROM_EMAIL_6: trimmed(env.RESEND_FROM_EMAIL_6),
+    RESEND_API_KEY_7: trimmed(env.RESEND_API_KEY_7),
+    RESEND_FROM_EMAIL_7: trimmed(env.RESEND_FROM_EMAIL_7),
+    RESEND_API_KEY_8: trimmed(env.RESEND_API_KEY_8),
+    RESEND_FROM_EMAIL_8: trimmed(env.RESEND_FROM_EMAIL_8),
     MAILTRAP_API_TOKEN: trimmed(env.MAILTRAP_API_TOKEN),
     MAILGUN_API_KEY: trimmed(env.MAILGUN_API_KEY),
     MAILGUN_DOMAIN: trimmed(env.MAILGUN_DOMAIN) || MAILGUN_DEFAULT_DOMAIN,
@@ -250,6 +274,9 @@ function emailSecrets(env: Required<EmailEnv>): string[] {
     env.RESEND_API_KEY_3,
     env.RESEND_API_KEY_4,
     env.RESEND_API_KEY_5,
+    env.RESEND_API_KEY_6,
+    env.RESEND_API_KEY_7,
+    env.RESEND_API_KEY_8,
     env.MAILTRAP_API_TOKEN,
     env.MAILGUN_API_KEY,
     env.MAILEROO_API_KEY,
@@ -312,7 +339,14 @@ function defaultFromAddress(env: Required<EmailEnv>, provider?: EmailProviderId)
     env.BREVO_FROM_EMAIL ||
     env.MAILJET_FROM_EMAIL ||
     env.RESEND_FROM_EMAIL ||
-    (env.RESEND_API_KEY || env.RESEND_API_KEY_2 || env.RESEND_API_KEY_3 || env.RESEND_API_KEY_4 || env.RESEND_API_KEY_5
+    (env.RESEND_API_KEY ||
+    env.RESEND_API_KEY_2 ||
+    env.RESEND_API_KEY_3 ||
+    env.RESEND_API_KEY_4 ||
+    env.RESEND_API_KEY_5 ||
+    env.RESEND_API_KEY_6 ||
+    env.RESEND_API_KEY_7 ||
+    env.RESEND_API_KEY_8
       ? RESEND_FALLBACK_FROM
       : "")
   );
@@ -331,6 +365,9 @@ function configuredFromAddresses(env: Required<EmailEnv>): string[] {
     env.RESEND_FROM_EMAIL_3,
     env.RESEND_FROM_EMAIL_4,
     env.RESEND_FROM_EMAIL_5,
+    env.RESEND_FROM_EMAIL_6,
+    env.RESEND_FROM_EMAIL_7,
+    env.RESEND_FROM_EMAIL_8,
     env.EMAIL_FROM_ADDRESS,
     RESEND_FALLBACK_FROM,
     defaultFromAddress(env),
@@ -383,7 +420,7 @@ function parseProvider(value: unknown): EmailProviderChoice | { error: string } 
   if (value === "auto" || isEmailProviderId(value)) return value;
   return {
     error:
-      'provider must be "auto", "brevo", "mailjet", "resend", "resend2", "resend3", "resend4", "resend5", "mailtrap", "mailgun", "maileroo", or "elasticemail".',
+      'provider must be "auto", "brevo", "mailjet", "resend", "resend2", "resend3", "resend4", "resend5", "resend6", "resend7", "resend8", "mailtrap", "mailgun", "maileroo", or "elasticemail".',
   };
 }
 
@@ -1072,6 +1109,9 @@ export async function readEmailStatus(deps: EmailDeps = {}): Promise<EmailStatus
     resend3: resendSlotConfigured("resend3", env),
     resend4: resendSlotConfigured("resend4", env),
     resend5: resendSlotConfigured("resend5", env),
+    resend6: resendSlotConfigured("resend6", env),
+    resend7: resendSlotConfigured("resend7", env),
+    resend8: resendSlotConfigured("resend8", env),
     mailtrap: mailtrapConfigured(env),
     mailgun: mailgunConfigured(env),
     maileroo: mailerooConfigured(env),
@@ -1085,6 +1125,9 @@ export async function readEmailStatus(deps: EmailDeps = {}): Promise<EmailStatus
     resend3: providerLimit("resend3", configured.resend3, snapshot),
     resend4: providerLimit("resend4", configured.resend4, snapshot),
     resend5: providerLimit("resend5", configured.resend5, snapshot),
+    resend6: providerLimit("resend6", configured.resend6, snapshot),
+    resend7: providerLimit("resend7", configured.resend7, snapshot),
+    resend8: providerLimit("resend8", configured.resend8, snapshot),
     mailtrap: providerLimit("mailtrap", configured.mailtrap, snapshot),
     mailgun: providerLimit("mailgun", configured.mailgun, snapshot),
     maileroo: providerLimit("maileroo", configured.maileroo, snapshot),
@@ -1123,7 +1166,7 @@ async function sendOne(
   if (order.length === 0) {
     const missing =
       parsed.provider === "auto"
-        ? "No email provider is configured. Set BREVO_API_KEY, MAILJET_API_KEY and MAILJET_SECRET_KEY, RESEND_API_KEY, RESEND_API_KEY_2, RESEND_API_KEY_3, RESEND_API_KEY_4, RESEND_API_KEY_5, MAILTRAP_API_TOKEN, MAILGUN_API_KEY, MAILEROO_API_KEY, or ELASTIC_EMAIL_API_KEY."
+        ? "No email provider is configured. Set BREVO_API_KEY, MAILJET_API_KEY and MAILJET_SECRET_KEY, RESEND_API_KEY, RESEND_API_KEY_2, RESEND_API_KEY_3, RESEND_API_KEY_4, RESEND_API_KEY_5, RESEND_API_KEY_6, RESEND_API_KEY_7, RESEND_API_KEY_8, MAILTRAP_API_TOKEN, MAILGUN_API_KEY, MAILEROO_API_KEY, or ELASTIC_EMAIL_API_KEY."
         : PROVIDER_MISSING[parsed.provider];
     return { to, sent: false, failed: true, provider: null, messageId: null, error: missing };
   }

@@ -79,10 +79,11 @@ describe("resend delivery helpers", () => {
     const slots = configuredResendSlots({
       RESEND_API_KEY: "re_one",
       RESEND_API_KEY_3: "re_three",
+      RESEND_API_KEY_8: "re_eight",
     });
     assert.deepEqual(
       slots.map((slot) => slot.slot),
-      ["resend", "resend3"],
+      ["resend", "resend3", "resend8"],
     );
   });
 });

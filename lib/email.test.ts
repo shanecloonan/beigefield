@@ -162,11 +162,17 @@ describe("email status", () => {
     assert.equal(status.resend3, false);
     assert.equal(status.resend4, false);
     assert.equal(status.resend5, false);
+    assert.equal(status.resend6, false);
+    assert.equal(status.resend7, false);
+    assert.equal(status.resend8, false);
     assert.equal(status.limits.resend2.freeDaily, 100);
     assert.equal(status.limits.resend2.safeCap, 99);
     assert.equal(status.limits.resend5.safeCap, 99);
-    assert.equal(status.limits.combined.safeCap, 1439);
-    assert.equal(status.limits.combined.freeDaily, 1450);
+    assert.equal(status.limits.resend6.freeDaily, 100);
+    assert.equal(status.limits.resend6.safeCap, 99);
+    assert.equal(status.limits.resend8.safeCap, 99);
+    assert.equal(status.limits.combined.safeCap, 1736);
+    assert.equal(status.limits.combined.freeDaily, 1750);
     assert.equal(status.day, "2026-12-20");
     assert.equal(status.dayTimezone, "UTC");
     assert.equal(status.fromAddress, "desk@example.com");
@@ -288,7 +294,7 @@ describe("email send", () => {
 
   it("wraps every provider payload in the MoneyFund HTML layout and keeps text", async () => {
     const cases: Array<{
-      provider: "brevo" | "mailjet" | "resend" | "resend5" | "mailtrap" | "mailgun" | "maileroo" | "elasticemail";
+      provider: "brevo" | "mailjet" | "resend" | "resend8" | "mailtrap" | "mailgun" | "maileroo" | "elasticemail";
       env: Record<string, string>;
       read: (init?: RequestInit) => { text: string; html: string };
     }> = [
@@ -319,8 +325,8 @@ describe("email send", () => {
         },
       },
       {
-        provider: "resend5",
-        env: { ...env, RESEND_API_KEY_5: "re_slot_5", RESEND_FROM_EMAIL_5: "resend5@example.com" },
+        provider: "resend8",
+        env: { ...env, RESEND_API_KEY_8: "re_slot_8", RESEND_FROM_EMAIL_8: "resend8@example.com" },
         read: (init) => {
           const payload = JSON.parse(String(init?.body)) as { text: string; html: string };
           return { text: payload.text, html: payload.html };
@@ -802,7 +808,7 @@ describe("email send", () => {
     assert.match(result.error, /199\/199/);
     assert.match(result.error, /149\/149/);
     assert.match(result.error, /99\/99/);
-    assert.match(result.error, /1439\/day/);
+    assert.match(result.error, /1736\/day/);
   });
 
   it("redacts provider secrets from send errors", async () => {
@@ -832,6 +838,10 @@ describe("resend slot pool", () => {
     RESEND_API_KEY_4: "re_slot_4",
     RESEND_API_KEY_5: "re_slot_5",
     RESEND_FROM_EMAIL_5: "moneyfund@mail5.beigefield.com",
+    RESEND_API_KEY_6: "re_slot_6",
+    RESEND_API_KEY_7: "re_slot_7",
+    RESEND_API_KEY_8: "re_slot_8",
+    RESEND_FROM_EMAIL_8: "moneyfund@mail8.beigefield.com",
     EMAIL_FROM_ADDRESS: "moneyfund@beigefield.com",
     EMAIL_FROM_NAME: "MoneyFund",
   };
@@ -848,19 +858,26 @@ describe("resend slot pool", () => {
     assert.equal(status.resend3, true);
     assert.equal(status.resend4, true);
     assert.equal(status.resend5, true);
+    assert.equal(status.resend6, true);
+    assert.equal(status.resend7, true);
+    assert.equal(status.resend8, true);
     assert.equal(status.limits.resend.safeCap, 99);
     assert.equal(status.limits.resend2.safeCap, 99);
     assert.equal(status.limits.resend3.remaining, 99);
     assert.equal(status.limits.resend4.freeDaily, 100);
     assert.equal(status.limits.resend5.configured, true);
-    assert.equal(status.limits.combined.remaining, 99 * 5);
-    assert.equal(status.limits.combined.safeCap, 1439);
+    assert.equal(status.limits.resend6.safeCap, 99);
+    assert.equal(status.limits.resend7.remaining, 99);
+    assert.equal(status.limits.resend8.configured, true);
+    assert.equal(status.limits.combined.remaining, 99 * 8);
+    assert.equal(status.limits.combined.safeCap, 1736);
     assert.equal(status.limits.combined.sentToday, 0);
     assert.equal(emailStatusContainsSecret(status, pooled), false);
     const blob = JSON.stringify(status);
     assert.equal(blob.includes("re_slot_1"), false);
     assert.equal(blob.includes("re_slot_2"), false);
     assert.equal(blob.includes("re_slot_5"), false);
+    assert.equal(blob.includes("re_slot_8"), false);
   });
 
   it("sends slot 2 with its own key, from address, and reply_to fallback", async () => {
@@ -959,7 +976,7 @@ describe("resend slot pool", () => {
     assert.equal(snapshot.resend2, 99);
   });
 
-  it("fills resend to 99/day then spills to resend2 through resend5", async () => {
+  it("fills resend to 99/day then spills to resend2 through resend8", async () => {
     const quota = createMemoryEmailQuotaStore();
     const day = "2026-12-21";
     const keys: string[] = [];
@@ -972,6 +989,10 @@ describe("resend slot pool", () => {
       RESEND_API_KEY_4: pooled.RESEND_API_KEY_4,
       RESEND_API_KEY_5: pooled.RESEND_API_KEY_5,
       RESEND_FROM_EMAIL_5: pooled.RESEND_FROM_EMAIL_5,
+      RESEND_API_KEY_6: pooled.RESEND_API_KEY_6,
+      RESEND_API_KEY_7: pooled.RESEND_API_KEY_7,
+      RESEND_API_KEY_8: pooled.RESEND_API_KEY_8,
+      RESEND_FROM_EMAIL_8: pooled.RESEND_FROM_EMAIL_8,
       EMAIL_FROM_ADDRESS: pooled.EMAIL_FROM_ADDRESS,
       EMAIL_FROM_NAME: pooled.EMAIL_FROM_NAME,
     };
@@ -1011,12 +1032,15 @@ describe("resend slot pool", () => {
     await quota.exhaust("resend2", day, EMAIL_SAFE_CAP.resend2);
     await quota.exhaust("resend3", day, EMAIL_SAFE_CAP.resend3);
     await quota.exhaust("resend4", day, EMAIL_SAFE_CAP.resend4);
+    await quota.exhaust("resend5", day, EMAIL_SAFE_CAP.resend5);
+    await quota.exhaust("resend6", day, EMAIL_SAFE_CAP.resend6);
+    await quota.exhaust("resend7", day, EMAIL_SAFE_CAP.resend7);
     const last = await sendOnce();
     assert.equal(last.ok, true);
     if (!last.ok) return;
-    assert.equal(last.results[0]?.provider, "resend5");
+    assert.equal(last.results[0]?.provider, "resend8");
 
-    await quota.exhaust("resend5", day, EMAIL_SAFE_CAP.resend5);
+    await quota.exhaust("resend8", day, EMAIL_SAFE_CAP.resend8);
     const capped = await sendOnce();
     assert.equal(capped.ok, false);
     const snapshot = await quota.snapshot(day);
@@ -1025,6 +1049,9 @@ describe("resend slot pool", () => {
     assert.equal(snapshot.resend3, 99);
     assert.equal(snapshot.resend4, 99);
     assert.equal(snapshot.resend5, 99);
+    assert.equal(snapshot.resend6, 99);
+    assert.equal(snapshot.resend7, 99);
+    assert.equal(snapshot.resend8, 99);
   });
 });
 
