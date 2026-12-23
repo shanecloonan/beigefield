@@ -195,45 +195,43 @@ export function SimpleLoader() {
   );
 }
 
-export function GrecoTruckLoader({ time }: LoaderProps) {
-  const progress = cycleProgress(time, 3.6, 0.5);
-  const percent = Math.round(progress * 100);
+export function GrecoSemiMark({ night = false }: { night?: boolean }) {
+  return (
+    <g className={styles.grecoRig}>
+      {night ? <path className={styles.grecoHeadlight} d="M156 62 L214 48 L214 78 Z" /> : null}
+      <rect className={styles.grecoTrailer} x="18" y="40" width="92" height="36" rx="2" />
+      <rect className={styles.grecoTrailerStripe} x="18" y="54" width="92" height="6" />
+      <text className={styles.grecoTrailerWord} x="64" y="52" textAnchor="middle">
+        GRECO
+      </text>
+      <path className={styles.grecoCab} d="M112 50h28l16 16v10H112z" />
+      <path className={styles.grecoCabWindow} d="M128 53h12l8 10h-20z" />
+      <rect className={styles.grecoCabStripe} x="112" y="68" width="44" height="4" />
+      <circle className={styles.grecoWheel} cx="40" cy="80" r="8" />
+      <circle className={styles.grecoHubcap} cx="40" cy="80" r="3.2" />
+      <circle className={styles.grecoWheel} cx="86" cy="80" r="8" />
+      <circle className={styles.grecoHubcap} cx="86" cy="80" r="3.2" />
+      <circle className={styles.grecoWheel} cx="140" cy="80" r="8" />
+      <circle className={styles.grecoHubcap} cx="140" cy="80" r="3.2" />
+    </g>
+  );
+}
 
+export function GrecoTruckLoader() {
   return (
     <div className={styles.grecoTruck}>
       <svg viewBox="0 0 240 108" aria-hidden="true">
-        <rect className={styles.grecoDock} x="196" y="28" width="36" height="46" rx="1.5" />
-        <rect className={styles.grecoDockDoor} x="202" y="36" width="24" height="38" />
-        <text className={styles.grecoDockLabel} x="214" y="24" textAnchor="middle">
-          BAY 04
-        </text>
         <g className={styles.grecoRoadMarks}>
-          {Array.from({ length: 10 }, (_, index) => (
+          {Array.from({ length: 12 }, (_, index) => (
             <rect key={index} x={index * 28} y="86" width="16" height="3" rx="1" />
           ))}
         </g>
         <line className={styles.grecoRoad} x1="0" y1="84" x2="240" y2="84" />
-        <g className={styles.grecoRig}>
-          <rect className={styles.grecoTrailer} x="18" y="40" width="92" height="36" rx="2" />
-          <rect className={styles.grecoTrailerStripe} x="18" y="54" width="92" height="6" />
-          <text className={styles.grecoTrailerWord} x="64" y="52" textAnchor="middle">
-            GRECO
-          </text>
-          <path className={styles.grecoCab} d="M112 50h28l16 16v10H112z" />
-          <path className={styles.grecoCabWindow} d="M128 53h12l8 10h-20z" />
-          <rect className={styles.grecoCabStripe} x="112" y="68" width="44" height="4" />
-          <circle className={styles.grecoWheel} cx="40" cy="80" r="8" />
-          <circle className={styles.grecoHubcap} cx="40" cy="80" r="3.2" />
-          <circle className={styles.grecoWheel} cx="86" cy="80" r="8" />
-          <circle className={styles.grecoHubcap} cx="86" cy="80" r="3.2" />
-          <circle className={styles.grecoWheel} cx="140" cy="80" r="8" />
-          <circle className={styles.grecoHubcap} cx="140" cy="80" r="3.2" />
+        <g className={styles.grecoDrive}>
+          <GrecoSemiMark />
         </g>
       </svg>
-      <div className={styles.grecoMeter} aria-hidden="true">
-        <span style={{ width: `${percent}%` }} />
-      </div>
-      <p className={styles.grecoCaption}>Docking {percent}%</p>
+      <p className={styles.grecoCaption}>On the road</p>
     </div>
   );
 }

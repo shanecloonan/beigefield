@@ -998,7 +998,7 @@ body {
 
 .email-main,
 .loaders-main {
-  width: min(72rem, 100%);
+  width: min(76rem, 100%);
 }
 
 .email-desk {
