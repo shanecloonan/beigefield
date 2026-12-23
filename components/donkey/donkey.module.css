@@ -22,8 +22,9 @@
   display: flex;
   justify-content: space-between;
   gap: 1rem;
-  padding: max(0.85rem, env(safe-area-inset-top)) 1rem 0;
+  padding: max(0.85rem, env(safe-area-inset-top)) 1rem 0.7rem;
   pointer-events: none;
+  background: linear-gradient(to bottom, rgb(5 5 16 / 72%), rgb(5 5 16 / 0%));
 }
 
 .hudLeft,

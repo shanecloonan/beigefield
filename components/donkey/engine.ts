@@ -301,7 +301,7 @@ export class DonkeyEngine {
 
   private spawnHazard(difficulty: number, scrollSpeed: number): void {
     const roll = Math.random();
-    const y = rand(56, this.height - 56);
+    const y = rand(this.playTop(), this.playBottom());
     if (roll < 0.16 + difficulty * 0.08) {
       const r = rand(46, 78);
       this.hazards.push(
@@ -328,7 +328,7 @@ export class DonkeyEngine {
         this.makeHazard(
           "asteroid",
           this.width + r + 18 + i * rand(36, 70),
-          clamp(y + rand(-70, 70), 40, this.height - 40),
+          clamp(y + rand(-70, 70), this.playTop(), this.playBottom()),
           r,
           scrollSpeed,
           { vy: rand(-28, 28) },
@@ -345,21 +345,21 @@ export class DonkeyEngine {
         id: this.nextId++,
         kind,
         x: this.width + 30,
-        y: rand(70, this.height - 70),
+        y: rand(this.playTop(), this.playBottom()),
         r: 16,
         bob: rand(0, Math.PI * 2),
       });
       return;
     }
     const n = 3 + Math.floor(Math.random() * 2);
-    const baseY = rand(80, this.height - 80);
+    const baseY = rand(this.playTop(), this.playBottom());
     const startX = this.width + 24;
     for (let i = 0; i < n; i += 1) {
       this.pickups.push({
         id: this.nextId++,
         kind: "carrot",
         x: startX + i * 34,
-        y: clamp(baseY + Math.sin(i * 0.9) * 26, 50, this.height - 50),
+        y: clamp(baseY + Math.sin(i * 0.9) * 26, this.playTop(), this.playBottom()),
         r: 13,
         bob: i * 0.6,
       });
@@ -664,11 +664,21 @@ export class DonkeyEngine {
     });
   }
 
-  private clampDonkey(): void {
-    const padX = 42;
+  private playTop(): number {
     const compact = this.height < 740 || this.width < 820;
-    const padTop = compact ? 136 : 96;
-    const padBottom = compact ? 132 : 48;
+    return compact ? 150 : 88;
+  }
+
+  private playBottom(): number {
+    const compact = this.height < 740 || this.width < 820;
+    return this.height - (compact ? 150 : 48);
+  }
+
+  private clampDonkey(): void {
+    const compact = this.height < 740 || this.width < 820;
+    const padX = compact ? 56 : 48;
+    const padTop = compact ? 204 : 112;
+    const padBottom = compact ? 172 : 56;
     if (this.donkey.x < padX) {
       this.donkey.x = padX;
       this.donkey.vx = Math.max(0, this.donkey.vx);
