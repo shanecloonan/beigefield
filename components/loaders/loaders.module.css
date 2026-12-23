@@ -154,8 +154,12 @@
 }
 
 .previewButton {
-  align-self: flex-start;
+  align-self: stretch;
   margin-top: 0.9rem;
+  text-align: center;
+  white-space: nowrap;
+  letter-spacing: 0.1em;
+  font-size: 0.62rem;
 }
 
 .overlay {
@@ -525,32 +529,23 @@
   height: auto;
 }
 
-.grecoDock {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4;
-}
-
-.grecoDockDoor {
-  fill: color-mix(in srgb, var(--greco-red) 18%, transparent);
-  stroke: var(--greco-red);
-  stroke-width: 1;
-}
-
-.grecoDockLabel,
 .grecoTrailerWord,
 .grecoCaption,
 .crestWord,
 .crestSub,
 .terminalHead,
-.terminalFoot {
+.terminalFoot,
+.grecoSeconds {
   font-family: var(--font-sans);
   letter-spacing: 0.12em;
 }
 
-.grecoDockLabel {
-  fill: currentColor;
-  font-size: 7px;
+.grecoDrive {
+  animation: grecoCruise calc(3.8s / var(--ld-rate)) linear infinite;
+}
+
+.grecoHeadlight {
+  fill: rgb(255 236 176 / 38%);
 }
 
 .grecoRoad {
@@ -882,14 +877,433 @@
 
 @media (min-width: 700px) {
   .grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (min-width: 1080px) {
   .grid {
-    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 1.1rem;
+}
+
+.filterButton {
+  appearance: none;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 300;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.filterButton[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.filterButton:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.dotGlobe svg,
+.orbitGlobe svg,
+.inkGlobe svg {
+  width: 6.1rem;
+  height: 6.1rem;
+}
+
+.overlayStage .dotGlobe svg,
+.overlayStage .orbitGlobe svg,
+.overlayStage .inkGlobe svg {
+  width: 8.8rem;
+  height: 8.8rem;
+}
+
+.dotGlobe circle {
+  fill: currentColor;
+}
+
+.orbitBody {
+  fill: color-mix(in srgb, currentColor 8%, transparent);
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+
+.orbitMeridian,
+.orbitParallel,
+.orbitPath {
+  fill: none;
+  stroke: currentColor;
+}
+
+.orbitMeridian,
+.orbitParallel {
+  stroke-width: 0.9;
+  opacity: 0.55;
+}
+
+.orbitPath {
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+  opacity: 0.7;
+}
+
+.orbitCraft {
+  fill: currentColor;
+}
+
+.gyro {
+  position: relative;
+  width: 6.3rem;
+  height: 6.3rem;
+  perspective: 520px;
+}
+
+.overlayStage .gyro {
+  width: 8.8rem;
+  height: 8.8rem;
+}
+
+.gyroRing,
+.gyroCore,
+.gyroMeridian,
+.gyroParallel {
+  position: absolute;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+
+.gyroRing {
+  inset: 0;
+}
+
+.gyroRingA {
+  animation: gyroA calc(7s / var(--ld-rate)) linear infinite;
+}
+
+.gyroRingB {
+  inset: 8%;
+  animation: gyroB calc(5.4s / var(--ld-rate)) linear infinite;
+}
+
+.gyroRingC {
+  inset: 16%;
+  animation: gyroC calc(6.2s / var(--ld-rate)) linear infinite;
+}
+
+.gyroCore {
+  inset: 28%;
+  animation: globeTurn calc(8s / var(--ld-rate)) linear infinite;
+}
+
+.gyroMeridian {
+  inset: 0;
+  transform: rotateY(62deg);
+}
+
+.gyroParallel {
+  left: 8%;
+  right: 8%;
+  top: 36%;
+  height: 28%;
+}
+
+.radarGlobe {
+  position: relative;
+  width: 6.1rem;
+  height: 6.1rem;
+}
+
+.overlayStage .radarGlobe {
+  width: 8.6rem;
+  height: 8.6rem;
+}
+
+.radarSphere {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  animation: globeTurn calc(10s / var(--ld-rate)) linear infinite;
+}
+
+.radarSweep {
+  position: absolute;
+  top: 8%;
+  bottom: 8%;
+  left: 18%;
+  width: 16%;
+  background: linear-gradient(90deg, transparent, currentColor, transparent);
+  opacity: 0.45;
+  animation: radarSweep calc(2.4s / var(--ld-rate)) ease-in-out infinite;
+}
+
+.radarPulse {
+  position: absolute;
+  inset: 18%;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  animation: radarPulse calc(1.8s / var(--ld-rate)) ease-out infinite;
+}
+
+.inkRim,
+.inkLine {
+  fill: none;
+  stroke: currentColor;
+}
+
+.inkRim {
+  stroke-width: 1.15;
+  animation: inkBreath calc(2.8s / var(--ld-rate)) ease-in-out infinite;
+}
+
+.inkLine {
+  stroke-width: 0.85;
+  animation: inkBreath calc(2.8s / var(--ld-rate)) ease-in-out infinite;
+}
+
+.inkMeridianB,
+.inkEq {
+  animation-delay: calc(-0.7s / var(--ld-rate));
+}
+
+.helix,
+.silk {
+  width: min(16.5rem, 94%);
+}
+
+.helix svg,
+.silk svg {
+  width: 100%;
+  height: auto;
+}
+
+.helixRung {
+  stroke: currentColor;
+  stroke-width: 0.8;
+}
+
+.helixDotA,
+.helixDotB {
+  fill: currentColor;
+}
+
+.helixDotB {
+  opacity: 0.75;
+}
+
+.silkRibbon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.silkA { opacity: 0.95; }
+.silkB { opacity: 0.55; }
+.silkC { opacity: 0.38; }
+.silkD { opacity: 0.24; }
+
+.equalizer {
+  display: flex;
+  gap: 0.22rem;
+  align-items: flex-end;
+  height: 3.4rem;
+}
+
+.equalizerBar {
+  width: 0.32rem;
+  background: currentColor;
+}
+
+.ripple {
+  position: relative;
+  width: 5.8rem;
+  height: 5.8rem;
+}
+
+.rippleRing,
+.rippleCore {
+  position: absolute;
+  inset: 0;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+
+.rippleRing {
+  animation: rippleOut calc(2.4s / var(--ld-rate)) ease-out infinite;
+}
+
+.rippleRing:nth-child(2) { animation-delay: calc(-0.6s / var(--ld-rate)); }
+.rippleRing:nth-child(3) { animation-delay: calc(-1.2s / var(--ld-rate)); }
+.rippleRing:nth-child(4) { animation-delay: calc(-1.8s / var(--ld-rate)); }
+
+.rippleCore {
+  inset: 42%;
+  background: currentColor;
+}
+
+.standing {
+  display: grid;
+  grid-template-columns: repeat(11, 0.42rem);
+  gap: 0.38rem 0.42rem;
+}
+
+.standingDot {
+  width: 0.38rem;
+  height: 0.38rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.grecoSpeedLines line {
+  stroke: currentColor;
+  stroke-width: 1.2;
+  opacity: 0.35;
+  animation: grecoSpeed calc(0.7s / var(--ld-rate)) linear infinite;
+}
+
+.grecoConvoyRear {
+  opacity: 0.55;
+}
+
+.grecoCombo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  width: min(16.5rem, 94%);
+  color: var(--greco-navy);
+}
+
+.stage[data-theme="dark"] .grecoCombo,
+.overlay[data-theme="dark"] .grecoCombo,
+.stage[data-theme="dark"] .grecoNight,
+.overlay[data-theme="dark"] .grecoNight {
+  color: var(--greco-white);
+}
+
+.grecoCombo svg,
+.grecoNight svg {
+  width: 100%;
+  height: auto;
+}
+
+.grecoSegBar {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.14rem;
+  width: 100%;
+}
+
+.grecoSegBar span {
+  height: 0.72rem;
+  background: rgb(12 35 64 / 16%);
+}
+
+.grecoSegBar span[data-on="yes"] {
+  background: var(--greco-red);
+}
+
+.stage[data-theme="dark"] .grecoSegBar span,
+.overlay[data-theme="dark"] .grecoSegBar span {
+  background: rgb(243 238 230 / 22%);
+}
+
+.stage[data-theme="dark"] .grecoSegBar span[data-on="yes"],
+.overlay[data-theme="dark"] .grecoSegBar span[data-on="yes"] {
+  background: var(--greco-red);
+}
+
+.grecoSeconds {
+  margin: 0;
+  color: currentColor;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.82rem;
+}
+
+.grecoStripe {
+  display: flex;
+  gap: 0.55rem;
+  align-items: center;
+  width: 100%;
+}
+
+.grecoStripe span {
+  flex: 1;
+  height: 0.28rem;
+  background: var(--greco-red);
+}
+
+.grecoStripe strong {
+  color: currentColor;
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+}
+
+.grecoNight .grecoRoadMarks {
+  fill: #f3eee6;
+}
+
+@keyframes grecoCruise {
+  from { transform: translateX(-18px); }
+  to { transform: translateX(78px); }
+}
+
+@keyframes gyroA {
+  from { transform: rotateX(68deg) rotateZ(0deg); }
+  to { transform: rotateX(68deg) rotateZ(360deg); }
+}
+
+@keyframes gyroB {
+  from { transform: rotateY(70deg) rotateZ(0deg); }
+  to { transform: rotateY(70deg) rotateZ(-360deg); }
+}
+
+@keyframes gyroC {
+  from { transform: rotateX(18deg) rotateY(40deg) rotateZ(0deg); }
+  to { transform: rotateX(18deg) rotateY(40deg) rotateZ(360deg); }
+}
+
+@keyframes radarSweep {
+  0% { transform: translateX(-40%); opacity: 0.15; }
+  50% { opacity: 0.55; }
+  100% { transform: translateX(280%); opacity: 0.15; }
+}
+
+@keyframes radarPulse {
+  from { transform: scale(0.72); opacity: 0.7; }
+  to { transform: scale(1.18); opacity: 0; }
+}
+
+@keyframes inkBreath {
+  0%, 100% { stroke-width: 0.7; opacity: 0.55; }
+  50% { stroke-width: 1.45; opacity: 1; }
+}
+
+@keyframes rippleOut {
+  from { transform: scale(0.28); opacity: 0.8; }
+  to { transform: scale(1); opacity: 0; }
+}
+
+@keyframes grecoSpeed {
+  from { transform: translateX(10px); opacity: 0.15; }
+  to { transform: translateX(-16px); opacity: 0.45; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -905,8 +1319,20 @@
   .root[data-paused="true"] .grecoRoadMarks,
   .root[data-paused="true"] .grecoRig,
   .root[data-paused="true"] .grecoWheel,
+  .root[data-paused="true"] .grecoDrive,
   .root[data-paused="true"] .crestTicks,
-  .root[data-paused="true"] .crestShine {
+  .root[data-paused="true"] .crestShine,
+  .root[data-paused="true"] .gyroRingA,
+  .root[data-paused="true"] .gyroRingB,
+  .root[data-paused="true"] .gyroRingC,
+  .root[data-paused="true"] .gyroCore,
+  .root[data-paused="true"] .radarSphere,
+  .root[data-paused="true"] .radarSweep,
+  .root[data-paused="true"] .radarPulse,
+  .root[data-paused="true"] .inkRim,
+  .root[data-paused="true"] .inkLine,
+  .root[data-paused="true"] .rippleRing,
+  .root[data-paused="true"] .grecoSpeedLines line {
     animation: none;
   }
 }

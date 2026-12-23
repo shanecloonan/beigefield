@@ -5,7 +5,7 @@ import { site } from "@/lib/site";
 
 const title = `Loaders — ${site.name}`;
 const description =
-  "A gallery of twelve animated loading indicators: percentage, globe, timer, classic, modern, kinetic, fancy, minimal, Greco logistics, Greco crest, liquid fill, and a segmented terminal bar.";
+  "A gallery of twenty-six animated loading indicators, including globe, wave, Greco highway, and classic wait states.";
 
 export const metadata: Metadata = {
   title,
@@ -42,9 +42,9 @@ export default function LoadersPage() {
         <p className="ton-kicker">Motion</p>
         <h1>Loaders</h1>
         <p className="ton-lede">
-          Twelve loading indicators to compare side by side. Pause the motion,
-          change the tempo, flip the stage, or open any card as a full-page
-          wait state.
+          Twenty-six loading indicators to compare side by side. Filter by
+          globes, waves, or Greco, then pause the motion, change the tempo,
+          flip the stage, or open any card as a full-page wait state.
         </p>
         <LoadersGallery />
       </main>
