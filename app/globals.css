@@ -996,7 +996,8 @@ body {
   }
 }
 
-.email-main {
+.email-main,
+.loaders-main {
   width: min(72rem, 100%);
 }
 
