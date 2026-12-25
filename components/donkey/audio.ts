@@ -28,25 +28,12 @@ export class DonkeyAudio {
       case "boost":
         this.whoosh(now, 180, 720, 0.28);
         break;
-      case "carrot":
-        this.chime(now, [784, 988, 1318], 0.09);
-        break;
-      case "shield":
-        this.chime(now, [392, 523, 659, 784], 0.1);
-        break;
-      case "shieldPop":
-        this.noiseBurst(now, 0.18, 900);
-        this.tone(now, 220, 0.16, "triangle", 0.18);
-        break;
       case "hit":
         this.bray(now);
         break;
       case "nearMiss":
         this.tone(now, 980, 0.08, "square", 0.08);
         this.tone(now + 0.05, 1320, 0.07, "square", 0.06);
-        break;
-      case "power":
-        this.chime(now, [523, 659, 784, 1046], 0.08);
         break;
       case "start":
         this.chime(now, [392, 494, 587, 784], 0.11);
@@ -56,8 +43,25 @@ export class DonkeyAudio {
         this.tone(now + 0.16, 247, 0.22, "sawtooth", 0.1);
         this.tone(now + 0.34, 196, 0.36, "triangle", 0.12);
         break;
-      case "sector":
-        this.chime(now, [440, 554, 659], 0.12);
+      case "gate":
+        this.tone(now, 880, 0.12, "square", 0.1);
+        this.tone(now + 0.08, 1174, 0.18, "triangle", 0.12);
+        break;
+      case "tick":
+        this.tone(now, 640, 0.08, "triangle", 0.08);
+        break;
+      case "finish":
+        this.chime(now, [523, 659, 784, 1046], 0.09);
+        break;
+      case "photo":
+        this.noiseBurst(now, 0.12, 1800);
+        this.tone(now, 1400, 0.08, "square", 0.06);
+        break;
+      case "draft":
+        this.tone(now, 520, 0.1, "sine", 0.05);
+        break;
+      case "lane":
+        this.tone(now, 420, 0.05, "triangle", 0.04);
         break;
     }
   }

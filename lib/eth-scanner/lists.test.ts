@@ -9,7 +9,7 @@ import {
   runMatchesList,
   sketchyScore,
   type ListContract,
-} from "./lists.ts";
+} from "./lists";
 
 test("address validation rejects short strings and accepts 40 hex chars", () => {
   assert.equal(isValidAddress("0x1234"), false);

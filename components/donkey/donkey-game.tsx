@@ -3,28 +3,48 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { DonkeyAudio } from "./audio";
 import { DonkeyEngine } from "./engine";
+import { buildRaceCard } from "./field";
 import { renderGame } from "./render";
-import { HIGH_SCORE_KEY, MUTE_KEY, type HudSnapshot } from "./types";
+import {
+  MUTE_KEY,
+  RECORD_KEY,
+  formatTime,
+  ordinal,
+  type HudSnapshot,
+} from "./types";
 import styles from "./donkey.module.css";
 
+const INITIAL_CARD = buildRaceCard(0xc0ffee, 1);
+const INITIAL_PLAYER = INITIAL_CARD.runners.find((runner) => runner.isDonkey) ?? INITIAL_CARD.runners[0]!;
+
 const EMPTY_HUD: HudSnapshot = {
-  phase: "title",
-  score: 0,
-  highScore: 0,
-  combo: 0,
-  multiplier: 1,
-  lives: 3,
-  shield: false,
-  magnet: 0,
-  hyper: 0,
-  sector: "Lunar Pasture",
+  phase: "card",
   muted: false,
+  raceNumber: 1,
+  trackName: INITIAL_CARD.track.name,
+  trackBlurb: INITIAL_CARD.track.blurb,
+  runners: INITIAL_CARD.runners,
+  playerPost: INITIAL_PLAYER.post,
+  playerName: INITIAL_PLAYER.name,
+  playerOdds: INITIAL_PLAYER.odds,
+  position: 1,
+  fieldSize: 8,
+  furlongsLeft: 8,
+  stamina: 1,
   boost: 1,
   boostReady: true,
-  carrots: 0,
-  distance: 0,
-  nearMisses: 0,
-  newBest: false,
+  drafting: false,
+  countdown: 3,
+  gateOpen: false,
+  breakHint: "",
+  standings: [],
+  results: [],
+  photoFinish: false,
+  playerPlace: 1,
+  playerTime: 0,
+  winningOdds: "—",
+  wins: 0,
+  races: 0,
 };
 
 export function DonkeyGame() {
@@ -33,9 +53,7 @@ export function DonkeyGame() {
   const audioRef = useRef<DonkeyAudio | null>(null);
   const hudTimer = useRef(0);
   const lastHud = useRef("");
-  const stickOrigin = useRef<{ x: number; y: number } | null>(null);
   const [hud, setHud] = useState<HudSnapshot>(EMPTY_HUD);
-  const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
 
   const syncHud = useCallback((engine: DonkeyEngine) => {
     const snap = engine.snapshot();
@@ -46,13 +64,20 @@ export function DonkeyGame() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const engine = new DonkeyEngine();
+    const engine = new DonkeyEngine(0xc0ffee);
     const audio = new DonkeyAudio();
     engineRef.current = engine;
     audioRef.current = audio;
 
-    const storedHigh = Number(window.localStorage.getItem(HIGH_SCORE_KEY) ?? "0");
-    if (Number.isFinite(storedHigh)) engine.setHighScore(storedHigh);
+    try {
+      const stored = window.localStorage.getItem(RECORD_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored) as { wins?: number; races?: number };
+        engine.setRecord(parsed.wins ?? 0, parsed.races ?? 0);
+      }
+    } catch {
+      engine.setRecord(0, 0);
+    }
     const storedMute = window.localStorage.getItem(MUTE_KEY) === "1";
     engine.muted = storedMute;
     audio.setMuted(storedMute);
@@ -61,8 +86,10 @@ export function DonkeyGame() {
     const body = document.body;
     const prevHtmlOverflow = html.style.overflow;
     const prevBodyOverflow = body.style.overflow;
+    const prevHtmlOverscroll = html.style.overscrollBehavior;
     html.style.overflow = "hidden";
     body.style.overflow = "hidden";
+    html.style.overscrollBehavior = "none";
 
     const resize = () => {
       const width = window.innerWidth;
@@ -87,16 +114,11 @@ export function DonkeyGame() {
       engine.input.boost = keys.has(" ") || keys.has("shift");
     };
 
-    const startOrRestart = () => {
-      audio.unlock();
-      if (engine.phase === "title" || engine.phase === "gameover") {
-        engine.startRun();
-        persistHigh(engine);
-        syncHud(engine);
-      } else if (engine.phase === "paused") {
-        engine.togglePause();
-        syncHud(engine);
-      }
+    const persist = () => {
+      window.localStorage.setItem(
+        RECORD_KEY,
+        JSON.stringify({ wins: engine.wins, races: engine.races }),
+      );
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -110,11 +132,24 @@ export function DonkeyGame() {
       }
       keys.add(key);
       applyKeys();
-      if (key === "enter" || (key === " " && engine.phase !== "playing")) {
-        startOrRestart();
+      if (key === "enter") {
+        if (engine.phase === "card") engine.enterGate();
+        else if (engine.phase === "finish") engine.dealNextRace();
+        else if (engine.phase === "paused") engine.togglePause();
+        syncHud(engine);
+      }
+      if (key === " " && engine.phase === "gate") {
+        engine.requestBreak();
+        syncHud(engine);
+      }
+      if (key === "arrowup" || key === "w") {
+        if (engine.phase === "racing") engine.nudgeLane(-1);
+      }
+      if (key === "arrowdown" || key === "s") {
+        if (engine.phase === "racing") engine.nudgeLane(1);
       }
       if (key === "p" || key === "escape") {
-        if (engine.phase === "playing" || engine.phase === "paused") {
+        if (engine.phase === "racing" || engine.phase === "paused") {
           engine.togglePause();
           syncHud(engine);
         }
@@ -124,9 +159,6 @@ export function DonkeyGame() {
         audio.setMuted(engine.muted);
         window.localStorage.setItem(MUTE_KEY, engine.muted ? "1" : "0");
         syncHud(engine);
-      }
-      if ((key === "r" || key === "enter") && engine.phase === "gameover") {
-        startOrRestart();
       }
     };
 
@@ -142,30 +174,29 @@ export function DonkeyGame() {
 
     const onPointerDown = (event: PointerEvent) => {
       audio.unlock();
-      if (engine.phase !== "playing") {
-        startOrRestart();
+      if (engine.phase === "gate") {
+        engine.requestBreak();
+        syncHud(engine);
         return;
       }
+      if (engine.phase !== "racing") return;
       const point = canvasPoint(event);
       engine.input.pointerActive = true;
       engine.input.pointerX = point.x;
       engine.input.pointerY = point.y;
     };
     const onPointerMove = (event: PointerEvent) => {
-      if (!engine.input.pointerActive && event.pointerType === "mouse" && engine.phase === "playing") {
-        const point = canvasPoint(event);
-        engine.input.pointerActive = true;
-        engine.input.pointerX = point.x;
-        engine.input.pointerY = point.y;
-        return;
-      }
-      if (!engine.input.pointerActive) return;
+      if (!engine.input.pointerActive || engine.phase !== "racing") return;
       const point = canvasPoint(event);
       engine.input.pointerX = point.x;
       engine.input.pointerY = point.y;
     };
     const onPointerUp = () => {
       engine.input.pointerActive = false;
+    };
+
+    const preventGesture = (event: Event) => {
+      event.preventDefault();
     };
 
     window.addEventListener("resize", resize);
@@ -175,6 +206,8 @@ export function DonkeyGame() {
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointercancel", onPointerUp);
+    canvas.addEventListener("touchmove", preventGesture, { passive: false });
+    document.addEventListener("gesturestart", preventGesture);
 
     let frame = 0;
     let last = performance.now();
@@ -189,7 +222,7 @@ export function DonkeyGame() {
       hudTimer.current += dt;
       if (hudTimer.current > 0.08) {
         hudTimer.current = 0;
-        persistHigh(engine);
+        persist();
         const snap = engine.snapshot();
         const encoded = JSON.stringify(snap);
         if (encoded !== lastHud.current) {
@@ -210,8 +243,11 @@ export function DonkeyGame() {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerUp);
+      canvas.removeEventListener("touchmove", preventGesture);
+      document.removeEventListener("gesturestart", preventGesture);
       html.style.overflow = prevHtmlOverflow;
       body.style.overflow = prevBodyOverflow;
+      html.style.overscrollBehavior = prevHtmlOverscroll;
     };
   }, [syncHud]);
 
@@ -233,210 +269,224 @@ export function DonkeyGame() {
     syncHud(engine);
   };
 
-  const play = () => {
+  const toGate = () => {
     const engine = engineRef.current;
     const audio = audioRef.current;
     if (!engine || !audio) return;
     audio.unlock();
-    engine.startRun();
-    persistHigh(engine);
+    engine.enterGate();
     syncHud(engine);
   };
 
-  const boost = () => {
+  const nextRace = () => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.dealNextRace();
+    syncHud(engine);
+  };
+
+  const breakGate = () => {
     const engine = engineRef.current;
     const audio = audioRef.current;
     if (!engine || !audio) return;
     audio.unlock();
-    engine.requestBoost();
+    engine.requestBreak();
+    syncHud(engine);
   };
 
-  const onStickDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+  const nudge = (delta: number) => {
+    const engine = engineRef.current;
+    if (!engine || engine.phase !== "racing") return;
+    engine.nudgeLane(delta);
+  };
+
+  const onBoostDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
     event.preventDefault();
     event.stopPropagation();
-    const rect = event.currentTarget.getBoundingClientRect();
-    stickOrigin.current = { x: event.clientX, y: event.clientY };
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setStick({ x: event.clientX - rect.left, y: event.clientY - rect.top, dx: 0, dy: 0 });
     const engine = engineRef.current;
-    if (engine) {
-      engine.input.stickX = 0;
-      engine.input.stickY = 0;
-      engine.input.pointerActive = false;
-    }
+    const audio = audioRef.current;
+    if (!engine || !audio) return;
+    audio.unlock();
+    engine.input.boost = true;
   };
 
-  const onStickMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!stickOrigin.current) return;
+  const onBoostUp = () => {
     const engine = engineRef.current;
-    if (!engine) return;
-    const dx = event.clientX - stickOrigin.current.x;
-    const dy = event.clientY - stickOrigin.current.y;
-    const mag = Math.hypot(dx, dy);
-    const max = 46;
-    const scale = mag > max ? max / mag : 1;
-    engine.input.stickX = (dx * scale) / max;
-    engine.input.stickY = (dy * scale) / max;
-    const rect = event.currentTarget.getBoundingClientRect();
-    setStick({
-      x: stickOrigin.current.x - rect.left + dx * scale,
-      y: stickOrigin.current.y - rect.top + dy * scale,
-      dx: dx * scale,
-      dy: dy * scale,
-    });
+    if (engine) engine.input.boost = false;
   };
 
-  const onStickUp = () => {
-    stickOrigin.current = null;
-    setStick(null);
-    const engine = engineRef.current;
-    if (engine) {
-      engine.input.stickX = 0;
-      engine.input.stickY = 0;
-    }
-  };
+  const racing = hud.phase === "racing" || hud.phase === "paused";
 
   return (
     <div className={styles.shell}>
-      <canvas ref={canvasRef} className={styles.canvas} aria-label="Cosmic Donkey playfield" />
+      <canvas ref={canvasRef} className={styles.canvas} aria-label="Flying donkey space race" />
 
-      {(hud.phase === "playing" || hud.phase === "paused") && (
+      {racing && (
         <div className={styles.hud}>
-          <div className={styles.hudLeft}>
-            <p className={styles.kicker}>{hud.sector}</p>
-            <p className={styles.score}>{hud.score.toLocaleString()}</p>
-            <p className={styles.meta}>
-              Best {hud.highScore.toLocaleString()} · Combo x{hud.multiplier}
-              {hud.combo > 0 ? ` (${hud.combo})` : ""}
-            </p>
-            <div className={styles.pips} aria-label={`${hud.lives} lives`}>
-              {Array.from({ length: 3 }, (_, i) => (
-                <span key={i} className={i < hud.lives ? styles.pipOn : styles.pipOff} />
-              ))}
-              {hud.shield ? <span className={styles.badge}>Shield</span> : null}
-              {hud.magnet > 0 ? <span className={styles.badge}>Magnet</span> : null}
-              {hud.hyper > 0 ? <span className={styles.badge}>Hyper-Hoof</span> : null}
+          <div className={styles.hudTop}>
+            <div>
+              <p className={styles.kicker}>
+                Race {hud.raceNumber} · {hud.trackName}
+              </p>
+              <p className={styles.place}>
+                {ordinal(hud.position)}
+                <span>
+                  #{hud.playerPost} {hud.playerName}
+                </span>
+              </p>
+            </div>
+            <div className={styles.hudMeta}>
+              <p className={styles.furlong}>{hud.furlongsLeft.toFixed(1)}f left</p>
+              <div className={styles.hudBtns}>
+                <button type="button" className={styles.iconBtn} onClick={toggleMute}>
+                  {hud.muted ? "Unmute" : "Mute"}
+                </button>
+                <button type="button" className={styles.iconBtn} onClick={togglePause}>
+                  {hud.phase === "paused" ? "Resume" : "Pause"}
+                </button>
+              </div>
             </div>
           </div>
-          <div className={styles.hudRight}>
-            <button type="button" className={styles.iconBtn} onClick={toggleMute}>
-              {hud.muted ? "Unmute" : "Mute"}
-            </button>
-            <button type="button" className={styles.iconBtn} onClick={togglePause}>
-              {hud.phase === "paused" ? "Resume" : "Pause"}
-            </button>
-            <div className={styles.boostMeter} aria-label="Boost cooldown">
-              <span style={{ width: `${Math.round(hud.boost * 100)}%` }} />
+          <ol className={styles.ticker} aria-label="Live standings">
+            {hud.standings.slice(0, 4).map((row) => (
+              <li key={row.post} className={row.isDonkey ? styles.tickerYou : undefined}>
+                {ordinal(row.place)} #{row.post}
+              </li>
+            ))}
+          </ol>
+          <div className={styles.meters}>
+            <div className={styles.meter}>
+              <span>Stamina</span>
+              <div className={styles.meterTrack}>
+                <i style={{ width: `${Math.round(hud.stamina * 100)}%` }} />
+              </div>
             </div>
-            <p className={styles.boostLabel}>{hud.boostReady ? "Boost ready" : "Boost cooling"}</p>
+            {hud.drafting ? <p className={styles.draft}>Slipstream</p> : null}
           </div>
         </div>
       )}
 
-      {hud.phase === "title" && (
-        <div className={`${styles.overlay} ${styles.overlayTitle}`} onClick={play}>
-          <p className={styles.eyebrow}>Beigefield arcade</p>
-          <h1>Cosmic Donkey</h1>
-          <p className={styles.lede}>
-            Steer a flying donkey through deep space. Dodge asteroids, solar stars, and drifting
-            planets. Snatch golden carrots, grab shields, and chase a new high score.
-          </p>
-          <p className={styles.best}>Best {hud.highScore.toLocaleString()}</p>
+      {hud.phase === "card" && (
+        <div className={styles.board}>
+          <header className={styles.boardHead}>
+            <p className={styles.eyebrow}>Beigefield Downs · Race {hud.raceNumber}</p>
+            <h1>Flying Donkey Derby</h1>
+            <p className={styles.track}>
+              {hud.trackName}
+              <span>{hud.trackBlurb}</span>
+            </p>
+            <p className={styles.record}>
+              You are #{hud.playerPost} {hud.playerName} · {hud.playerOdds} · Wins {hud.wins}/
+              {hud.races}
+            </p>
+          </header>
+          <ol className={styles.tote}>
+            {hud.runners.map((runner) => (
+              <li key={runner.post} className={runner.isDonkey ? styles.toteYou : undefined}>
+                <b>#{runner.post}</b>
+                <div>
+                  <strong>
+                    {runner.name}
+                    {runner.isDonkey ? " · YOU" : ""}
+                  </strong>
+                  <small>{runner.factors.join(" · ")}</small>
+                </div>
+                <em>{runner.odds}</em>
+              </li>
+            ))}
+          </ol>
+          <div className={styles.boardFoot}>
+            <button type="button" className={styles.playBtn} onClick={toGate}>
+              To the gate
+            </button>
+            <p className={styles.help}>Swipe or tap lanes · Hold boost · Tap to break</p>
+          </div>
+        </div>
+      )}
+
+      {hud.phase === "gate" && (
+        <div className={styles.gateOverlay} onPointerDown={breakGate}>
+          <p className={styles.eyebrow}>{hud.trackName}</p>
+          <h2>{hud.gateOpen ? "GO" : Math.max(1, Math.min(3, Math.ceil(hud.countdown)))}</h2>
+          <p className={styles.lede}>{hud.gateOpen ? "Tap now to break!" : "Wait for the bell"}</p>
           <button
             type="button"
             className={styles.playBtn}
-            onClick={(event) => {
+            onPointerDown={(event) => {
               event.stopPropagation();
-              play();
+              breakGate();
             }}
           >
-            Fly now
+            {hud.gateOpen ? "Break!" : "Hold"}
           </button>
-          <p className={styles.help}>
-            WASD or arrows to steer · Space or Shift to boost · Mouse or touch to drag · P to pause
-          </p>
         </div>
       )}
 
       {hud.phase === "paused" && (
         <div className={styles.overlay}>
           <h2>Paused</h2>
-          <p className={styles.lede}>The pasture is still out there.</p>
           <button type="button" className={styles.playBtn} onClick={togglePause}>
             Resume
           </button>
         </div>
       )}
 
-      {hud.phase === "gameover" && (
-        <div className={styles.overlay} onClick={play}>
-          <p className={styles.eyebrow}>{hud.newBest ? "New best flight" : "Flight over"}</p>
-          <h2>Game Over</h2>
-          <dl className={styles.stats}>
-            <div>
-              <dt>Score</dt>
-              <dd>{hud.score.toLocaleString()}</dd>
-            </div>
-            <div>
-              <dt>Best</dt>
-              <dd>{hud.highScore.toLocaleString()}</dd>
-            </div>
-            <div>
-              <dt>Distance</dt>
-              <dd>{hud.distance.toLocaleString()} km</dd>
-            </div>
-            <div>
-              <dt>Carrots</dt>
-              <dd>{hud.carrots}</dd>
-            </div>
-            <div>
-              <dt>Near-misses</dt>
-              <dd>{hud.nearMisses}</dd>
-            </div>
-          </dl>
-          <button
-            type="button"
-            className={styles.playBtn}
-            onClick={(event) => {
-              event.stopPropagation();
-              play();
-            }}
-          >
-            Play again
-          </button>
-          <p className={styles.help}>Press Enter, Space, R, or tap Play again</p>
+      {hud.phase === "finish" && (
+        <div className={styles.board}>
+          <header className={styles.boardHead}>
+            <p className={styles.eyebrow}>{hud.photoFinish ? "Photo finish" : "Official result"}</p>
+            <h1>{ordinal(hud.playerPlace)}</h1>
+            <p className={styles.track}>
+              {hud.playerName} · {formatTime(hud.playerTime)} · your odds {hud.playerOdds}
+              {hud.playerPlace === 1 ? " · winner" : ` · winner paid ${hud.winningOdds}`}
+            </p>
+          </header>
+          <ol className={styles.tote}>
+            {hud.results.map((row) => (
+              <li key={row.post} className={row.isDonkey ? styles.toteYou : undefined}>
+                <b>{ordinal(row.place)}</b>
+                <div>
+                  <strong>
+                    #{row.post} {row.name}
+                  </strong>
+                  <small>
+                    {formatTime(row.time)} · {row.margin}
+                  </small>
+                </div>
+                <em>{row.odds}</em>
+              </li>
+            ))}
+          </ol>
+          <div className={styles.boardFoot}>
+            <button type="button" className={styles.playBtn} onClick={nextRace}>
+              Next race
+            </button>
+          </div>
         </div>
       )}
 
-      {hud.phase === "playing" && (
-        <>
-          <div
-            className={styles.stickPad}
-            onPointerDown={onStickDown}
-            onPointerMove={onStickMove}
-            onPointerUp={onStickUp}
-            onPointerCancel={onStickUp}
-          >
-            <div className={styles.stickBase}>
-              {stick ? (
-                <span
-                  className={styles.stickKnob}
-                  style={{ transform: `translate(${stick.dx}px, ${stick.dy}px)` }}
-                />
-              ) : (
-                <span className={styles.stickKnob} />
-              )}
-            </div>
+      {hud.phase === "racing" && (
+        <div className={styles.controls}>
+          <div className={styles.laneBtns}>
+            <button type="button" className={styles.laneBtn} onPointerDown={() => nudge(-1)}>
+              Lane up
+            </button>
+            <button type="button" className={styles.laneBtn} onPointerDown={() => nudge(1)}>
+              Lane down
+            </button>
           </div>
-          <button type="button" className={styles.boostBtn} onPointerDown={boost}>
+          <button
+            type="button"
+            className={styles.boostBtn}
+            onPointerDown={onBoostDown}
+            onPointerUp={onBoostUp}
+            onPointerCancel={onBoostUp}
+            onPointerLeave={onBoostUp}
+          >
             Boost
           </button>
-        </>
+        </div>
       )}
     </div>
   );
-}
-
-function persistHigh(engine: DonkeyEngine): void {
-  window.localStorage.setItem(HIGH_SCORE_KEY, String(Math.max(engine.highScore, Math.floor(engine.score))));
 }

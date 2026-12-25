@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { DonkeyGame } from "@/components/donkey/donkey-game";
 import { site } from "@/lib/site";
 
-const title = `Cosmic Donkey — ${site.name}`;
+const title = `Flying Donkey Derby — ${site.name}`;
 const description =
-  "Steer a flying donkey through deep space. Dodge asteroids, solar stars, and drifting planets, collect golden carrots, and chase a high score.";
+  "Race a flying donkey against numbered thoroughbreds through deep space. Read the tote board, break from the gate, draft the slipstream, and chase the photo finish.";
 
 export const metadata: Metadata = {
   title,

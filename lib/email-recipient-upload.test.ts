@@ -220,7 +220,7 @@ describe("POST /api/email/recipients", () => {
       XLSX.utils.book_append_sheet(workbook, sheet, "Sheet1");
       const bytes = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" }) as Buffer;
       const form = new FormData();
-      form.set("file", new File([bytes], "list.xlsx"));
+      form.set("file", new File([Uint8Array.from(bytes)], "list.xlsx"));
 
       const response = await postRecipients(
         new Request("https://www.beigefield.com/api/email/recipients", {
