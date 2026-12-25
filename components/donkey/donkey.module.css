@@ -1,11 +1,15 @@
 .shell {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
   background: #050510;
   color: #f6efe4;
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
   font-family: var(--font-sans);
 }
 
@@ -19,259 +23,416 @@
 .hud {
   position: absolute;
   inset: 0 0 auto;
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: max(0.85rem, env(safe-area-inset-top)) 1rem 0;
+  padding: max(0.55rem, env(safe-area-inset-top)) 0.7rem 0.35rem;
   pointer-events: none;
+  background: linear-gradient(to bottom, rgb(4 4 14 / 78%), rgb(4 4 14 / 0%));
 }
 
-.hudLeft,
-.hudRight {
+.hudTop,
+.hudMeta,
+.hudBtns,
+.meters,
+.ticker,
+.laneBtns,
+.controls {
+  display: flex;
+}
+
+.hudTop {
+  justify-content: space-between;
+  gap: 0.6rem;
+  align-items: flex-start;
+}
+
+.hudMeta,
+.hudBtns,
+.meters,
+.ticker,
+.laneBtns {
+  align-items: center;
+}
+
+.hudMeta {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.3rem;
   pointer-events: auto;
+}
+
+.hudBtns {
+  gap: 0.35rem;
 }
 
 .kicker,
 .eyebrow,
-.boostLabel,
 .help,
-.meta,
-.best {
+.record,
+.track,
+.furlong,
+.draft,
+.lede {
   margin: 0;
 }
 
 .kicker,
 .eyebrow {
-  letter-spacing: 0.16em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   color: #f0c56e;
 }
 
-.score {
-  margin: 0.15rem 0 0;
+.place {
+  margin: 0.1rem 0 0;
   font-family: var(--font-serif);
-  font-size: clamp(1.8rem, 4vw, 2.6rem);
+  font-size: clamp(1.45rem, 6vw, 2.1rem);
   line-height: 1;
 }
 
-.meta,
-.best,
-.help {
+.place span {
+  display: block;
+  margin-top: 0.15rem;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
   color: rgb(246 239 228 / 78%);
-  font-size: 0.86rem;
 }
 
-.pips {
-  display: flex;
-  align-items: center;
+.furlong {
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.ticker {
+  list-style: none;
   gap: 0.35rem;
-  margin-top: 0.45rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  overflow: hidden;
 }
 
-.pipOn,
-.pipOff {
-  width: 0.7rem;
-  height: 0.7rem;
+.ticker li {
+  flex: 0 0 auto;
+  padding: 0.18rem 0.45rem;
   border-radius: 999px;
-}
-
-.pipOn {
-  background: #ff8a6a;
-  box-shadow: 0 0 10px rgb(255 138 106 / 70%);
-}
-
-.pipOff {
-  background: rgb(246 239 228 / 22%);
-}
-
-.badge {
-  margin-left: 0.25rem;
-  padding: 0.12rem 0.45rem;
-  border: 1px solid rgb(155 231 255 / 45%);
-  border-radius: 999px;
-  font-size: 0.7rem;
-  letter-spacing: 0.04em;
-}
-
-.hudRight {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.4rem;
-}
-
-.iconBtn,
-.playBtn,
-.boostBtn {
-  border: 1px solid rgb(246 239 228 / 28%);
   background: rgb(8 8 22 / 62%);
-  color: #f6efe4;
-  font: inherit;
-  cursor: pointer;
+  font-size: 0.72rem;
 }
 
-.iconBtn {
-  min-width: 4.6rem;
-  padding: 0.35rem 0.7rem;
-  border-radius: 999px;
+.tickerYou {
+  background: rgb(201 162 39 / 32%) !important;
+  color: #ffe08a;
 }
 
-.boostMeter {
-  width: 7.4rem;
-  height: 0.42rem;
+.meters {
+  gap: 0.55rem;
+  margin-top: 0.35rem;
+}
+
+.meter {
+  flex: 1;
+  min-width: 0;
+}
+
+.meter span {
+  display: block;
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgb(246 239 228 / 70%);
+}
+
+.meterTrack {
+  height: 0.48rem;
+  margin-top: 0.18rem;
   overflow: hidden;
   border-radius: 999px;
   background: rgb(246 239 228 / 16%);
 }
 
-.boostMeter span {
+.meterTrack i {
   display: block;
   height: 100%;
   background: linear-gradient(90deg, #6b3cff, #2ee6d6);
 }
 
-.boostLabel {
+.draft {
+  align-self: flex-end;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  background: rgb(155 231 255 / 18%);
+  color: #9be7ff;
   font-size: 0.72rem;
-  color: rgb(246 239 228 / 72%);
 }
 
-.overlay {
+.iconBtn,
+.playBtn,
+.boostBtn,
+.laneBtn {
+  border: 1px solid rgb(246 239 228 / 28%);
+  background: rgb(8 8 22 / 72%);
+  color: #f6efe4;
+  font: inherit;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.iconBtn {
+  min-width: 4.2rem;
+  min-height: 2.2rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+}
+
+.board,
+.overlay,
+.gateOverlay {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
+  padding: max(0.7rem, env(safe-area-inset-top)) 0.75rem max(0.7rem, env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, rgb(4 4 14 / 78%), rgb(6 5 18 / 88%));
+}
+
+.overlay,
+.gateOverlay {
   align-items: center;
   justify-content: center;
-  padding: 1.4rem 1.4rem 7.5rem;
   text-align: center;
-  background: radial-gradient(ellipse at center, rgb(6 5 18 / 78%), rgb(3 3 12 / 92%));
 }
 
-.overlayTitle {
-  background: linear-gradient(
-    to bottom,
-    rgb(4 4 14 / 42%) 0%,
-    rgb(6 5 18 / 70%) 46%,
-    rgb(4 4 14 / 12%) 100%
-  );
+.gateOverlay {
+  justify-content: flex-end;
+  padding-bottom: max(1.4rem, env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, rgb(4 4 14 / 18%), rgb(6 5 18 / 42%) 55%, rgb(4 4 14 / 72%));
 }
 
-.overlay h1,
-.overlay h2 {
-  margin: 0.35rem 0 0.6rem;
+.boardHead h1,
+.overlay h2,
+.gateOverlay h2 {
+  margin: 0.2rem 0 0.35rem;
   font-family: var(--font-serif);
   font-weight: 500;
-  font-size: clamp(2.4rem, 8vw, 4.6rem);
+  font-size: clamp(1.8rem, 8vw, 3.2rem);
   line-height: 0.95;
 }
 
+.track {
+  color: rgb(246 239 228 / 88%);
+  font-size: 0.92rem;
+}
+
+.track span,
+.record,
+.help,
 .lede {
-  max-width: 34rem;
-  margin: 0 0 0.9rem;
-  color: rgb(246 239 228 / 84%);
-  line-height: 1.45;
+  display: block;
+  margin-top: 0.2rem;
+  color: rgb(246 239 228 / 74%);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.tote {
+  list-style: none;
+  margin: 0.55rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+  min-height: 0;
+  flex: 1;
+}
+
+.tote li {
+  display: grid;
+  grid-template-columns: 2.1rem 1fr auto;
+  gap: 0.45rem;
+  align-items: center;
+  min-height: 2.55rem;
+  padding: 0.28rem 0.5rem;
+  border: 1px solid rgb(246 239 228 / 12%);
+  border-radius: 0.7rem;
+  background: rgb(8 8 22 / 55%);
+}
+
+.toteYou {
+  border-color: rgb(201 162 39 / 55%) !important;
+  background: rgb(201 162 39 / 16%) !important;
+}
+
+.tote b {
+  font-size: 0.95rem;
+}
+
+.tote strong {
+  display: block;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.tote small {
+  display: block;
+  color: rgb(246 239 228 / 74%);
+  font-size: 0.75rem;
+  line-height: 1.25;
+}
+
+.tote em {
+  font-style: normal;
+  font-weight: 700;
+  color: #ffe08a;
+  font-size: 0.95rem;
+}
+
+.boardFoot {
+  padding-top: 0.55rem;
 }
 
 .playBtn {
-  margin-top: 0.4rem;
-  padding: 0.75rem 1.4rem;
+  width: 100%;
+  min-height: 3.15rem;
+  padding: 0.75rem 1.2rem;
   border-radius: 999px;
   background: linear-gradient(90deg, #6b3cff, #2aa8c9);
+  border-color: transparent;
+  font-size: 1.08rem;
+}
+
+.help {
+  text-align: center;
+}
+
+.controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 0.7rem;
+  padding: 0.55rem 0.75rem max(0.7rem, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+.laneBtns {
+  flex-direction: column;
+  gap: 0.45rem;
+  pointer-events: auto;
+}
+
+.laneBtn {
+  width: 6.4rem;
+  min-height: 3.15rem;
+  border-radius: 1rem;
+  font-size: 0.95rem;
+}
+
+.boostBtn {
+  pointer-events: auto;
+  width: 5.6rem;
+  height: 5.6rem;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffb15a, #d45a2a);
   border-color: transparent;
   font-size: 1.05rem;
 }
 
-.help {
-  margin-top: 0.9rem;
-}
+@media (min-width: 820px) and (pointer: fine) {
+  .controls {
+    padding-inline: 1.2rem;
+  }
 
-.stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(7rem, 1fr));
-  gap: 0.7rem 1.4rem;
-  margin: 0.4rem 0 1rem;
-}
-
-.stats div {
-  min-width: 7rem;
-}
-
-.stats dt {
-  color: rgb(246 239 228 / 62%);
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.stats dd {
-  margin: 0.15rem 0 0;
-  font-family: var(--font-serif);
-  font-size: 1.5rem;
-}
-
-.stickPad {
-  display: none;
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: min(46vw, 220px);
-  height: min(42vh, 220px);
-  touch-action: none;
-}
-
-.stickBase {
-  position: absolute;
-  left: 1.3rem;
-  bottom: max(1.3rem, env(safe-area-inset-bottom));
-  width: 108px;
-  height: 108px;
-  border-radius: 999px;
-  border: 1px solid rgb(246 239 228 / 28%);
-  background: rgb(8 8 22 / 42%);
-}
-
-.stickKnob {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 46px;
-  height: 46px;
-  margin: -23px 0 0 -23px;
-  border-radius: 999px;
-  background: rgb(246 239 228 / 78%);
-}
-
-.boostBtn {
-  display: none;
-  position: absolute;
-  right: 1.1rem;
-  bottom: max(1.4rem, env(safe-area-inset-bottom));
-  width: 84px;
-  height: 84px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #ffb15a, #d45a2a);
-  border-color: transparent;
-  font-size: 0.95rem;
-}
-
-@media (pointer: coarse), (max-width: 819px) {
-  .stickPad,
-  .boostBtn {
-    display: block;
+  .tote li {
+    min-height: 2.8rem;
   }
 }
 
-@media (max-width: 640px) {
-  .hud {
-    padding-inline: 0.75rem;
+@media (max-height: 700px) {
+  .tote li {
+    min-height: 2.15rem;
+    padding-block: 0.18rem;
   }
 
-  .score {
-    font-size: 1.6rem;
+  .tote small {
+    display: none;
   }
 
-  .stats {
+  .boardHead h1 {
+    font-size: 1.55rem;
+  }
+}
+
+@media (max-height: 500px) {
+  .board {
+    padding-top: max(0.4rem, env(safe-area-inset-top));
+    padding-bottom: max(0.4rem, env(safe-area-inset-bottom));
+  }
+
+  .boardHead h1 {
+    font-size: 1.25rem;
+    margin-bottom: 0.15rem;
+  }
+
+  .track span,
+  .record,
+  .help {
+    display: none;
+  }
+
+  .tote {
+    display: grid;
     grid-template-columns: 1fr 1fr;
+    gap: 0.28rem;
+    overflow: hidden;
+  }
+
+  .tote li {
+    min-height: 2.05rem;
+    grid-template-columns: 1.7rem 1fr auto;
+  }
+
+  .playBtn {
+    min-height: 2.7rem;
+  }
+
+  .controls {
+    padding-bottom: max(0.4rem, env(safe-area-inset-bottom));
+  }
+
+  .laneBtn {
+    min-height: 2.6rem;
+    width: 5.8rem;
+  }
+
+  .boostBtn {
+    width: 4.6rem;
+    height: 4.6rem;
+  }
+
+  .hud {
+    padding-top: max(0.28rem, env(safe-area-inset-top));
+  }
+
+  .place {
+    font-size: 1.15rem;
+  }
+
+  .place span,
+  .ticker {
+    display: none;
+  }
+
+  .meters {
+    margin-top: 0.12rem;
+  }
+
+  .meter span {
+    display: none;
+  }
+
+  .meterTrack {
+    height: 0.32rem;
+    margin-top: 0;
   }
 }
