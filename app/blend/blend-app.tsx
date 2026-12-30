@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { CHAIN_FILTERS } from "@/lib/eth-scanner/chain-filters";
 import { groupByEngineRule } from "@/lib/eth-scanner/desk/blend-groups";
 import {
@@ -174,6 +174,15 @@ function RateSpark({ values }: { values: number[] }) {
     <svg viewBox={`0 0 ${width} ${height}`} className="mt-4 h-20 w-full" role="img" aria-label="Recent scan times">
       <polyline fill="none" stroke="#d4a843" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" points={points} />
     </svg>
+  );
+}
+
+function InfoNote({ children }: { children: ReactNode }) {
+  return (
+    <details className="mt-3 rounded-md border border-brand-800/80 bg-brand-950/50 px-3 py-2">
+      <summary className="cursor-pointer text-[10px] uppercase tracking-[0.16em] text-brand-500">Info</summary>
+      <div className="mt-2 text-xs leading-5 text-brand-400">{children}</div>
+    </details>
   );
 }
 
@@ -393,11 +402,14 @@ export default function BlendApp() {
         </p>
         <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-brand-50">Blend</h1>
 
-        <section className="mt-8" aria-labelledby="board-heading">
-          <h2 id="board-heading" className="text-[11px] tracking-[0.2em] uppercase text-gold/80 font-semibold">
-            Scans
-          </h2>
-          <p className="mt-2 text-xs leading-5 text-brand-400">
+        <section className="mt-8 overflow-hidden rounded-lg border border-brand-800 bg-brand-900/40 p-4" aria-labelledby="board-heading">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="board-heading" className="text-[11px] tracking-[0.2em] uppercase text-gold/80 font-semibold">
+              Scans
+            </h2>
+            <p className="text-[10px] uppercase tracking-[0.16em] text-brand-500">{chainLabel(chain)}</p>
+          </div>
+          <InfoNote>
             {chainLabel(chain)} totals. Each contract is counted once, using its latest finished scan.
             {" "}
             Source {board?.source || SCAN_SOURCE}
@@ -406,7 +418,7 @@ export default function BlendApp() {
               ? ` · ${board.tableRowCount.toLocaleString()} in the table`
               : ""}
             .
-          </p>
+          </InfoNote>
           {boardError && (
             <p className="mt-3 text-sm text-rose-300">{boardError}</p>
           )}
@@ -421,24 +433,23 @@ export default function BlendApp() {
           )}
 
           {board && (board.flagged || []).length > 0 && (
-            <div className="mt-6">
-              <h3 className="text-[11px] tracking-[0.2em] uppercase text-brand-400 font-semibold">
+            <div className="mt-6 overflow-hidden rounded-md border border-brand-800/80">
+              <h3 className="px-3 pt-3 text-[11px] tracking-[0.2em] uppercase text-brand-400 font-semibold">
                 Already drained
               </h3>
-              <ul className="mt-2 space-y-1 text-xs">
+              <ul className="mt-2">
                 {(board.flagged || []).slice(0, 20).map((row) => (
-                  <li key={`${row.chain || "ethereum"}:${row.address}`} className="flex items-baseline justify-between gap-3 border-t border-brand-800/60 py-1.5">
-                    <span className="min-w-0">
-                      {row.contract_name && <span className="mr-2 text-brand-200">{row.contract_name}</span>}
-                      <span className="font-mono text-[10px] text-brand-400">{row.address}</span>
-                      <span className="ml-2 inline-block rounded border border-brand-700 px-1.5 py-0.5 uppercase tracking-wider text-brand-400">
-                        {row.chain || "ethereum"}
-                      </span>
-                      <span className="mt-0.5 block text-[10px] text-brand-500">{scanDate(row.scanned_at)} · {row.origin || "Auto scan"}</span>
-                    </span>
-                    <span className="shrink-0 uppercase tracking-wider text-brand-400">
-                      {row.liveness === "dead" ? "Dead" : "Exploited"}
-                    </span>
+                  <li key={`${row.chain || "ethereum"}:${row.address}`} className="border-t border-brand-800/70 px-3 py-3">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="min-w-0 truncate text-sm text-brand-50">{row.contract_name || "Unnamed contract"}</p>
+                      <p className="shrink-0 text-[11px] uppercase tracking-[0.14em] text-brand-300">
+                        {row.liveness === "dead" ? "Dead" : "Exploited"}
+                      </p>
+                    </div>
+                    <p className="mt-1 break-all font-mono text-[10px] text-brand-400">{row.address}</p>
+                    <p className="mt-1 text-[11px] text-brand-500">
+                      {scanDate(row.scanned_at)} · {row.origin || "Auto scan"} · {row.chain || "ethereum"}
+                    </p>
                   </li>
                 ))}
               </ul>
@@ -449,24 +460,26 @@ export default function BlendApp() {
             <h3 className="text-[11px] tracking-[0.2em] uppercase text-gold/80 font-semibold">
               Highest heat
             </h3>
-            <div className="flex flex-wrap gap-1 text-[10px] uppercase tracking-[0.14em]">
-              {CHAIN_FILTERS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setChain(item.id);
-                    setBoard(null);
-                    setBoardError(null);
-                  }}
-                  className={`rounded border px-1.5 py-1 sm:px-2 ${chain === item.id ? "border-gold/60 text-brand-100" : "border-brand-800 text-brand-500"}`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
+            <label className="flex items-center gap-2 text-[10px] uppercase tracking-[0.14em] text-brand-500">
+              Chain
+              <select
+                value={chain}
+                onChange={(event) => {
+                  setChain(event.target.value);
+                  setBoard(null);
+                  setBoardError(null);
+                }}
+                className="min-w-[9rem] rounded-md border border-brand-700 bg-brand-950 px-3 py-2 text-[11px] uppercase tracking-[0.14em] text-brand-100"
+              >
+                {CHAIN_FILTERS.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
-          <div className="mt-3 overflow-x-auto rounded-lg border border-brand-800/80 max-h-[32rem]">
+          <div className="mt-3 overflow-x-auto rounded-md border border-brand-800/80 max-h-[32rem]">
             <table className="w-full text-xs">
               <thead className="bg-brand-900/80 text-brand-400 text-left sticky top-0">
                 <tr>
@@ -566,9 +579,9 @@ export default function BlendApp() {
           <h2 id="bounty-heading" className="text-[11px] tracking-[0.2em] uppercase text-gold/80 font-semibold">
             Bug bounty
           </h2>
-          <p className="mt-2 text-xs leading-5 text-brand-400">
+          <InfoNote>
             Upload a spreadsheet with one column headed contract address. Those contracts are scanned before the automatic run.
-          </p>
+          </InfoNote>
           <label className="mt-3 block text-[11px] uppercase tracking-[0.14em] text-brand-300">
             {bountyBusy ? "Uploading" : "Upload spreadsheet"}
             <input
@@ -716,7 +729,16 @@ export default function BlendApp() {
                     style={{ width: `${scanProgress(live?.stages)}%` }}
                   />
                 </div>
-                {live?.message ? <p className="mt-2 text-[11px] leading-4 text-brand-500">{live.message}</p> : null}
+                {live?.message && !/waiting for the next scheduled run|lists are scanned first/i.test(live.message) ? (
+                  <p className="mt-2 text-[11px] leading-4 text-brand-500">{live.message}</p>
+                ) : null}
+                <InfoNote>
+                  {live?.schedule || "The monitor runs on its own schedule."}
+                  {" "}
+                  {live?.message && /waiting for the next scheduled run|lists are scanned first/i.test(live.message)
+                    ? live.message
+                    : "Lists are scanned first, then random contracts."}
+                </InfoNote>
               </div>
             </div>
           </div>
@@ -760,29 +782,39 @@ export default function BlendApp() {
           </ul>
         </section>
 
-        <section className="mt-12" aria-labelledby="random-heading">
-          <h2 id="random-heading" className="text-[11px] tracking-[0.2em] uppercase text-gold/80 font-semibold mb-3">
-            Scanning random contracts
-          </h2>
-          <div className="rounded-lg border border-brand-800 bg-brand-900/30 p-4">
-            <ul className="space-y-1 text-xs">
-              {(live?.random_stream || []).map((row) => (
-                <li key={`${row.at}-${row.address}`} className="font-mono text-brand-300">
-                  <span className="block break-all">{row.address}</span>
-                  <span className="mt-0.5 block text-[10px] text-brand-500">
-                    {row.bucket} · heat {row.heat} · {row.origin || "Auto scan"} · {scanDate(row.at)}
-                  </span>
-                </li>
-              ))}
-              {(live?.random_stream || []).length === 0 && (
-                <li className="text-brand-500">No random contracts recorded yet.</li>
-              )}
-            </ul>
+        <section className="mt-8 overflow-hidden rounded-lg border border-brand-800 bg-brand-900/40" aria-labelledby="random-heading">
+          <div className="flex items-baseline justify-between gap-3 px-4 pt-4">
+            <h2 id="random-heading" className="text-[11px] tracking-[0.2em] uppercase text-gold/80 font-semibold">
+              Scanning random contracts
+            </h2>
+            <p className="text-[10px] uppercase tracking-[0.16em] text-brand-500">Auto scan</p>
+          </div>
+          <ul className="mt-3 max-h-[28rem] overflow-y-auto">
+            {(live?.random_stream || []).map((row) => (
+              <li key={`${row.at}-${row.address}`} className="border-t border-brand-800/70 px-4 py-3">
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="min-w-0 break-all font-mono text-[11px] text-brand-100">{row.address}</p>
+                  <p className="shrink-0 text-[11px] uppercase tracking-[0.14em] text-brand-300">
+                    {row.bucket} · {row.heat}
+                  </p>
+                </div>
+                <p className="mt-1 text-[11px] text-brand-500">
+                  {scanDate(row.at)} · {row.origin || "Auto scan"}
+                </p>
+              </li>
+            ))}
+            {(live?.random_stream || []).length === 0 && (
+              <li className="border-t border-brand-800/70 px-4 py-6 text-center text-xs text-brand-500">
+                No random contracts recorded yet.
+              </li>
+            )}
+          </ul>
+          <div className="px-4 pb-4">
             <button
               type="button"
               disabled={!random?.enabled || !random.etherscan_configured || busy === "random"}
               onClick={() => void runRandom()}
-              className="mt-4 rounded-md border border-brand-700 px-4 py-2 text-[11px] uppercase tracking-[0.14em] text-brand-300 disabled:text-brand-600"
+              className="mt-3 rounded-md border border-brand-700 px-4 py-2 text-[11px] uppercase tracking-[0.14em] text-brand-300 disabled:text-brand-600"
             >
               {busy === "random" ? "Sampling" : "Run now"}
             </button>
@@ -795,8 +827,8 @@ export default function BlendApp() {
         </section>
 
         {receipt && (
-          <section className="mt-10" aria-label="Receipt">
-            <h2 className="text-[11px] tracking-[0.2em] uppercase text-gold/80 font-semibold mb-3">Receipt</h2>
+          <section className="mt-8 overflow-hidden rounded-lg border border-brand-800 bg-brand-900/40 p-4" aria-label="Receipt">
+            <h2 className="text-[11px] tracking-[0.2em] uppercase text-gold/80 font-semibold">Receipt</h2>
             <p className="text-sm text-brand-200">
               Bucket <span className="uppercase">{receipt.bucket}</span>
               {" · "}heat {receipt.heat}
