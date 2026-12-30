@@ -20,6 +20,9 @@ describe("blend chain filter", () => {
     const board = readFileSync(new URL("../../app/blend/blend-app.tsx", import.meta.url), "utf8");
     assert.match(board, /border-brand-700/);
     assert.match(board, /\{row\.chain \|\| "ethereum"\}/);
+    assert.match(board, /scanDate\(row\.scanned_at\)/);
+    assert.match(board, /scanDate\(row\.at\)/);
+    assert.match(board, /timeZone: "UTC"/);
     const workflow = readFileSync(
       new URL("../../.github/workflows/evm-scanner-monitor.yml", import.meta.url),
       "utf8",

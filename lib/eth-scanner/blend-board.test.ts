@@ -125,7 +125,9 @@ test("the rank uses all-time heat and keeps the latest scan beside it", () => {
   assert.equal(board.leaderboard[0].heat, 1);
   assert.equal(board.leaderboard[0].peak_heat, 9);
   assert.equal(board.leaderboard[0].history_count, 2);
+  assert.equal(board.leaderboard[0].scanned_at, "2026-11-20T00:00:00Z");
   assert.equal(board.leaderboard[1].address, ADDR_B);
+  assert.equal(board.leaderboard[1].scanned_at, "2026-10-01T00:00:00Z");
   assert.equal(board.leaderboard[1].heat, 4);
   assert.equal(board.leaderboard[1].peak_heat, 4);
   assert.equal(board.leaderboard[0].stale, false);
