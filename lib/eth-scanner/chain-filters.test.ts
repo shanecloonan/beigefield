@@ -37,6 +37,8 @@ describe("blend chain filter", () => {
     assert.match(board, /<details/);
     assert.match(board, />Info</);
     assert.match(board, /Bug Bounty Potential/);
+    assert.match(board, /review_notes/);
+    assert.match(board, /Unchecked/);
     assert.doesNotMatch(board, /Drain found|Already drained|no drain/);
     assert.match(board, /blend-scan-beam/);
     const status = readFileSync(new URL("../../app/api/blend/status/route.ts", import.meta.url), "utf8");

@@ -34,6 +34,7 @@ export type BlendRunLike = {
   chain?: unknown;
   discovery_source?: unknown;
   list_id?: unknown;
+  funds_checked_at?: unknown;
 };
 
 /** The desk has two scan origins: a named list, or the automatic run. */
@@ -71,6 +72,8 @@ export type LeaderRow = {
   /** Draft triage. Empty when the scan stored none. */
   disclosure_status: "" | "unreviewed" | "reviewing" | "fp" | "credible";
   origin: ScanOrigin;
+  /** Display-only notes. They do not change heat, the bucket, or the rank. */
+  review_notes: string[];
 };
 
 export type BlendBoard = {
@@ -227,6 +230,40 @@ export function evidenceTags(breakdown: Record<string, unknown> | null): string[
   return tags;
 }
 
+function amountOf(breakdown: Record<string, unknown> | null, key: string): number {
+  const value = Number(breakdown?.[key]);
+  return Number.isFinite(value) ? value : 0;
+}
+
+function implementationInit(breakdown: Record<string, unknown> | null): boolean {
+  const admin = breakdown?.admin;
+  if (!admin || typeof admin !== "object") return false;
+  const confirmed = (admin as { confirmed?: unknown }).confirmed;
+  if (!Array.isArray(confirmed)) return false;
+  return confirmed.some((item) => {
+    if (!item || typeof item !== "object") return false;
+    const row = item as { id?: unknown; evidence?: unknown };
+    return String(row.id || "") === "admin-uninit-impl" && /selector dispatched/i.test(String(row.evidence || ""));
+  });
+}
+
+/** Notes for the desk. Stored heat, bucket, and rank stay as they are. */
+export function reviewNotes(row: BlendRunLike, verdict: BlendVerdict, heat: number): string[] {
+  const breakdown = breakdownOf(row);
+  const notes: string[] = [];
+  if (verdict === "maybe" && heat === 0 && breakdown?.rescore === "evidence-read") {
+    notes.push("evidence withdrawn");
+  }
+  if (amountOf(breakdown, "eoa_admin") > 0) notes.push("saved admin points");
+  if (implementationInit(breakdown)) notes.push("implementation init");
+  const fuzz = breakdown?.fuzz;
+  if (fuzz && typeof fuzz === "object" && String((fuzz as { status?: unknown }).status || "") === "failed") {
+    notes.push("fuzz failed");
+  }
+  if (!row.funds_checked_at) notes.push("funds unchecked");
+  return notes;
+}
+
 function toRow(address: string, row: BlendRunLike): LeaderRow {
   const decision = verdictOf(row);
   const name = String(row.contract_name || "").trim();
@@ -251,6 +288,7 @@ function toRow(address: string, row: BlendRunLike): LeaderRow {
     evidence_tags: evidenceTags(breakdownOf(row)),
     disclosure_status: disclosureStatus(breakdownOf(row)),
     origin: scanOrigin(row),
+    review_notes: reviewNotes(row, decision.verdict, heatOf(row)),
   };
 }
 

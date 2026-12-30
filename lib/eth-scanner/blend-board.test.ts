@@ -1,10 +1,29 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { livenessOf, scanOrigin, summarizeBlendRuns, verdictOf } from "./blend-board";
+import { livenessOf, reviewNotes, scanOrigin, summarizeBlendRuns, verdictOf } from "./blend-board";
 
 const ADDR_A = "0x1111111111111111111111111111111111111111";
 const ADDR_B = "0x2222222222222222222222222222222222222222";
 const ADDR_C = "0x3333333333333333333333333333333333333333";
+
+test("review notes explain a Maybe without changing its heat", () => {
+  const notes = reviewNotes(
+    {
+      heat: 0,
+      blend_bucket: "maybe",
+      heat_breakdown: {
+        rescore: "evidence-read",
+        eoa_admin: 3,
+        fuzz: { status: "failed" },
+        admin: { confirmed: [{ id: "admin-uninit-impl", evidence: "selector dispatched and the control selector reverted" }] },
+      },
+    },
+    "maybe",
+    0,
+  );
+  assert.deepEqual(notes, ["evidence withdrawn", "saved admin points", "implementation init", "fuzz failed", "funds unchecked"]);
+  assert.deepEqual(reviewNotes({ heat: 4, funds_checked_at: "2026-12-01T00:00:00Z" }, "maybe", 4), []);
+});
 
 test("a list scan is Manual list and every other scan is Auto scan", () => {
   assert.equal(scanOrigin({ discovery_source: "master_list", list_id: "list-1" }), "Manual list");

@@ -79,6 +79,7 @@ type Board = {
     evidence_tags?: string[];
     disclosure_status?: "" | "unreviewed" | "reviewing" | "fp" | "credible";
     origin?: string;
+    review_notes?: string[];
   }[];
   flagged?: {
     address: string;
@@ -536,6 +537,11 @@ export default function BlendApp() {
                       {row.contract_name && <span className="block text-brand-100">{row.contract_name}</span>}
                       <span className="block font-mono text-[10px] text-brand-400">{row.address}</span>
                       <span className="mt-0.5 block text-[10px] text-brand-500">{scanDate(row.scanned_at)} · {row.origin || "Auto scan"}</span>
+                      {row.review_notes && row.review_notes.length > 0 ? (
+                        <span className="mt-0.5 block text-[10px] uppercase tracking-wider text-brand-300">
+                          {row.review_notes.join(" · ")}
+                        </span>
+                      ) : null}
                     </td>
                     <td className="px-3 py-2">
                       <span className="inline-block rounded border border-brand-700 px-1.5 py-0.5 uppercase tracking-wider text-brand-300">
@@ -582,7 +588,12 @@ export default function BlendApp() {
                         {row.label}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-brand-200">{money(row.funds_usd)}</td>
+                    <td className="px-3 py-2 text-brand-200">
+                      {money(row.funds_usd)}
+                      {row.review_notes?.includes("funds unchecked") ? (
+                        <span className="mt-0.5 block text-[10px] uppercase tracking-wider text-brand-500">Unchecked</span>
+                      ) : null}
+                    </td>
                   </tr>
                 ))}
                 {!board && !boardError && (
