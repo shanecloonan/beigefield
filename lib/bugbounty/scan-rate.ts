@@ -9,7 +9,7 @@ import { heatOf, scanOrigin, verdictOf, type ScanOrigin } from "@/lib/bugbounty/
 
 export const SCAN_RATE_IDLE_MS = 12 * 60 * 1000;
 export const SCAN_RATE_PAIR_MS = 8_000;
-export const SCAN_RATE_HISTORY_ID = "blend-scan-rate";
+export const SCAN_RATE_HISTORY_ID = "bugbounty-scan-rate";
 export const SCAN_RATE_KEEP_HOURS = 24 * 90;
 
 export type ScanRateRow = {

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { isScanListId } from "@/lib/eth-scanner/scan-lists";
-import { blendEtherscanKeys, blendRandomEnabled, runBlendCli } from "@/lib/eth-scanner/run-blend";
+import { isScanListId } from "@/lib/bugbounty/scan-lists";
+import { blendEtherscanKeys, blendRandomEnabled, runBlendCli } from "@/lib/bugbounty/run";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

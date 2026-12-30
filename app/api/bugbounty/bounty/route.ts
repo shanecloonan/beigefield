@@ -7,7 +7,7 @@ import { NextResponse } from "next/server";
 import { parseBountySpreadsheet } from "@/lib/bugbounty/bounty-spreadsheet";
 import { readBountyQueue, replaceBountyQueue } from "@/lib/bugbounty/bounty-queue";
 import { createServiceSupabaseClient } from "@/lib/eth-scanner/service-supabase";
-import { normalizeAddress } from "@/lib/eth-scanner/lists";
+import { normalizeAddress } from "@/lib/bugbounty/lists";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
