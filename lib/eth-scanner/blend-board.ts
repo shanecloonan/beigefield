@@ -32,7 +32,19 @@ export type BlendRunLike = {
   notes?: unknown;
   drop_reason?: unknown;
   chain?: unknown;
+  discovery_source?: unknown;
+  list_id?: unknown;
 };
+
+/** The desk has two scan origins: a named list, or the automatic run. */
+export type ScanOrigin = "Auto scan" | "Manual list";
+
+export function scanOrigin(row: { discovery_source?: unknown; list_id?: unknown }): ScanOrigin {
+  const source = String(row.discovery_source || "").trim().toLowerCase();
+  const listId = String(row.list_id || "").trim();
+  if (source === "master_list" || source === "bug-bounty" || listId) return "Manual list";
+  return "Auto scan";
+}
 
 export type Liveness = "live" | "dead" | "already-exploited";
 
@@ -58,6 +70,7 @@ export type LeaderRow = {
   evidence_tags: string[];
   /** Draft triage. Empty when the scan stored none. */
   disclosure_status: "" | "unreviewed" | "reviewing" | "fp" | "credible";
+  origin: ScanOrigin;
 };
 
 export type BlendBoard = {
@@ -237,6 +250,7 @@ function toRow(address: string, row: BlendRunLike): LeaderRow {
     original_peak: null,
     evidence_tags: evidenceTags(breakdownOf(row)),
     disclosure_status: disclosureStatus(breakdownOf(row)),
+    origin: scanOrigin(row),
   };
 }
 

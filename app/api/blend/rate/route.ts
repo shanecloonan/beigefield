@@ -35,7 +35,7 @@ export async function GET() {
     for (let from = 0; from < 20_000; from += PAGE) {
       const { data, error } = await sb
         .from("test_scan_runs")
-        .select("address,kind,created_at,contract_name,blend_bucket,bucket,heat,blend_heat,status,heat_breakdown,notes,drop_reason")
+        .select("address,kind,created_at,contract_name,blend_bucket,bucket,heat,blend_heat,status,heat_breakdown,notes,drop_reason,discovery_source,list_id")
         .gte("created_at", since)
         .order("created_at", { ascending: true })
         .range(from, from + PAGE - 1);
