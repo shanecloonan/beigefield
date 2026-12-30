@@ -60,8 +60,9 @@ type Board = {
     label: string;
     liveness?: string;
     contract_name: string | null;
+    scanned_at?: string | null;
   }[];
-  requeue?: { address: string; heat: number; peak_heat?: number }[];
+  requeue?: { address: string; heat: number; peak_heat?: number; scanned_at?: string | null }[];
 };
 
 type Receipt = {
@@ -85,6 +86,19 @@ const BUCKET: Record<string, string> = {
 function money(value: number | null | undefined): string {
   if (value == null || Number.isNaN(value)) return "—";
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
+}
+
+/** Calendar date of the scan this row represents. UTC keeps server and phone in agreement. */
+function scanDate(value: string | null | undefined): string {
+  if (!value) return "—";
+  const parsed = Date.parse(value);
+  if (!Number.isFinite(parsed)) return "—";
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(parsed);
 }
 
 function chainLabel(id: string): string {
@@ -245,6 +259,7 @@ export default function BlendApp() {
                       <span className="ml-2 inline-block rounded border border-brand-700 px-1.5 py-0.5 uppercase tracking-wider text-brand-400">
                         {row.chain || "ethereum"}
                       </span>
+                      <span className="mt-0.5 block text-[10px] text-brand-500">{scanDate(row.scanned_at)}</span>
                     </span>
                     <span className="shrink-0 uppercase tracking-wider text-brand-400">
                       {row.liveness === "dead" ? "Dead" : "Exploited"}
@@ -296,6 +311,7 @@ export default function BlendApp() {
                     <td className="px-3 py-2">
                       {row.contract_name && <span className="block text-brand-100">{row.contract_name}</span>}
                       <span className="block font-mono text-[10px] text-brand-400">{row.address}</span>
+                      <span className="mt-0.5 block text-[10px] text-brand-500">{scanDate(row.scanned_at)}</span>
                     </td>
                     <td className="px-3 py-2">
                       <span className="inline-block rounded border border-brand-700 px-1.5 py-0.5 uppercase tracking-wider text-brand-300">
@@ -391,7 +407,10 @@ export default function BlendApp() {
             <ul className="space-y-1 text-xs">
               {(live?.random_stream || []).map((row) => (
                 <li key={`${row.at}-${row.address}`} className="font-mono text-brand-300">
-                  {row.address} · {row.bucket} · heat {row.heat}
+                  <span className="block break-all">{row.address}</span>
+                  <span className="mt-0.5 block text-[10px] text-brand-500">
+                    {row.bucket} · heat {row.heat} · {scanDate(row.at)}
+                  </span>
                 </li>
               ))}
               {(live?.random_stream || []).length === 0 && (
