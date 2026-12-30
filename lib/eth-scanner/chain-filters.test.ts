@@ -22,6 +22,9 @@ describe("blend chain filter", () => {
     assert.match(board, /\{row\.chain \|\| "ethereum"\}/);
     assert.match(board, /scanDate\(row\.scanned_at\)/);
     assert.match(board, /scanDate\(row\.at\)/);
+    assert.match(board, /Upload spreadsheet/);
+    assert.match(board, /contract address/);
+    assert.match(board, /\/api\/blend\/bounty/);
     assert.match(board, /timeZone: "UTC"/);
     const workflow = readFileSync(
       new URL("../../.github/workflows/evm-scanner-monitor.yml", import.meta.url),

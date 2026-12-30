@@ -180,6 +180,12 @@ def run_master_list(
         while idx < n and remaining_cap > 0 and budget_hit is None:
             if idx > cursor and time.monotonic() >= deadline:
                 break
+            from eth_scanner.feed.bounty import bounty_pending
+
+            if bounty_pending(store):
+                progress.status = "running"
+                progress.message = "paused for bug-bounty queue"
+                break
             batch_n = min(workers, n - idx, remaining_cap)
             batch = candidates[idx:idx + batch_n]
             local = [cand for cand in batch if chain_of_reason(cand.candidate_reason) == "ethereum"]
@@ -805,6 +811,7 @@ class ScanCycleProgress:
     random_enabled: bool = False
     random_scanned: int = 0
     random_skipped: int = 0
+    bounty_scanned: int = 0
     current_address: str = ""
     message: str = ""
     duration_s: float = 0.0
@@ -899,6 +906,25 @@ def run_scan_cycle(
                 print("fresh-deploys discovery skipped: %s" % str(exc)[:200], file=sys.stderr)
         while time.monotonic() < deadline:
             _touch_cycle(store, owner, progress)
+            from eth_scanner.feed.bounty import bounty_pending
+
+            if bounty_pending(store):
+                progress.phase = "bug-bounty"
+                bounty_outcome = _scan_one_bounty(
+                    settings,
+                    store,
+                    progress,
+                    scan_one=scan_one,
+                )
+                if bounty_outcome == "ok":
+                    continue
+                if bounty_outcome == "budget":
+                    progress.status = "budget"
+                    break
+                if bounty_outcome == "stop":
+                    progress.status = "running"
+                    progress.message = progress.message or "bug-bounty phase paused"
+                    break
             progress.phase = "fresh-deploy"
             fresh_outcome = _scan_one_fresh(
                 settings,
@@ -952,6 +978,8 @@ def run_scan_cycle(
                     progress.message = part.message or part.last_error
                     break
                 if part.status != "done":
+                    if part.status == "running" and bounty_pending(store):
+                        continue
                     progress.status = "running"
                     progress.message = part.message
                     break
@@ -1049,6 +1077,7 @@ def _touch_cycle(
     stats["phase"] = progress.phase
     stats["fresh_scanned"] = progress.fresh_scanned
     stats["random_scanned"] = progress.random_scanned
+    stats["bounty_scanned"] = progress.bounty_scanned
     stats["current_address"] = progress.current_address
     stats["automatic"] = True
     try:
@@ -1085,6 +1114,7 @@ def _release_cycle(
     stats["phase"] = progress.phase
     stats["fresh_scanned"] = progress.fresh_scanned
     stats["random_scanned"] = progress.random_scanned
+    stats["bounty_scanned"] = progress.bounty_scanned
     stats["current_address"] = progress.current_address
     stats["automatic"] = True
     stats["lists"] = [
@@ -1644,6 +1674,131 @@ def _persist_fresh(
         ))
     except Exception:  # noqa: BLE001
         return
+
+
+def _persist_bounty(
+    store: ScanStore,
+    address: str,
+    result: FunnelResult,
+    *,
+    note: str,
+    uploaded_at: str,
+) -> None:
+    from eth_scanner.feed.bounty import BOUNTY_SOURCE
+    from eth_scanner.store.supabase import normalize_address as norm
+
+    addr = norm(address)
+    save = getattr(store, "save_test_scan_run", None)
+    if not callable(save):
+        return
+    notes = list(result.notes or [])
+    if note and note not in notes:
+        notes.append(note)
+    stamp = (uploaded_at or _now()).replace(":", "").replace("-", "")[:15]
+    row: dict[str, Any] = {
+        "dedupe_key": "bug-bounty:%s:%s" % (stamp, addr),
+        "kind": "lane-a",
+        "chain": "ethereum",
+        "address": addr,
+        "contract_name": result.contract_name,
+        "tvl_usd": result.funds_usd,
+        "money_at_risk_usd": result.funds_usd,
+        "funds_usd": result.funds_usd,
+        "funds_breakdown": list(result.funds_breakdown or []),
+        "funds_status": result.funds_status,
+        "funds_checked_at": result.funds_checked_at,
+        "invariant_results": list(result.invariant_results or []),
+        "heat_breakdown": dict(result.heat_breakdown or {}),
+        "known_safe": bool(result.known_safe),
+        "discovery_source": BOUNTY_SOURCE,
+        "list_id": None,
+        "list_name": None,
+        "candidate_reason": "bug-bounty",
+        "tier": 0,
+        "bucket": result.bucket,
+        "heat": int(result.heat or 0),
+        "status": "dropped" if result.dropped else "done",
+        "dropped": bool(result.dropped),
+        "drop_reason": result.drop_reason,
+        "src_confidence": result.src_confidence,
+        "ir_confidence": result.ir_confidence,
+        "contract_class": result.contract_class or None,
+        "notes": notes,
+        "live_ingest": True,
+        "persist_remote": True,
+        "finished_at": _now(),
+        "raw": {
+            "feed": BOUNTY_SOURCE,
+            "heat": int(result.heat or 0),
+            "dropped": bool(result.dropped),
+            "drop_reason": result.drop_reason,
+            "funds_usd": result.funds_usd,
+            "blend_note": note,
+            "blend": getattr(result, "blend_summary", None),
+        },
+    }
+    try:
+        save(row)
+    except Exception:  # noqa: BLE001
+        return
+
+
+def _scan_one_bounty(
+    settings: Settings,
+    store: ScanStore,
+    progress: ScanCycleProgress,
+    *,
+    scan_one: Optional[Callable[[str], FunnelResult]],
+) -> str:
+    """Scan the next uploaded bug-bounty address. Return ok | none | stop | budget."""
+    from eth_scanner.feed.bounty import BOUNTY_SOURCE, peek_bounty_address, pop_bounty_address, read_bounty_queue
+
+    addr = peek_bounty_address(store)
+    if not addr:
+        return "none"
+    progress.current_address = addr
+    _touch_cycle(store, _lease_owner(), progress)
+    prev_min, prev_max = settings.range_min_usd, settings.range_max_usd
+    prev_source = getattr(settings, "scan_discovery_source", None)
+    prev_list = getattr(settings, "scan_list_id", None)
+    settings.range_min_usd = 0
+    settings.range_max_usd = None
+    settings.scan_discovery_source = BOUNTY_SOURCE  # type: ignore[attr-defined]
+    settings.scan_list_id = None  # type: ignore[attr-defined]
+    scan = scan_one or (lambda a: _default_scan(a, settings))
+    try:
+        try:
+            result = scan(addr)
+        except DailyBudgetExhausted as exc:
+            progress.message = str(exc)
+            return "budget"
+    finally:
+        settings.range_min_usd = prev_min
+        settings.range_max_usd = prev_max
+        settings.scan_discovery_source = prev_source  # type: ignore[attr-defined]
+        settings.scan_list_id = prev_list  # type: ignore[attr-defined]
+    if result is None:
+        return "stop"
+    note = str(getattr(result, "blend_summary", {}).get("note") or "") if isinstance(getattr(result, "blend_summary", None), dict) else ""
+    if scan_one is not None and not result.dropped:
+        try:
+            note = _blend_note(addr, result, settings)
+        except Exception as exc:  # noqa: BLE001
+            note = "blend gauntlet skipped: %s" % str(exc)[:160]
+        if note:
+            notes = list(result.notes or [])
+            if note not in notes:
+                notes.append(note)
+            try:
+                result.notes = notes
+            except Exception:  # noqa: BLE001
+                pass
+    uploaded_at = str(read_bounty_queue(store).get("uploaded_at") or "")
+    _persist_bounty(store, addr, result, note=note, uploaded_at=uploaded_at)
+    pop_bounty_address(store, addr)
+    progress.bounty_scanned += 1
+    progress.message = "bug-bounty queue recorded %d this run" % progress.bounty_scanned
+    return "ok"
 
 
 def _scan_one_fresh(
