@@ -16,6 +16,7 @@ export const STALE_MIN_HEAT = 1;
 export type BlendVerdict = "yes" | "maybe" | "no" | "other";
 
 export type BlendRunLike = {
+  id?: unknown;
   address?: unknown;
   heat?: unknown;
   blend_heat?: unknown;

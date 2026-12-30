@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { CHAIN_FILTERS } from "@/lib/eth-scanner/chain-filters";
 import { groupByEngineRule } from "@/lib/eth-scanner/desk/blend-groups";
+
+const SCAN_SOURCE = "public.test_scan_runs";
 type EngineRow = { engine: string; status: string; note?: string; version_pin?: string };
 type Finding = {
   id: string;
@@ -24,7 +26,12 @@ type Finding = {
 
 type Board = {
   connected: boolean;
+  complete: boolean;
   truncated: boolean;
+  chain?: string;
+  source?: string;
+  tableRowCount?: number;
+  rowCount?: number;
   scanned: number;
   totals: { yes: number; maybe: number; no: number; other: number };
   leaderboard: {
@@ -80,6 +87,10 @@ function money(value: number | null | undefined): string {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
 }
 
+function chainLabel(id: string): string {
+  return CHAIN_FILTERS.find((item) => item.id === id)?.label || id;
+}
+
 function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
     <div className="rounded-lg border border-brand-800 bg-brand-900/40 px-4 py-3">
@@ -98,6 +109,7 @@ export default function BlendApp() {
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [sample, setSample] = useState<{ address: string; contract_name: string | null } | null>(null);
   const [board, setBoard] = useState<Board | null>(null);
+  const [boardError, setBoardError] = useState<string | null>(null);
   const [chain, setChain] = useState("ethereum");
   const [live, setLive] = useState<{
     phase: string;
@@ -120,9 +132,20 @@ export default function BlendApp() {
   }, []);
 
   const loadBoard = useCallback(async () => {
-    const res = await fetch(`/api/blend/stats?chain=${encodeURIComponent(chain)}`, { cache: "no-store" });
-    const body = await res.json();
-    if (body.ok) setBoard(body);
+    try {
+      const res = await fetch(`/api/blend/stats?chain=${encodeURIComponent(chain)}`, { cache: "no-store" });
+      const body = await res.json();
+      if (!res.ok || !body.ok || body.complete === false) {
+        setBoard(null);
+        setBoardError(body.error || "Scan totals could not be loaded.");
+        return;
+      }
+      setBoard(body);
+      setBoardError(null);
+    } catch {
+      setBoard(null);
+      setBoardError("Scan totals could not be loaded.");
+    }
   }, [chain]);
 
   const loadCatalog = useCallback(async () => {
@@ -185,8 +208,21 @@ export default function BlendApp() {
           <h2 id="board-heading" className="text-[11px] tracking-[0.2em] uppercase text-gold/80 font-semibold">
             Scans
           </h2>
+          <p className="mt-2 text-xs leading-5 text-brand-400">
+            {chainLabel(chain)} totals. Each contract is counted once, using its latest finished scan.
+            {" "}
+            Source {board?.source || SCAN_SOURCE}
+            {board && board.rowCount != null ? ` · ${board.rowCount.toLocaleString()} scan rows` : ""}
+            {board && board.tableRowCount != null && board.tableRowCount !== board.rowCount
+              ? ` · ${board.tableRowCount.toLocaleString()} in the table`
+              : ""}
+            .
+          </p>
+          {boardError && (
+            <p className="mt-3 text-sm text-rose-300">{boardError}</p>
+          )}
           <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Stat label="Scanned" value={board ? board.scanned.toLocaleString() : "—"} hint="Finished contracts" />
+            <Stat label="Scanned" value={board ? board.scanned.toLocaleString() : "—"} hint="Unique finished contracts" />
             <Stat label="Yes" value={board ? board.totals.yes.toLocaleString() : "—"} hint="Drain found" />
             <Stat label="Maybe" value={board ? board.totals.maybe.toLocaleString() : "—"} hint="Heat, no drain" />
             <Stat label="No" value={board ? board.totals.no.toLocaleString() : "—"} hint="Cold" />
@@ -228,7 +264,11 @@ export default function BlendApp() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setChain(item.id)}
+                  onClick={() => {
+                    setChain(item.id);
+                    setBoard(null);
+                    setBoardError(null);
+                  }}
                   className={`rounded border px-1.5 py-1 sm:px-2 ${chain === item.id ? "border-gold/60 text-brand-100" : "border-brand-800 text-brand-500"}`}
                 >
                   {item.label}
@@ -305,10 +345,17 @@ export default function BlendApp() {
                     <td className="px-3 py-2 text-brand-200">{money(row.funds_usd)}</td>
                   </tr>
                 ))}
-                {!board && (
+                {!board && !boardError && (
                   <tr>
                     <td colSpan={7} className="px-3 py-6 text-center text-brand-500">
                       Loading scans.
+                    </td>
+                  </tr>
+                )}
+                {!board && boardError && (
+                  <tr>
+                    <td colSpan={7} className="px-3 py-6 text-center text-brand-500">
+                      Scan totals unavailable.
                     </td>
                   </tr>
                 )}

@@ -151,6 +151,19 @@ test("the same scan repeated by a second query counts once", () => {
   assert.equal(board.leaderboard[0].heat, 4);
 });
 
+test("every unique finished contract counts, including past twenty thousand", () => {
+  const rows = Array.from({ length: 20_050 }, (_, i) => ({
+    address: `0x${(i + 1).toString(16).padStart(40, "0")}`,
+    blend_bucket: i < 20 ? "maybe" : "no",
+    status: "done",
+    created_at: "2026-11-01T00:00:00Z",
+  }));
+  const board = summarizeBlendRuns(rows);
+  assert.equal(board.scanned, 20_050);
+  assert.equal(board.totals.maybe, 20);
+  assert.equal(board.totals.no, 20_030);
+});
+
 test("a solana row does not change the ethereum totals", () => {
   const eth = [
     { address: ADDR_A, heat: 3, blend_bucket: "maybe", status: "done", funds_usd: 200 },
