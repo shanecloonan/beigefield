@@ -25,6 +25,8 @@ describe("blend chain filter", () => {
     assert.match(board, /Upload spreadsheet/);
     assert.match(board, /contract address/);
     assert.match(board, /\/api\/blend\/bounty/);
+    assert.match(board, /\/api\/blend\/rate/);
+    assert.match(board, /Scan rate/);
     assert.match(board, /timeZone: "UTC"/);
     const workflow = readFileSync(
       new URL("../../.github/workflows/evm-scanner-monitor.yml", import.meta.url),
