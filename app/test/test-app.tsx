@@ -1482,9 +1482,9 @@ export default function TestApp() {
                         ) : null}
                       </td>
                       <td className="px-3 py-2 text-brand-300">
-                        {r.bucket || r.status || "—"}
+                        {r.bucket === "drain" || r.bucket === "drain-found" ? "Bug Bounty Potential" : r.bucket || r.status || "—"}
                         {r.heat_breakdown?.drain_probability != null
-                          ? ` · drain ${r.heat_breakdown.drain_probability}${r.heat_breakdown.profit_invariant_broke ? " profit" : ""}`
+                          ? ` · Bug Bounty Potential ${r.heat_breakdown.drain_probability}${r.heat_breakdown.profit_invariant_broke ? " profit" : ""}`
                           : r.heat != null ? ` · heat ${r.heat}` : ""}
                       </td>
                       <td className="px-3 py-2 tabular-nums">{r.findings_count ?? 0}</td>
@@ -1506,7 +1506,7 @@ export default function TestApp() {
                     {" · "}
                     {f.title || f.evidence || "evidence"}
                     <span className="ml-2 font-sans text-brand-600">
-                      {callerProfit(f.evidence) ? "fork drain proof" : "evidence only · heat 0"}
+                      {callerProfit(f.evidence) ? "fork Bug Bounty Potential proof" : "evidence only · heat 0"}
                     </span>
                   </li>
                 ))}

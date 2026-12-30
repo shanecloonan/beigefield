@@ -144,6 +144,12 @@ function scanDate(value: string | null | undefined): string {
   }).format(parsed);
 }
 
+function deskBucket(value: string | null | undefined): string {
+  const raw = String(value || "").trim().toLowerCase();
+  if (raw === "drain" || raw === "drain-found" || raw === "yes") return "Bug Bounty Potential";
+  return String(value || "—");
+}
+
 function chainLabel(id: string): string {
   return CHAIN_FILTERS.find((item) => item.id === id)?.label || id;
 }
@@ -424,8 +430,8 @@ export default function BlendApp() {
           )}
           <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
             <Stat label="Scanned" value={board ? board.scanned.toLocaleString() : "—"} hint="Unique finished contracts" />
-            <Stat label="Yes" value={board ? board.totals.yes.toLocaleString() : "—"} hint="Drain found" />
-            <Stat label="Maybe" value={board ? board.totals.maybe.toLocaleString() : "—"} hint="Heat, no drain" />
+            <Stat label="Yes" value={board ? board.totals.yes.toLocaleString() : "—"} hint="Bug Bounty Potential" />
+            <Stat label="Maybe" value={board ? board.totals.maybe.toLocaleString() : "—"} hint="Heat, no Bug Bounty Potential" />
             <Stat label="No" value={board ? board.totals.no.toLocaleString() : "—"} hint="Cold" />
           </div>
           {board && board.totals.other > 0 && (
@@ -435,7 +441,7 @@ export default function BlendApp() {
           {board && (board.flagged || []).length > 0 && (
             <div className="mt-6 overflow-hidden rounded-md border border-brand-800/80">
               <h3 className="px-3 pt-3 text-[11px] tracking-[0.2em] uppercase text-brand-400 font-semibold">
-                Already drained
+                Already exploited
               </h3>
               <ul className="mt-2">
                 {(board.flagged || []).slice(0, 20).map((row) => (
@@ -795,7 +801,7 @@ export default function BlendApp() {
                 <div className="flex items-baseline justify-between gap-3">
                   <p className="min-w-0 break-all font-mono text-[11px] text-brand-100">{row.address}</p>
                   <p className="shrink-0 text-[11px] uppercase tracking-[0.14em] text-brand-300">
-                    {row.bucket} · {row.heat}
+                    {deskBucket(row.bucket)} · {row.heat}
                   </p>
                 </div>
                 <p className="mt-1 text-[11px] text-brand-500">
@@ -830,7 +836,7 @@ export default function BlendApp() {
           <section className="mt-8 overflow-hidden rounded-lg border border-brand-800 bg-brand-900/40 p-4" aria-label="Receipt">
             <h2 className="text-[11px] tracking-[0.2em] uppercase text-gold/80 font-semibold">Receipt</h2>
             <p className="text-sm text-brand-200">
-              Bucket <span className="uppercase">{receipt.bucket}</span>
+              Bucket <span className="uppercase">{deskBucket(receipt.bucket)}</span>
               {" · "}heat {receipt.heat}
               {receipt.heat_breakdown?.gate_reason ? ` · ${receipt.heat_breakdown.gate_reason}` : ""}
             </p>
