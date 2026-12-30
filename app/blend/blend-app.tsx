@@ -12,6 +12,26 @@ import {
 const BOUNTY_ACCEPT = ".xlsx,.xls,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv";
 
 const SCAN_SOURCE = "public.test_scan_runs";
+const SCAN_STAGES = [
+  { id: "intake", label: "Intake" },
+  { id: "facts", label: "Facts" },
+  { id: "trace-seeds", label: "Trace" },
+  { id: "storage-fidelity", label: "Storage" },
+  { id: "liveness", label: "Live" },
+  { id: "spec", label: "Spec" },
+  { id: "symbolic", label: "Symbolic" },
+  { id: "engine-medusa", label: "Medusa" },
+  { id: "engine-echidna", label: "Echidna" },
+  { id: "engine-ityfuzz", label: "Ityfuzz" },
+  { id: "engine-halmos", label: "Halmos" },
+  { id: "fusion", label: "Fusion" },
+];
+
+function scanProgress(stages: { stage: string; status: string }[] | undefined): number {
+  const done = new Set((stages || []).map((row) => row.stage));
+  const hit = SCAN_STAGES.filter((stage) => done.has(stage.id)).length;
+  return Math.round((hit / SCAN_STAGES.length) * 100);
+}
 type EngineRow = { engine: string; status: string; note?: string; version_pin?: string };
 type Finding = {
   id: string;
@@ -184,6 +204,7 @@ export default function BlendApp() {
     lists: { id: string; name: string; scanned: number; total: number; unscanned: number; buckets: { drain: number; maybe: number; no: number } }[];
     random_stream: { address: string; bucket: string; heat: number; at: string | null }[];
     connected: boolean;
+    stages?: { stage: string; status: string }[];
     passes?: string[];
   } | null>(null);
 
@@ -259,7 +280,7 @@ export default function BlendApp() {
       void loadBounty();
       void loadRate();
     }, 0);
-    const timer = window.setInterval(() => void loadLive(), 5000);
+    const timer = window.setInterval(() => void loadLive(), 2500);
     const rateTimer = window.setInterval(() => void loadRate(), 5000);
     const clock = window.setInterval(() => setNowMs(Date.now()), 1000);
     const boardTimer = window.setInterval(() => {
@@ -616,14 +637,71 @@ export default function BlendApp() {
         </section>
 
         <section className="mt-8 rounded-lg border border-brand-800 bg-brand-900/40 p-4" aria-labelledby="live-heading">
-          <h2 id="live-heading" className="text-[11px] tracking-[0.2em] uppercase text-gold/80 font-semibold">
-            Automatic pipeline
-          </h2>
-          <p className="mt-2 text-sm text-brand-200">
-            {live?.phase || "scheduled"} · {live?.status || "scheduled"}
-            {live?.current_address ? ` · ${live.current_address}` : ""}
-            {" · "}random {live?.random_scanned_this_run ?? 0}
-          </p>
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="live-heading" className="text-[11px] tracking-[0.2em] uppercase text-gold/80 font-semibold">
+              Live scan
+            </h2>
+            <p className="text-[10px] uppercase tracking-[0.16em] text-brand-500">
+              {live?.current_address ? "Building" : live?.status || "Scheduled"}
+            </p>
+          </div>
+          <div className="mt-4 flex flex-col gap-2">
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {(rate?.recent || []).slice(-4).map((row) => (
+                <div key={`${row.at}-${row.address}`} className="blend-scan-seal min-w-[5.5rem] rounded-md border border-brand-800 bg-brand-950/70 px-2 py-2">
+                  <p className="text-[9px] uppercase tracking-[0.16em] text-brand-500">Sealed</p>
+                  <p className="mt-1 truncate font-mono text-[10px] text-brand-300">{row.address.slice(0, 8)}</p>
+                  <p className="mt-1 text-[10px] tabular-nums text-brand-500">{paceLabel(row.ms)}</p>
+                </div>
+              ))}
+            </div>
+            <div className={`blend-scan-block rounded-md border px-3 py-3 ${live?.current_address ? "border-gold/50 bg-brand-950/80" : "border-brand-800 bg-brand-950/50"}`}>
+              {live?.current_address ? <div className="blend-scan-beam" aria-hidden /> : null}
+              <div className="relative">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-[10px] uppercase tracking-[0.16em] text-gold/80">
+                    {live?.phase || "scheduled"} · {live?.status || "scheduled"}
+                  </p>
+                  <span className={`h-2 w-2 rounded-full ${live?.current_address ? "blend-scan-live bg-gold" : "bg-brand-700"}`} aria-hidden />
+                </div>
+                <p className="mt-2 break-all font-mono text-xs text-brand-100">
+                  {live?.current_address || "Waiting for the next scan"}
+                </p>
+                <p className="mt-1 text-[11px] tabular-nums text-brand-400">
+                  {live?.current_address && scanStartedAt ? paceLabel(Math.max(0, nowMs - scanStartedAt)) : "Idle"}
+                  {" · "}random {live?.random_scanned_this_run ?? 0}
+                </p>
+                <div className="mt-3 grid grid-cols-3 gap-1.5 sm:grid-cols-4">
+                  {SCAN_STAGES.map((stage) => {
+                    const found = (live?.stages || []).find((row) => row.stage === stage.id);
+                    const active = Boolean(live?.current_address) && !found;
+                    return (
+                      <div
+                        key={stage.id}
+                        className={`rounded border px-1.5 py-1.5 ${
+                          found
+                            ? "border-gold/40 bg-gold/10 text-brand-100"
+                            : active
+                              ? "blend-scan-live border-brand-700 bg-brand-900/80 text-brand-400"
+                              : "border-brand-800 text-brand-600"
+                        }`}
+                      >
+                        <p className="text-[9px] uppercase tracking-[0.12em]">{stage.label}</p>
+                        <p className="mt-0.5 text-[10px] text-brand-500">{found ? found.status : active ? "scanning" : "waiting"}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="mt-3 h-1 overflow-hidden rounded-full bg-brand-800">
+                  <div
+                    className="h-full rounded-full bg-gold transition-[width] duration-500"
+                    style={{ width: `${scanProgress(live?.stages)}%` }}
+                  />
+                </div>
+                {live?.message ? <p className="mt-2 text-[11px] leading-4 text-brand-500">{live.message}</p> : null}
+              </div>
+            </div>
+          </div>
         </section>
         {error && <p className="mt-4 text-sm text-rose-300">{error}</p>}
 

@@ -27,6 +27,11 @@ describe("blend chain filter", () => {
     assert.match(board, /\/api\/blend\/bounty/);
     assert.match(board, /\/api\/blend\/rate/);
     assert.match(board, /Scan rate/);
+    assert.match(board, /Live scan/);
+    assert.match(board, /blend-scan-beam/);
+    const status = readFileSync(new URL("../../app/api/blend/status/route.ts", import.meta.url), "utf8");
+    assert.match(status, /blend_pipeline_stages/);
+    assert.match(status, /stages/);
     assert.match(board, /timeZone: "UTC"/);
     const workflow = readFileSync(
       new URL("../../.github/workflows/evm-scanner-monitor.yml", import.meta.url),

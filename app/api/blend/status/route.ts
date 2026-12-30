@@ -40,6 +40,7 @@ export async function GET() {
   const sb = createServiceSupabaseClient();
   let cycle: CycleRow | null = null;
   let runs: RunRow[] = [];
+  let stages: { stage: string; status: string }[] = [];
   if (sb) {
     try {
       const cursor = await sb.from("eth_scan_backfill").select("id,status,stats,last_error").eq("id", "scan-cycle").limit(1);
@@ -58,9 +59,28 @@ export async function GET() {
         .order("created_at", { ascending: false })
         .limit(80);
       if (!recent.error && recent.data) runs = recent.data as RunRow[];
+      const current = String((cycle?.stats && typeof cycle.stats === "object" ? cycle.stats.current_address : "") || "").trim().toLowerCase();
+      if (current) {
+        const journal = await sb
+          .from("blend_pipeline_stages")
+          .select("stage,status,created_at")
+          .eq("address", current)
+          .order("created_at", { ascending: true })
+          .limit(40);
+        if (!journal.error && journal.data) {
+          const latest = new Map<string, string>();
+          for (const item of journal.data as { stage?: string; status?: string }[]) {
+            const name = String(item.stage || "").trim();
+            if (!name) continue;
+            latest.set(name, String(item.status || "ok"));
+          }
+          stages = [...latest.entries()].map(([stage, status]) => ({ stage, status }));
+        }
+      }
     } catch {
       cycle = null;
       runs = [];
+      stages = [];
     }
   }
   const stats: Record<string, unknown> = cycle?.stats && typeof cycle.stats === "object" ? cycle.stats : {};
@@ -102,6 +122,7 @@ export async function GET() {
     status: cycle?.status || "scheduled",
     message: String(cycle?.last_error || stats.message || "Waiting for the next scheduled run. Lists are scanned first, then random contracts."),
     current_address: String(stats.current_address || ""),
+    stages,
     random_scanned_this_run: Number(stats.random_scanned || 0),
     random_enabled: loaded.random_scan.enabled,
     lists,
