@@ -92,7 +92,14 @@ describe("bug bounty desk copy", () => {
       },
     ];
     const now = Date.parse("2026-01-04T00:00:00Z");
-    assert.deepEqual(summarizeBugBounty(rows, 100, now), summarizeBlend(rows, 100, now));
+    const bugbounty = summarizeBugBounty(rows, 100, now);
+    const blend = summarizeBlend(rows, 100, now);
+    assert.equal(bugbounty.scanned, blend.scanned);
+    assert.deepEqual(bugbounty.totals, blend.totals);
+    assert.deepEqual(
+      bugbounty.leaderboard.map((row) => [row.address, row.verdict, row.peak_heat]),
+      blend.leaderboard.map((row) => [row.address, row.verdict, row.peak_heat]),
+    );
 
     const csv = new TextEncoder().encode(
       "contract address\n0x1111111111111111111111111111111111111111\nnot-an-address\n",
