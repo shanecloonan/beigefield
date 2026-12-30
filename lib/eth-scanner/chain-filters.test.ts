@@ -32,6 +32,9 @@ describe("blend chain filter", () => {
     assert.match(board, /Last 24 hours/);
     assert.match(board, /Auto scan/);
     assert.match(board, /Manual list/);
+    assert.match(board, /<select/);
+    assert.match(board, /<details/);
+    assert.match(board, />Info</);
     assert.match(board, /blend-scan-beam/);
     const status = readFileSync(new URL("../../app/api/blend/status/route.ts", import.meta.url), "utf8");
     assert.match(status, /blend_pipeline_stages/);
