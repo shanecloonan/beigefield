@@ -115,6 +115,21 @@ function money(value: number | null | undefined): string {
 }
 
 /** Calendar date of the scan this row represents. UTC keeps server and phone in agreement. */
+function scanDateTime(value: string | null | undefined): string {
+  if (!value) return "—";
+  const parsed = Date.parse(value);
+  if (!Number.isFinite(parsed)) return "—";
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: "UTC",
+  }).format(parsed);
+}
+
 function scanDate(value: string | null | undefined): string {
   if (!value) return "—";
   const parsed = Date.parse(value);
@@ -188,6 +203,7 @@ export default function BlendApp() {
     scans_per_hour: number | null;
     recent: { address: string; at: string; ms: number }[];
     hours: { hour: string; scans: number; avgMs: number; lastMs: number }[];
+    log?: { address: string; name: string | null; result: string; score: number; ms: number | null; at: string }[];
   } | null>(null);
   const [rateError, setRateError] = useState<string | null>(null);
   const [scanStartedAt, setScanStartedAt] = useState<number | null>(null);
@@ -704,6 +720,43 @@ export default function BlendApp() {
           </div>
         </section>
         {error && <p className="mt-4 text-sm text-rose-300">{error}</p>}
+
+        <section className="mt-8 overflow-hidden rounded-lg border border-brand-800 bg-brand-900/40" aria-labelledby="log-heading">
+          <div className="flex items-baseline justify-between gap-3 px-4 pt-4">
+            <h2 id="log-heading" className="text-[11px] tracking-[0.2em] uppercase text-gold/80 font-semibold">
+              Latest scans
+            </h2>
+            <p className="text-[10px] uppercase tracking-[0.16em] text-brand-500">Last 24 hours</p>
+          </div>
+          {rateError && <p className="px-4 pt-3 text-sm text-rose-300">{rateError}</p>}
+          <ul className="mt-3 max-h-[28rem] overflow-y-auto">
+            {(rate?.log || []).map((row) => (
+              <li key={`${row.at}-${row.address}`} className="border-t border-brand-800/70 px-4 py-3">
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="min-w-0 truncate text-sm text-brand-50">{row.name || "Unnamed contract"}</p>
+                  <p className="shrink-0 text-[11px] uppercase tracking-[0.14em] text-brand-300">
+                    {row.result} · {row.score}
+                  </p>
+                </div>
+                <p className="mt-1 break-all font-mono text-[10px] text-brand-400">{row.address}</p>
+                <div className="mt-1 flex items-baseline justify-between gap-3 text-[11px] text-brand-500">
+                  <span className="tabular-nums">{scanDateTime(row.at)} UTC</span>
+                  <span className="tabular-nums text-brand-300">{paceLabel(row.ms)}</span>
+                </div>
+              </li>
+            ))}
+            {rate && (rate.log || []).length === 0 && (
+              <li className="border-t border-brand-800/70 px-4 py-6 text-center text-xs text-brand-500">
+                No scans in the last 24 hours.
+              </li>
+            )}
+            {!rate && !rateError && (
+              <li className="border-t border-brand-800/70 px-4 py-6 text-center text-xs text-brand-500">
+                Reading the scan log.
+              </li>
+            )}
+          </ul>
+        </section>
 
         <section className="mt-12" aria-labelledby="random-heading">
           <h2 id="random-heading" className="text-[11px] tracking-[0.2em] uppercase text-gold/80 font-semibold mb-3">

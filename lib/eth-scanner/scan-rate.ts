@@ -5,6 +5,8 @@
  * pipeline was idle.
  */
 
+import { heatOf, verdictOf } from "@/lib/eth-scanner/blend-board";
+
 export const SCAN_RATE_IDLE_MS = 12 * 60 * 1000;
 export const SCAN_RATE_PAIR_MS = 8_000;
 export const SCAN_RATE_HISTORY_ID = "blend-scan-rate";
@@ -14,12 +16,31 @@ export type ScanRateRow = {
   address?: unknown;
   kind?: unknown;
   created_at?: unknown;
+  contract_name?: unknown;
+  blend_bucket?: unknown;
+  bucket?: unknown;
+  heat?: unknown;
+  blend_heat?: unknown;
+  status?: unknown;
+  heat_breakdown?: unknown;
+  notes?: unknown;
+  drop_reason?: unknown;
 };
 
 export type ScanCompletion = {
   address: string;
   at: string;
   atMs: number;
+  row: ScanRateRow;
+};
+
+export type ScanLogEntry = {
+  address: string;
+  name: string | null;
+  result: string;
+  score: number;
+  ms: number | null;
+  at: string;
 };
 
 export type ScanPace = {
@@ -60,6 +81,7 @@ export function scanCompletions(rows: ScanRateRow[]): ScanCompletion[] {
       at: String(row.created_at || ""),
       atMs: timeOf(row.created_at),
       kind: String(row.kind || ""),
+      row,
     }))
     .filter((row) => row.address && row.atMs > 0)
     .sort((a, b) => a.atMs - b.atMs || a.address.localeCompare(b.address));
@@ -70,9 +92,10 @@ export function scanCompletions(rows: ScanRateRow[]): ScanCompletion[] {
     if (prev && prev.address === row.address && row.atMs - prev.atMs <= SCAN_RATE_PAIR_MS) {
       prev.at = row.at;
       prev.atMs = row.atMs;
+      if (row.kind === "blend" || String(prev.row.kind || "") !== "blend") prev.row = row.row;
       continue;
     }
-    out.push({ address: row.address, at: row.at, atMs: row.atMs });
+    out.push({ address: row.address, at: row.at, atMs: row.atMs, row: row.row });
   }
   return out;
 }
@@ -137,6 +160,27 @@ export function summarizeScanRate(rows: ScanRateRow[], savedHours: ScanRateHour[
     : 0;
   const scansPerHour = windowMs > 0 ? Math.round(((paces.length - 1) / windowMs) * 3_600_000) : null;
   return { latestMs, averageMs, scansPerHour, recent, hours };
+}
+
+/** Newest scans from the last day, with the cycle time when that scan has one. */
+export function scanLog(rows: ScanRateRow[], now = Date.now(), windowMs = 24 * 60 * 60 * 1000): ScanLogEntry[] {
+  const completions = scanCompletions(rows);
+  const paces = new Map(scanPaces(completions).map((pace) => [`${pace.address}|${pace.at}`, pace.ms]));
+  const cutoff = now - windowMs;
+  return completions
+    .filter((item) => item.atMs >= cutoff)
+    .sort((a, b) => b.atMs - a.atMs)
+    .map((item) => {
+      const name = String(item.row.contract_name || "").trim();
+      return {
+        address: item.address,
+        name: name || null,
+        result: verdictOf(item.row).label,
+        score: heatOf(item.row),
+        ms: paces.get(`${item.address}|${item.at}`) ?? null,
+        at: item.at,
+      };
+    });
 }
 
 export function hoursFromStats(stats: unknown): ScanRateHour[] {
