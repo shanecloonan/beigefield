@@ -5,7 +5,7 @@
 
 export const BLEND_ENGINES = ["ityfuzz", "halmos", "medusa", "echidna"] as const;
 
-export type BlendLabel = "drain proof" | "evidence only";
+export type BlendLabel = "Bug Bounty Potential" | "evidence only";
 
 export type BlendGroupInput = {
   engine: string;
@@ -34,7 +34,9 @@ export type BlendGroup = {
 const BLEND = new Set<string>(BLEND_ENGINES);
 
 function labelOf(row: BlendGroupInput): BlendLabel {
-  if (row.label === "drain proof" || row.kind === "drain-proof") return "drain proof";
+  if (row.label === "drain proof" || row.label === "Bug Bounty Potential" || row.kind === "drain-proof") {
+    return "Bug Bounty Potential";
+  }
   return "evidence only";
 }
 
@@ -57,7 +59,7 @@ export function groupByEngineRule(findings: BlendGroupInput[]): BlendGroup[] {
         agreement_score: score,
         agreement_count: finding.agreement_count ?? blendEngines.length,
         engines_agreeing: blendEngines,
-        kind: finding.kind || (label === "drain proof" ? "drain-proof" : "evidence-only"),
+        kind: finding.kind || (label === "Bug Bounty Potential" ? "drain-proof" : "evidence-only"),
         label,
         title: finding.title || finding.rule,
         severity: finding.severity || "info",

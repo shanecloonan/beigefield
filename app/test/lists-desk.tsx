@@ -55,14 +55,14 @@ type ListsResponse = {
 const BUCKETS: { id: Outcome; label: string; hint: string; cls: string }[] = [
   {
     id: "drain",
-    label: "Drain found",
-    hint: "A real reproducible drain: funds_in_heat is above zero, or a fork proof shows caller_profit_delta above zero.",
+    label: "Bug Bounty Potential",
+    hint: "A real reproducible Bug Bounty Potential: funds_in_heat is above zero, or a fork proof shows caller_profit_delta above zero.",
     cls: "border-rose-900/70 bg-rose-950/30 text-rose-100",
   },
   {
     id: "maybe",
     label: "Maybe",
-    hint: "Heat is above zero from centralization or invariant signals. No confirmed drain.",
+    hint: "Heat is above zero from centralization or invariant signals. No confirmed Bug Bounty Potential.",
     cls: "border-amber-900/70 bg-amber-950/25 text-amber-100",
   },
   {
@@ -312,7 +312,7 @@ export default function ListsDesk({
             {([
               ["all", "All"],
               ["unscanned", "Not scanned"],
-              ["drain", "Drain found"],
+              ["drain", "Bug Bounty Potential"],
               ["maybe", "Maybe"],
               ["no", "No"],
             ] as const).map(([id, label]) => (
@@ -337,7 +337,7 @@ export default function ListsDesk({
                   {row.protocol || "Unknown"}
                   {row.manual ? " · manual" : ""}
                   {" · "}
-                  {row.scanned ? (row.outcome === "drain" ? "Drain found" : row.outcome === "maybe" ? "Maybe" : "No") : "Not scanned"}
+                  {row.scanned ? (row.outcome === "drain" ? "Bug Bounty Potential" : row.outcome === "maybe" ? "Maybe" : "No") : "Not scanned"}
                   {row.heat != null && row.scanned ? ` · heat ${row.heat}` : ""}
                 </span>
                 <span className="text-[12px] text-brand-500 tabular-nums">{row.est_usd_held ? money(row.est_usd_held) : "—"}</span>

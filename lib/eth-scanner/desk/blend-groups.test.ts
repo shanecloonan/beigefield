@@ -17,7 +17,7 @@ test("four engines on one rule collapse to four group rows with a full agreement
     },
   ]);
   assert.equal(groups.length, 4);
-  assert.ok(groups.every((row) => row.agreement_score === 1 && row.label === "drain proof"));
+  assert.ok(groups.every((row) => row.agreement_score === 1 && row.label === "Bug Bounty Potential"));
   assert.deepEqual(
     groups.map((row) => row.engine).sort(),
     ["echidna", "halmos", "ityfuzz", "medusa"],
