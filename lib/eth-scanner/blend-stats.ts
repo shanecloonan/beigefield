@@ -14,7 +14,7 @@ export const BLEND_SCAN_CONCURRENCY = 8;
 export const BLEND_SCAN_SAFETY_CAP = 250_000;
 
 export const BLEND_SCAN_COLUMN_SETS = [
-  "id,chain,address,heat,blend_heat,blend_bucket,bucket,funds_usd,tvl_usd,money_at_risk_usd,contract_name,created_at,status,heat_breakdown,notes,drop_reason,discovery_source,list_id",
+  "id,chain,address,heat,blend_heat,blend_bucket,bucket,funds_usd,tvl_usd,money_at_risk_usd,funds_checked_at,contract_name,created_at,status,heat_breakdown,notes,drop_reason,discovery_source,list_id",
   "id,chain,address,heat,blend_heat,blend_bucket,bucket,funds_usd,tvl_usd,money_at_risk_usd,contract_name,created_at,status,heat_breakdown,notes,drop_reason",
   "id,address,heat,blend_heat,blend_bucket,bucket,funds_usd,tvl_usd,money_at_risk_usd,contract_name,created_at,status,heat_breakdown,notes,drop_reason",
   "id,address,heat,bucket,funds_usd,tvl_usd,money_at_risk_usd,contract_name,created_at,status,heat_breakdown,notes,drop_reason",
