@@ -111,6 +111,35 @@ function chainLabel(id: string): string {
   return CHAIN_FILTERS.find((item) => item.id === id)?.label || id;
 }
 
+function paceLabel(ms: number | null | undefined): string {
+  if (ms == null || !Number.isFinite(ms) || ms < 0) return "—";
+  if (ms < 1000) return `${Math.round(ms)} ms`;
+  const seconds = ms / 1000;
+  if (seconds < 60) return `${seconds.toFixed(seconds < 10 ? 1 : 0)} s`;
+  const minutes = Math.floor(seconds / 60);
+  const rest = Math.round(seconds % 60);
+  return `${minutes}m ${String(rest).padStart(2, "0")}s`;
+}
+
+function RateSpark({ values }: { values: number[] }) {
+  if (values.length < 2) return null;
+  const width = 320;
+  const height = 72;
+  const max = Math.max(...values, 1);
+  const points = values
+    .map((value, index) => {
+      const x = (index / (values.length - 1)) * width;
+      const y = height - (value / max) * (height - 8) - 4;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} className="mt-4 h-20 w-full" role="img" aria-label="Recent scan times">
+      <polyline fill="none" stroke="#d4a843" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" points={points} />
+    </svg>
+  );
+}
+
 function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
     <div className="rounded-lg border border-brand-800 bg-brand-900/40 px-4 py-3">
@@ -133,6 +162,16 @@ export default function BlendApp() {
   const [bounty, setBounty] = useState<{ pending: number; done: number; filename: string | null } | null>(null);
   const [bountyNotice, setBountyNotice] = useState<string | null>(null);
   const [bountyBusy, setBountyBusy] = useState(false);
+  const [rate, setRate] = useState<{
+    latest_ms: number | null;
+    average_ms: number | null;
+    scans_per_hour: number | null;
+    recent: { address: string; at: string; ms: number }[];
+    hours: { hour: string; scans: number; avgMs: number; lastMs: number }[];
+  } | null>(null);
+  const [rateError, setRateError] = useState<string | null>(null);
+  const [scanStartedAt, setScanStartedAt] = useState<number | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [chain, setChain] = useState("ethereum");
   const [live, setLive] = useState<{
     phase: string;
@@ -171,6 +210,23 @@ export default function BlendApp() {
     }
   }, [chain]);
 
+  const loadRate = useCallback(async () => {
+    try {
+      const res = await fetch("/api/blend/rate", { cache: "no-store" });
+      const body = await res.json();
+      if (!res.ok || !body.ok) {
+        setRate(null);
+        setRateError(body.error || "Scan rate could not be loaded.");
+        return;
+      }
+      setRate(body);
+      setRateError(null);
+    } catch {
+      setRate(null);
+      setRateError("Scan rate could not be loaded.");
+    }
+  }, []);
+
   const loadBounty = useCallback(async () => {
     const res = await fetch("/api/blend/bounty", { cache: "no-store" });
     const body = await res.json();
@@ -201,8 +257,11 @@ export default function BlendApp() {
       void loadLive();
       void loadBoard();
       void loadBounty();
+      void loadRate();
     }, 0);
-    const timer = window.setInterval(() => void loadLive(), 20000);
+    const timer = window.setInterval(() => void loadLive(), 5000);
+    const rateTimer = window.setInterval(() => void loadRate(), 5000);
+    const clock = window.setInterval(() => setNowMs(Date.now()), 1000);
     const boardTimer = window.setInterval(() => {
       void loadBoard();
       void loadBounty();
@@ -210,9 +269,21 @@ export default function BlendApp() {
     return () => {
       window.clearTimeout(kick);
       window.clearInterval(timer);
+      window.clearInterval(rateTimer);
+      window.clearInterval(clock);
       window.clearInterval(boardTimer);
     };
-  }, [loadCatalog, loadLive, loadBoard, loadBounty]);
+  }, [loadCatalog, loadLive, loadBoard, loadBounty, loadRate]);
+
+  useEffect(() => {
+    if (!live?.current_address) {
+      setScanStartedAt(null);
+      return;
+    }
+    const started = Date.now();
+    setScanStartedAt(started);
+    setNowMs(started);
+  }, [live?.current_address]);
 
   const uploadBounty = useCallback(async (file: File) => {
     if (bountyBusy) return;
@@ -480,6 +551,68 @@ export default function BlendApp() {
             </p>
           )}
           {bountyNotice && <p className="mt-2 text-xs text-brand-300">{bountyNotice}</p>}
+        </section>
+
+        <section className="mt-8 overflow-hidden rounded-lg border border-brand-800 bg-brand-900/40 p-4" aria-labelledby="rate-heading">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="rate-heading" className="text-[11px] tracking-[0.2em] uppercase text-gold/80 font-semibold">
+              Scan rate
+            </h2>
+            <p className="text-[10px] uppercase tracking-[0.16em] text-brand-500">
+              {live?.current_address ? "Live" : "Idle"}
+            </p>
+          </div>
+          {rateError && <p className="mt-3 text-sm text-rose-300">{rateError}</p>}
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div>
+              <p className="text-[10px] uppercase tracking-[0.16em] text-brand-500">This scan</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-brand-50">
+                {live?.current_address && scanStartedAt ? paceLabel(Math.max(0, nowMs - scanStartedAt)) : "—"}
+              </p>
+            </div>
+            <div>
+              <p className="text-[10px] uppercase tracking-[0.16em] text-brand-500">Last scan</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-brand-50">{rate ? paceLabel(rate.latest_ms) : "—"}</p>
+            </div>
+            <div>
+              <p className="text-[10px] uppercase tracking-[0.16em] text-brand-500">Average</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-brand-50">{rate ? paceLabel(rate.average_ms) : "—"}</p>
+            </div>
+            <div>
+              <p className="text-[10px] uppercase tracking-[0.16em] text-brand-500">Per hour</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-brand-50">
+                {rate?.scans_per_hour != null ? rate.scans_per_hour.toLocaleString() : "—"}
+              </p>
+            </div>
+          </div>
+          {rate && <RateSpark values={rate.recent.map((row) => row.ms)} />}
+          {rate && rate.hours.length > 0 && (
+            <div className="mt-4 flex h-16 items-end gap-1" aria-label="Hourly average scan time">
+              {rate.hours.slice(-24).map((hour) => {
+                const peak = Math.max(...rate.hours.slice(-24).map((row) => row.avgMs), 1);
+                const height = Math.max(8, Math.round((hour.avgMs / peak) * 64));
+                return (
+                  <div
+                    key={hour.hour}
+                    title={`${hour.hour.slice(11, 16)} UTC · ${paceLabel(hour.avgMs)} · ${hour.scans} scans`}
+                    className="min-w-0 flex-1 rounded-sm bg-gold/70"
+                    style={{ height }}
+                  />
+                );
+              })}
+            </div>
+          )}
+          {rate && rate.recent.length > 0 && (
+            <ul className="mt-4 space-y-1 text-xs">
+              {rate.recent.slice(-6).reverse().map((row) => (
+                <li key={`${row.at}-${row.address}`} className="flex items-baseline justify-between gap-3 border-t border-brand-800/60 py-1.5">
+                  <span className="min-w-0 truncate font-mono text-[10px] text-brand-400">{row.address}</span>
+                  <span className="shrink-0 tabular-nums text-brand-200">{paceLabel(row.ms)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {!rate && !rateError && <p className="mt-3 text-xs text-brand-500">Reading scan times.</p>}
         </section>
 
         <section className="mt-8 rounded-lg border border-brand-800 bg-brand-900/40 p-4" aria-labelledby="live-heading">
