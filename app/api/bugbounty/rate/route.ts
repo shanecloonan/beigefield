@@ -56,7 +56,7 @@ export async function GET() {
         end_block: summary.hours.length,
         cursor_block: summary.hours.length,
         status: "done",
-        source: "blend-scan-rate",
+        source: "bugbounty-scan-rate",
         stats: { hours: summary.hours, updated_at: now },
         updated_at: now,
       },

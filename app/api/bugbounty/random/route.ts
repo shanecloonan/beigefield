@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { sampleVerifiedContract, EtherscanSampleError, sampleErrorStatus } from "@/lib/eth-scanner/random-verified";
-import { blendEtherscanKeys, blendRandomEnabled, runBlendCli } from "@/lib/eth-scanner/run-blend";
+import { sampleVerifiedContract, EtherscanSampleError, sampleErrorStatus } from "@/lib/bugbounty/random-verified";
+import { blendEtherscanKeys, blendRandomEnabled, runBlendCli } from "@/lib/bugbounty/run";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

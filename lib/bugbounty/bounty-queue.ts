@@ -4,7 +4,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { normalizeAddress } from "@/lib/eth-scanner/lists";
+import { normalizeAddress } from "@/lib/bugbounty/lists";
 
 export const BOUNTY_QUEUE_ID = "bug-bounty-queue";
 

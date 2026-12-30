@@ -4,7 +4,7 @@
  * Proven Yes sorts ahead of heat. Buckets stay the scanner's.
  */
 
-import { classifyOutcome, normalizeAddress } from "@/lib/eth-scanner/lists";
+import { classifyOutcome, normalizeAddress } from "@/lib/bugbounty/lists";
 import { DEFAULT_CHAIN, normalizeChain } from "@/lib/bugbounty/chain-filters";
 
 export { CHAIN_FILTERS, DEFAULT_CHAIN, normalizeChain } from "@/lib/bugbounty/chain-filters";

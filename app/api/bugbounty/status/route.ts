@@ -5,7 +5,7 @@
 
 import { NextResponse } from "next/server";
 import { heatOf, scanOrigin, verdictOf, type BlendRunLike } from "@/lib/bugbounty/board";
-import { classifyOutcome, loadMasterLists, normalizeAddress, runMatchesList } from "@/lib/eth-scanner/lists";
+import { classifyOutcome, loadMasterLists, normalizeAddress, runMatchesList } from "@/lib/bugbounty/lists";
 import { createServiceSupabaseClient } from "@/lib/eth-scanner/service-supabase";
 
 export const runtime = "nodejs";

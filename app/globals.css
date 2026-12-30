@@ -301,6 +301,66 @@ body {
   animation: blend-scan-seal 0.45s ease-out both;
 }
 
+@keyframes bugbounty-scan-beam {
+  0% {
+    transform: translateY(-120%);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(220%);
+    opacity: 0;
+  }
+}
+
+@keyframes bugbounty-scan-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    box-shadow: 0 0 0 0 rgba(212, 168, 67, 0);
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 16px 0 rgba(212, 168, 67, 0.28);
+  }
+}
+
+@keyframes bugbounty-scan-seal {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.bugbounty-scan-block {
+  position: relative;
+  overflow: hidden;
+}
+
+.bugbounty-scan-beam {
+  pointer-events: none;
+  position: absolute;
+  inset: 0 auto auto 0;
+  height: 42%;
+  width: 100%;
+  background: linear-gradient(to bottom, transparent, rgba(212, 168, 67, 0.16), transparent);
+  animation: bugbounty-scan-beam 2.4s linear infinite;
+}
+
+.bugbounty-scan-live {
+  animation: bugbounty-scan-pulse 1.6s ease-in-out infinite;
+}
+
+.bugbounty-scan-seal {
+  animation: bugbounty-scan-seal 0.45s ease-out both;
+}
+
 @keyframes fade {
   from {
     opacity: 0;

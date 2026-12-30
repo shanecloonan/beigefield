@@ -37,6 +37,12 @@ const BLEND_DESK_IMPORTS = [
   "@/lib/eth-scanner/bounty-queue",
   "@/lib/eth-scanner/chain-filters",
   "@/lib/eth-scanner/desk/blend-groups",
+  "@/lib/eth-scanner/lists",
+  "@/lib/eth-scanner/scan-lists",
+  "@/lib/eth-scanner/run-blend",
+  "@/lib/eth-scanner/random-verified",
+  "@/lib/eth-scanner/python-runtime",
+  "@/lib/eth-scanner/capabilities",
   "./blend-board",
   "./blend-stats",
   "./blend-app",
@@ -58,7 +64,12 @@ describe("bug bounty desk copy", () => {
         assert.equal(source.includes(needle), false, `${file} imports ${needle}`);
       }
       assert.equal(source.includes("/api/blend"), false, file);
+      assert.equal(source.includes("blend-scan-"), false, file);
     }
+    assert.match(read("lib/bugbounty/scan-rate.ts"), /bugbounty-scan-rate/);
+    assert.equal(read("lib/eth-scanner/scan-rate.ts").includes("bugbounty-scan-rate"), false);
+    assert.match(read("app/blend/blend-app.tsx"), /blend-scan-beam/);
+    assert.match(read("app/bugbounty/bugbounty-app.tsx"), /bugbounty-scan-beam/);
   });
 
   it("matches blend verdicts, ranking, spreadsheet parsing, grouping, and scan rate", () => {

@@ -711,21 +711,21 @@ export default function BugBountyApp() {
           <div className="mt-4 flex flex-col gap-2">
             <div className="flex gap-2 overflow-x-auto pb-1">
               {(rate?.recent || []).slice(-4).map((row) => (
-                <div key={`${row.at}-${row.address}`} className="blend-scan-seal min-w-[5.5rem] rounded-md border border-brand-800 bg-brand-950/70 px-2 py-2">
+                <div key={`${row.at}-${row.address}`} className="bugbounty-scan-seal min-w-[5.5rem] rounded-md border border-brand-800 bg-brand-950/70 px-2 py-2">
                   <p className="text-[9px] uppercase tracking-[0.16em] text-brand-500">Sealed</p>
                   <p className="mt-1 truncate font-mono text-[10px] text-brand-300">{row.address.slice(0, 8)}</p>
                   <p className="mt-1 text-[10px] tabular-nums text-brand-500">{paceLabel(row.ms)}</p>
                 </div>
               ))}
             </div>
-            <div className={`blend-scan-block rounded-md border px-3 py-3 ${live?.current_address ? "border-gold/50 bg-brand-950/80" : "border-brand-800 bg-brand-950/50"}`}>
-              {live?.current_address ? <div className="blend-scan-beam" aria-hidden /> : null}
+            <div className={`bugbounty-scan-block rounded-md border px-3 py-3 ${live?.current_address ? "border-gold/50 bg-brand-950/80" : "border-brand-800 bg-brand-950/50"}`}>
+              {live?.current_address ? <div className="bugbounty-scan-beam" aria-hidden /> : null}
               <div className="relative">
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-[10px] uppercase tracking-[0.16em] text-gold/80">
                     {live?.phase || "scheduled"} · {live?.status || "scheduled"}
                   </p>
-                  <span className={`h-2 w-2 rounded-full ${live?.current_address ? "blend-scan-live bg-gold" : "bg-brand-700"}`} aria-hidden />
+                  <span className={`h-2 w-2 rounded-full ${live?.current_address ? "bugbounty-scan-live bg-gold" : "bg-brand-700"}`} aria-hidden />
                 </div>
                 <p className="mt-2 break-all font-mono text-xs text-brand-100">
                   {live?.current_address || "Waiting for the next scan"}
@@ -745,7 +745,7 @@ export default function BugBountyApp() {
                           found
                             ? "border-gold/40 bg-gold/10 text-brand-100"
                             : active
-                              ? "blend-scan-live border-brand-700 bg-brand-900/80 text-brand-400"
+                              ? "bugbounty-scan-live border-brand-700 bg-brand-900/80 text-brand-400"
                               : "border-brand-800 text-brand-600"
                         }`}
                       >
