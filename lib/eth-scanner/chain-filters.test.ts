@@ -23,6 +23,7 @@ describe("blend chain filter", () => {
     assert.match(board, /scanDate\(row\.scanned_at\)/);
     assert.match(board, /scanDate\(row\.at\)/);
     assert.match(board, /Upload spreadsheet/);
+    assert.ok(board.indexOf("bounty-heading") < board.indexOf("board-heading"));
     assert.match(board, /contract address/);
     assert.match(board, /\/api\/blend\/bounty/);
     assert.match(board, /\/api\/blend\/rate/);
