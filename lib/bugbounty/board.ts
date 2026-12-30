@@ -1,6 +1,7 @@
 /**
  * Aggregate Bug Bounty desk stats and the heat leaderboard.
- * One finished scan per address. Heat is the rank. Buckets stay the desk's.
+ * One finished scan per address. A blend decision outranks a later lane-a row.
+ * Proven Yes sorts ahead of heat. Buckets stay the scanner's.
  */
 
 import { classifyOutcome, normalizeAddress } from "@/lib/eth-scanner/lists";
@@ -35,6 +36,13 @@ export type BlendRunLike = {
   discovery_source?: unknown;
   list_id?: unknown;
   funds_checked_at?: unknown;
+  kind?: unknown;
+  proven_caller_profit?: unknown;
+  known_safe?: unknown;
+  evidence_only?: unknown;
+  blend_receipt?: unknown;
+  drain_probability?: unknown;
+  bug_classes?: unknown;
 };
 
 /** The desk has two scan origins: a named list, or the automatic run. */
@@ -119,9 +127,48 @@ export function fundsOf(row: BlendRunLike): number | null {
   return null;
 }
 
+function receiptOf(row: BlendRunLike): Record<string, unknown> | null {
+  const raw = row.blend_receipt;
+  if (!raw) return null;
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
+    } catch {
+      return null;
+    }
+  }
+  return typeof raw === "object" ? (raw as Record<string, unknown>) : null;
+}
+
+function storedBucket(row: BlendRunLike): string {
+  const direct = String(row.blend_bucket || "").trim().toLowerCase();
+  if (direct) return direct;
+  const receipt = receiptOf(row);
+  return String(receipt?.bucket || "").trim().toLowerCase();
+}
+
+/** A blend decision stays the desk verdict. A later lane-a row does not replace it. */
+export function isBlendDecision(row: BlendRunLike): boolean {
+  const kind = String(row.kind || "").trim().toLowerCase();
+  if (kind === "blend") return true;
+  return Boolean(storedBucket(row));
+}
+
+function receiptFindings(row: BlendRunLike): Record<string, unknown>[] {
+  const findings = receiptOf(row)?.findings;
+  if (!Array.isArray(findings)) return [];
+  return findings.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object");
+}
+
+function hasDrainProof(row: BlendRunLike): boolean {
+  if (row.proven_caller_profit === true) return true;
+  return receiptFindings(row).some((finding) => String(finding.kind || "") === "drain-proof");
+}
+
 /** Desk bucket, in the page's words. Blend's drain-found is Yes. */
 export function verdictOf(row: BlendRunLike): { bucket: string; verdict: BlendVerdict; label: string } {
-  const raw = String(row.blend_bucket || "").trim().toLowerCase();
+  const raw = storedBucket(row);
   if (raw === "drain-found" || raw === "drain" || raw === "yes") {
     return { bucket: "drain-found", verdict: "yes", label: VERDICT_LABEL.yes };
   }
@@ -129,7 +176,7 @@ export function verdictOf(row: BlendRunLike): { bucket: string; verdict: BlendVe
   if (raw === "no") return { bucket: "no", verdict: "no", label: VERDICT_LABEL.no };
   const outcome = classifyOutcome({
     heat: heatOf(row),
-    heat_breakdown: row.heat_breakdown,
+    heat_breakdown: breakdownOf(row),
     notes: row.notes,
     drop_reason: row.drop_reason,
   });
@@ -146,6 +193,11 @@ function finished(row: BlendRunLike): boolean {
 
 function breakdownOf(row: BlendRunLike): Record<string, unknown> | null {
   const raw = row.heat_breakdown;
+  if (!raw || (typeof raw === "object" && !Array.isArray(raw) && Object.keys(raw as object).length === 0)) {
+    const receiptBreakdown = receiptOf(row)?.heat_breakdown;
+    if (receiptBreakdown && typeof receiptBreakdown === "object") return receiptBreakdown as Record<string, unknown>;
+    if (!raw) return null;
+  }
   if (!raw) return null;
   if (typeof raw === "string") {
     try {
@@ -168,7 +220,7 @@ export function livenessOf(row: BlendRunLike): Liveness {
 }
 
 function scoreOf(row: BlendRunLike): { state: "" | "provisional" | "final"; pending: string[] } {
-  const raw = row.heat_breakdown;
+  const raw = breakdownOf(row);
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { state: "", pending: [] };
   const record = raw as { score_state?: unknown; pending_stages?: unknown };
   const state = record.score_state === "provisional" || record.score_state === "final" ? record.score_state : "";
@@ -247,7 +299,12 @@ function implementationInit(breakdown: Record<string, unknown> | null): boolean 
   });
 }
 
-/** Notes for the desk. Stored heat, bucket, and rank stay as they are. */
+function fundsChecked(row: BlendRunLike): boolean {
+  if (row.funds_checked_at) return true;
+  return fundsOf(row) != null;
+}
+
+/** Notes for the desk. Stored heat and the scanner bucket stay as they are. */
 export function reviewNotes(row: BlendRunLike, verdict: BlendVerdict, heat: number): string[] {
   const breakdown = breakdownOf(row);
   const notes: string[] = [];
@@ -260,7 +317,11 @@ export function reviewNotes(row: BlendRunLike, verdict: BlendVerdict, heat: numb
   if (fuzz && typeof fuzz === "object" && String((fuzz as { status?: unknown }).status || "") === "failed") {
     notes.push("fuzz failed");
   }
-  if (!row.funds_checked_at) notes.push("funds unchecked");
+  if (row.known_safe === true || breakdown?.known_safe === true) notes.push("known safe");
+  if (hasDrainProof(row) && verdict !== "yes") notes.push("caller profit gated");
+  const gate = String(breakdown?.gate_reason || "");
+  if (/no value held/i.test(gate)) notes.push("no value held");
+  if (!fundsChecked(row)) notes.push("funds unchecked");
   return notes;
 }
 
@@ -342,7 +403,18 @@ export function summarizeBlendRuns(
   chain = DEFAULT_CHAIN,
 ): BlendBoard {
   const selected = normalizeChain(chain);
-  const best = new Map<string, { latest: LeaderRow; peak: number; count: number; original: number | null }>();
+  const best = new Map<string, {
+    latest: LeaderRow;
+    peak: number;
+    count: number;
+    original: number | null;
+    blend: boolean;
+    funds: number | null;
+    fundsAt: number;
+    name: string | null;
+    liveness: Liveness;
+    livenessAt: number;
+  }>();
   const seen = new Set<string>();
   for (const row of rows) {
     if (!finished(row)) continue;
@@ -359,22 +431,62 @@ export function summarizeBlendRuns(
     const prev = best.get(key);
     const contributed = contributedHeat(row);
     const audit = auditPeak(row);
+    const blend = isBlendDecision(row);
+    const funds = fundsOf(row);
+    const at = scannedAt(next);
+    const live = livenessOf(row);
     if (!prev) {
-      best.set(key, { latest: next, peak: contributed, count: 1, original: audit });
+      best.set(key, {
+        latest: next,
+        peak: contributed,
+        count: 1,
+        original: audit,
+        blend,
+        funds,
+        fundsAt: funds != null ? at : 0,
+        name: next.contract_name,
+        liveness: live,
+        livenessAt: live !== "live" ? at : 0,
+      });
       continue;
     }
     prev.peak = Math.max(prev.peak, contributed);
     if (audit != null) prev.original = prev.original == null ? audit : Math.max(prev.original, audit);
     prev.count += 1;
-    if (newer(next, prev.latest)) prev.latest = next;
+    if (funds != null && at >= prev.fundsAt) {
+      prev.funds = funds;
+      prev.fundsAt = at;
+    }
+    if (!prev.name && next.contract_name) prev.name = next.contract_name;
+    if (next.contract_name && blend) prev.name = next.contract_name;
+    if (live !== "live" && at >= prev.livenessAt) {
+      prev.liveness = live;
+      prev.livenessAt = at;
+    }
+    const take = blend && !prev.blend ? true : blend === prev.blend && newer(next, prev.latest);
+    if (take) {
+      prev.latest = next;
+      prev.blend = blend;
+    }
   }
   const ranked = [...best.values()].map((acc) => {
     const age = acc.latest.scanned_at ? now - scannedAt(acc.latest) : Number.POSITIVE_INFINITY;
     const stale =
-      acc.latest.liveness === "live" && acc.peak >= STALE_MIN_HEAT && age >= STALE_AFTER_MS;
-    return { ...acc.latest, peak_heat: acc.peak, original_peak: acc.original, history_count: acc.count, stale };
+      acc.liveness === "live" && acc.peak >= STALE_MIN_HEAT && age >= STALE_AFTER_MS;
+    return {
+      ...acc.latest,
+      contract_name: acc.latest.contract_name || acc.name,
+      funds_usd: acc.funds ?? acc.latest.funds_usd,
+      liveness: acc.liveness,
+      peak_heat: acc.peak,
+      original_peak: acc.original,
+      history_count: acc.count,
+      stale,
+    };
   });
   ranked.sort((a, b) => {
+    const proof = Number(b.verdict === "yes") - Number(a.verdict === "yes");
+    if (proof !== 0) return proof;
     if (b.peak_heat !== a.peak_heat) return b.peak_heat - a.peak_heat;
     const funds = (b.funds_usd ?? -1) - (a.funds_usd ?? -1);
     if (funds !== 0) return funds;
