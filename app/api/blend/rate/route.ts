@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import {
   SCAN_RATE_HISTORY_ID,
   hoursFromStats,
+  scanLog,
   summarizeScanRate,
   type ScanRateRow,
 } from "@/lib/eth-scanner/scan-rate";
@@ -34,7 +35,7 @@ export async function GET() {
     for (let from = 0; from < 20_000; from += PAGE) {
       const { data, error } = await sb
         .from("test_scan_runs")
-        .select("address,kind,created_at")
+        .select("address,kind,created_at,contract_name,blend_bucket,bucket,heat,blend_heat,status,heat_breakdown,notes,drop_reason")
         .gte("created_at", since)
         .order("created_at", { ascending: true })
         .range(from, from + PAGE - 1);
@@ -69,6 +70,7 @@ export async function GET() {
       scans_per_hour: summary.scansPerHour,
       recent: summary.recent,
       hours: summary.hours.slice(-48),
+      log: scanLog(rows),
       saved_at: now,
     });
   } catch {
