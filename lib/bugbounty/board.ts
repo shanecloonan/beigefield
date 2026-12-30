@@ -43,6 +43,8 @@ export type BlendRunLike = {
   blend_receipt?: unknown;
   drain_probability?: unknown;
   bug_classes?: unknown;
+  agreement_score?: unknown;
+  engines_agreeing?: unknown;
 };
 
 /** The desk has two scan origins: a named list, or the automatic run. */
@@ -82,6 +84,12 @@ export type LeaderRow = {
   origin: ScanOrigin;
   /** Display-only notes. They do not change heat, the bucket, or the rank. */
   review_notes: string[];
+  /** Stored bug classes. Display only. */
+  bug_classes: string[];
+  /** Engine agreement on the stored finding. Display only. */
+  agreement_score: number | null;
+  engines_agreeing: string[];
+  finding_rule: string | null;
 };
 
 export type BlendBoard = {
@@ -164,6 +172,44 @@ function receiptFindings(row: BlendRunLike): Record<string, unknown>[] {
 function hasDrainProof(row: BlendRunLike): boolean {
   if (row.proven_caller_profit === true) return true;
   return receiptFindings(row).some((finding) => String(finding.kind || "") === "drain-proof");
+}
+
+function stringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const item of value) {
+    const text = String(item || "").trim();
+    if (text && !out.includes(text)) out.push(text);
+  }
+  return out;
+}
+
+function topFinding(row: BlendRunLike): Record<string, unknown> | null {
+  const findings = receiptFindings(row);
+  return findings.find((finding) => String(finding.kind || "") === "drain-proof") || findings[0] || null;
+}
+
+/** Receipt details the desk can show. They do not change the verdict or the rank. */
+export function receiptDetails(row: BlendRunLike): {
+  bug_classes: string[];
+  agreement_score: number | null;
+  engines_agreeing: string[];
+  finding_rule: string | null;
+} {
+  const receipt = receiptOf(row);
+  const finding = topFinding(row);
+  const agreement = Number(row.agreement_score ?? finding?.agreement_score);
+  const classes = stringList(row.bug_classes).length ? stringList(row.bug_classes) : stringList(receipt?.bug_classes);
+  const engines = stringList(row.engines_agreeing).length
+    ? stringList(row.engines_agreeing)
+    : stringList(finding?.engines_agreeing);
+  const rule = String(finding?.rule || "").trim();
+  return {
+    bug_classes: classes,
+    agreement_score: Number.isFinite(agreement) ? agreement : null,
+    engines_agreeing: engines,
+    finding_rule: rule || null,
+  };
 }
 
 /** Desk bucket, in the page's words. Blend's drain-found is Yes. */
@@ -350,6 +396,7 @@ function toRow(address: string, row: BlendRunLike): LeaderRow {
     disclosure_status: disclosureStatus(breakdownOf(row)),
     origin: scanOrigin(row),
     review_notes: reviewNotes(row, decision.verdict, heatOf(row)),
+    ...receiptDetails(row),
   };
 }
 

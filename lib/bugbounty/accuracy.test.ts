@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { describe, it } from "node:test";
-import { summarizeBlendRuns, verdictOf } from "./board";
+import { receiptDetails, summarizeBlendRuns, verdictOf } from "./board";
 
 type FixtureReport = {
   bucket: string;
   heat: number;
-  findings?: { kind?: string }[];
+  findings?: { kind?: string; rule?: string; agreement_score?: number; engines_agreeing?: string[] }[];
   heat_breakdown?: Record<string, unknown>;
   target?: { funds_usd?: number };
+  bug_classes?: string[];
+  drain_probability?: number;
 };
 
 const ADDR = {
@@ -59,11 +61,13 @@ function stored(address: string, name: string, report: FixtureReport, created: s
     proven_caller_profit: (report.findings || []).some((finding) => finding.kind === "drain-proof"),
     known_safe: Boolean(report.heat_breakdown?.known_safe),
     heat_breakdown: {},
+    bug_classes: report.bug_classes || [],
     blend_receipt: {
       bucket: report.bucket,
       heat: report.heat,
       findings: report.findings || [],
       heat_breakdown: report.heat_breakdown || {},
+      bug_classes: report.bug_classes || [],
     },
   };
 }
@@ -133,5 +137,23 @@ describe("bug bounty accuracy on known fixtures", () => {
     const empty = board.leaderboard.find((row) => row.address === ADDR.empty);
     assert.ok(empty?.review_notes.includes("no value held"));
     assert.equal(leaky?.review_notes.includes("funds unchecked"), false);
+  });
+
+  it("shows stored bug classes and engine agreement without changing the verdict", () => {
+    const leaky = stored(ADDR.leaky, "leaky", reports.leaky, "2026-12-01T00:00:00Z");
+    const safe = stored(ADDR.safe, "safe", reports.safe, "2026-12-01T00:00:00Z");
+    const leakyDetails = receiptDetails(leaky);
+    assert.equal(verdictOf(leaky).verdict, "yes");
+    assert.equal(leakyDetails.finding_rule, "no_third_party_balance_drop");
+    assert.ok(leakyDetails.bug_classes.includes("unprivileged-caller-profit"));
+    assert.equal(leakyDetails.engines_agreeing.length, 4);
+    assert.equal(leakyDetails.agreement_score, 1);
+    assert.equal(verdictOf(safe).verdict, "no");
+    assert.equal(receiptDetails(safe).finding_rule, null);
+    const board = summarizeBlendRuns([leaky, safe], 100, Date.parse("2026-12-03T00:00:00Z"));
+    assert.equal(board.leaderboard[0].verdict, "yes");
+    assert.equal(board.leaderboard[0].finding_rule, "no_third_party_balance_drop");
+    assert.equal(board.totals.yes, 1);
+    assert.equal(board.totals.no, 1);
   });
 });
