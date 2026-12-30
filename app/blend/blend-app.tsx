@@ -78,6 +78,7 @@ type Board = {
     original_peak?: number | null;
     evidence_tags?: string[];
     disclosure_status?: "" | "unreviewed" | "reviewing" | "fp" | "credible";
+    origin?: string;
   }[];
   flagged?: {
     address: string;
@@ -87,6 +88,7 @@ type Board = {
     liveness?: string;
     contract_name: string | null;
     scanned_at?: string | null;
+    origin?: string;
   }[];
   requeue?: { address: string; heat: number; peak_heat?: number; scanned_at?: string | null }[];
 };
@@ -203,7 +205,7 @@ export default function BlendApp() {
     scans_per_hour: number | null;
     recent: { address: string; at: string; ms: number }[];
     hours: { hour: string; scans: number; avgMs: number; lastMs: number }[];
-    log?: { address: string; name: string | null; result: string; score: number; ms: number | null; at: string }[];
+    log?: { address: string; name: string | null; result: string; score: number; ms: number | null; at: string; origin?: string }[];
   } | null>(null);
   const [rateError, setRateError] = useState<string | null>(null);
   const [scanStartedAt, setScanStartedAt] = useState<number | null>(null);
@@ -218,7 +220,7 @@ export default function BlendApp() {
     random_enabled: boolean;
     schedule: string;
     lists: { id: string; name: string; scanned: number; total: number; unscanned: number; buckets: { drain: number; maybe: number; no: number } }[];
-    random_stream: { address: string; bucket: string; heat: number; at: string | null }[];
+    random_stream: { address: string; bucket: string; heat: number; at: string | null; origin?: string }[];
     connected: boolean;
     stages?: { stage: string; status: string }[];
     passes?: string[];
@@ -432,7 +434,7 @@ export default function BlendApp() {
                       <span className="ml-2 inline-block rounded border border-brand-700 px-1.5 py-0.5 uppercase tracking-wider text-brand-400">
                         {row.chain || "ethereum"}
                       </span>
-                      <span className="mt-0.5 block text-[10px] text-brand-500">{scanDate(row.scanned_at)}</span>
+                      <span className="mt-0.5 block text-[10px] text-brand-500">{scanDate(row.scanned_at)} · {row.origin || "Auto scan"}</span>
                     </span>
                     <span className="shrink-0 uppercase tracking-wider text-brand-400">
                       {row.liveness === "dead" ? "Dead" : "Exploited"}
@@ -484,7 +486,7 @@ export default function BlendApp() {
                     <td className="px-3 py-2">
                       {row.contract_name && <span className="block text-brand-100">{row.contract_name}</span>}
                       <span className="block font-mono text-[10px] text-brand-400">{row.address}</span>
-                      <span className="mt-0.5 block text-[10px] text-brand-500">{scanDate(row.scanned_at)}</span>
+                      <span className="mt-0.5 block text-[10px] text-brand-500">{scanDate(row.scanned_at)} · {row.origin || "Auto scan"}</span>
                     </td>
                     <td className="px-3 py-2">
                       <span className="inline-block rounded border border-brand-700 px-1.5 py-0.5 uppercase tracking-wider text-brand-300">
@@ -726,7 +728,7 @@ export default function BlendApp() {
             <h2 id="log-heading" className="text-[11px] tracking-[0.2em] uppercase text-gold/80 font-semibold">
               Latest scans
             </h2>
-            <p className="text-[10px] uppercase tracking-[0.16em] text-brand-500">Last 24 hours</p>
+            <p className="text-[10px] uppercase tracking-[0.16em] text-brand-500">Last 24 hours · Auto scan or Manual list</p>
           </div>
           {rateError && <p className="px-4 pt-3 text-sm text-rose-300">{rateError}</p>}
           <ul className="mt-3 max-h-[28rem] overflow-y-auto">
@@ -740,7 +742,7 @@ export default function BlendApp() {
                 </div>
                 <p className="mt-1 break-all font-mono text-[10px] text-brand-400">{row.address}</p>
                 <div className="mt-1 flex items-baseline justify-between gap-3 text-[11px] text-brand-500">
-                  <span className="tabular-nums">{scanDateTime(row.at)} UTC</span>
+                  <span className="tabular-nums">{scanDateTime(row.at)} UTC · {row.origin || "Auto scan"}</span>
                   <span className="tabular-nums text-brand-300">{paceLabel(row.ms)}</span>
                 </div>
               </li>
@@ -768,7 +770,7 @@ export default function BlendApp() {
                 <li key={`${row.at}-${row.address}`} className="font-mono text-brand-300">
                   <span className="block break-all">{row.address}</span>
                   <span className="mt-0.5 block text-[10px] text-brand-500">
-                    {row.bucket} · heat {row.heat} · {scanDate(row.at)}
+                    {row.bucket} · heat {row.heat} · {row.origin || "Auto scan"} · {scanDate(row.at)}
                   </span>
                 </li>
               ))}

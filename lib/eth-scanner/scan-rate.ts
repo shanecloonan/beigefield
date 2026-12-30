@@ -5,7 +5,7 @@
  * pipeline was idle.
  */
 
-import { heatOf, verdictOf } from "@/lib/eth-scanner/blend-board";
+import { heatOf, scanOrigin, verdictOf, type ScanOrigin } from "@/lib/eth-scanner/blend-board";
 
 export const SCAN_RATE_IDLE_MS = 12 * 60 * 1000;
 export const SCAN_RATE_PAIR_MS = 8_000;
@@ -25,6 +25,8 @@ export type ScanRateRow = {
   heat_breakdown?: unknown;
   notes?: unknown;
   drop_reason?: unknown;
+  discovery_source?: unknown;
+  list_id?: unknown;
 };
 
 export type ScanCompletion = {
@@ -41,6 +43,7 @@ export type ScanLogEntry = {
   score: number;
   ms: number | null;
   at: string;
+  origin: ScanOrigin;
 };
 
 export type ScanPace = {
@@ -92,7 +95,14 @@ export function scanCompletions(rows: ScanRateRow[]): ScanCompletion[] {
     if (prev && prev.address === row.address && row.atMs - prev.atMs <= SCAN_RATE_PAIR_MS) {
       prev.at = row.at;
       prev.atMs = row.atMs;
-      if (row.kind === "blend" || String(prev.row.kind || "") !== "blend") prev.row = row.row;
+      if (row.kind === "blend" || String(prev.row.kind || "") !== "blend") {
+        const kept = prev.row;
+        prev.row = row.row;
+        if (!prev.row.discovery_source && kept.discovery_source) prev.row = { ...prev.row, discovery_source: kept.discovery_source };
+        if (!prev.row.list_id && kept.list_id) prev.row = { ...prev.row, list_id: kept.list_id };
+      } else if (!prev.row.discovery_source && row.row.discovery_source) {
+        prev.row = { ...prev.row, discovery_source: row.row.discovery_source, list_id: prev.row.list_id || row.row.list_id };
+      }
       continue;
     }
     out.push({ address: row.address, at: row.at, atMs: row.atMs, row: row.row });
@@ -179,6 +189,7 @@ export function scanLog(rows: ScanRateRow[], now = Date.now(), windowMs = 24 * 6
         score: heatOf(item.row),
         ms: paces.get(`${item.address}|${item.at}`) ?? null,
         at: item.at,
+        origin: scanOrigin(item.row),
       };
     });
 }

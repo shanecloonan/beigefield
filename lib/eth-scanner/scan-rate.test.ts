@@ -47,8 +47,8 @@ test("the day log keeps the blend result, score, duration, and time", () => {
   const log = scanLog(
     [
       { address: A, kind: "lane-a", created_at: "2026-12-30T08:00:00.000Z", heat: 0, blend_bucket: null },
-      { address: A, kind: "blend", created_at: "2026-12-30T08:00:01.000Z", contract_name: "Vault", blend_bucket: "no", blend_heat: 0, heat: 0 },
-      { address: B, kind: "blend", created_at: "2026-12-30T08:00:19.000Z", contract_name: "Pool", blend_bucket: "maybe", blend_heat: 4, heat: 1 },
+      { address: A, kind: "blend", created_at: "2026-12-30T08:00:01.000Z", contract_name: "Vault", blend_bucket: "no", blend_heat: 0, heat: 0, discovery_source: "master_list", list_id: "list-2" },
+      { address: B, kind: "blend", created_at: "2026-12-30T08:00:19.000Z", contract_name: "Pool", blend_bucket: "maybe", blend_heat: 4, heat: 1, discovery_source: "random_scan" },
       { address: C, kind: "blend", created_at: "2026-12-28T08:00:00.000Z", blend_bucket: "no", heat: 0 },
     ],
     now,
@@ -58,7 +58,9 @@ test("the day log keeps the blend result, score, duration, and time", () => {
   assert.equal(log[0].result, "Maybe");
   assert.equal(log[0].score, 4);
   assert.equal(log[0].ms, 18_000);
+  assert.equal(log[0].origin, "Auto scan");
   assert.equal(log[1].name, "Vault");
   assert.equal(log[1].result, "No");
   assert.equal(log[1].ms, null);
+  assert.equal(log[1].origin, "Manual list");
 });

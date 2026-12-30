@@ -4,6 +4,7 @@
  */
 
 import { NextResponse } from "next/server";
+import { scanOrigin } from "@/lib/eth-scanner/blend-board";
 import { classifyOutcome, loadMasterLists, normalizeAddress, runMatchesList } from "@/lib/eth-scanner/lists";
 import { createServiceSupabaseClient } from "@/lib/eth-scanner/service-supabase";
 
@@ -112,6 +113,7 @@ export async function GET() {
       bucket: run.bucket || "no",
       heat: Number(run.heat || 0),
       at: run.created_at || null,
+      origin: scanOrigin(run),
     }));
   return json({
     ok: true,

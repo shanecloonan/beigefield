@@ -1,10 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { livenessOf, summarizeBlendRuns, verdictOf } from "./blend-board";
+import { livenessOf, scanOrigin, summarizeBlendRuns, verdictOf } from "./blend-board";
 
 const ADDR_A = "0x1111111111111111111111111111111111111111";
 const ADDR_B = "0x2222222222222222222222222222222222222222";
 const ADDR_C = "0x3333333333333333333333333333333333333333";
+
+test("a list scan is Manual list and every other scan is Auto scan", () => {
+  assert.equal(scanOrigin({ discovery_source: "master_list", list_id: "list-1" }), "Manual list");
+  assert.equal(scanOrigin({ discovery_source: "bug-bounty" }), "Manual list");
+  assert.equal(scanOrigin({ discovery_source: "random_scan" }), "Auto scan");
+  assert.equal(scanOrigin({ discovery_source: "fresh-deploy" }), "Auto scan");
+  assert.equal(scanOrigin({ discovery_source: "signal_rerun" }), "Auto scan");
+});
 
 test("drain-found is Yes, and heat without a drain is Maybe", () => {
   assert.equal(verdictOf({ blend_bucket: "drain-found" }).label, "Yes");
@@ -29,6 +37,8 @@ test("one contract, highest heat, and the three desk totals", () => {
       funds_usd: 4000,
       contract_name: "Vault",
       created_at: "2026-01-02T00:00:00Z",
+      discovery_source: "master_list",
+      list_id: "list-1",
     },
     { address: ADDR_B, heat: 3, bucket: "manual-review", status: "done", tvl_usd: 80, created_at: "2026-01-03T00:00:00Z" },
     { address: ADDR_C, blend_bucket: "no", heat: 0, status: "dropped", money_at_risk_usd: 10 },
@@ -46,8 +56,10 @@ test("one contract, highest heat, and the three desk totals", () => {
   assert.equal(board.leaderboard[0].label, "Yes");
   assert.equal(board.leaderboard[0].funds_usd, 4000);
   assert.equal(board.leaderboard[0].contract_name, "Vault");
+  assert.equal(board.leaderboard[0].origin, "Manual list");
   assert.equal(board.leaderboard[1].address, ADDR_B);
   assert.equal(board.leaderboard[1].funds_usd, 80);
+  assert.equal(board.leaderboard[1].origin, "Auto scan");
   assert.equal(board.leaderboard[2].label, "No");
 });
 
