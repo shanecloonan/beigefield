@@ -408,6 +408,36 @@ export default function BlendApp() {
         </p>
         <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-brand-50">Blend</h1>
 
+        <section className="mt-8 rounded-lg border border-brand-800 bg-brand-900/40 p-4" aria-labelledby="bounty-heading">
+          <h2 id="bounty-heading" className="text-[11px] tracking-[0.2em] uppercase text-gold/80 font-semibold">
+            Bug bounty
+          </h2>
+          <InfoNote>
+            Upload a spreadsheet with one column headed contract address. Those contracts are scanned before the automatic run.
+          </InfoNote>
+          <label className="mt-3 block text-[11px] uppercase tracking-[0.14em] text-brand-300">
+            {bountyBusy ? "Uploading" : "Upload spreadsheet"}
+            <input
+              type="file"
+              accept={BOUNTY_ACCEPT}
+              disabled={bountyBusy}
+              className="mt-2 block w-full text-xs normal-case tracking-normal text-brand-400 file:mr-3 file:rounded-md file:border file:border-brand-700 file:bg-transparent file:px-3 file:py-2 file:text-[11px] file:uppercase file:tracking-[0.14em] file:text-brand-300"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void uploadBounty(file);
+              }}
+            />
+          </label>
+          {bounty && (
+            <p className="mt-3 text-xs text-brand-400">
+              {bounty.pending.toLocaleString()} waiting · {bounty.done.toLocaleString()} scanned
+              {bounty.filename ? ` · ${bounty.filename}` : ""}
+            </p>
+          )}
+          {bountyNotice && <p className="mt-2 text-xs text-brand-300">{bountyNotice}</p>}
+        </section>
+
         <section className="mt-8 overflow-hidden rounded-lg border border-brand-800 bg-brand-900/40 p-4" aria-labelledby="board-heading">
           <div className="flex items-baseline justify-between gap-3">
             <h2 id="board-heading" className="text-[11px] tracking-[0.2em] uppercase text-gold/80 font-semibold">
@@ -579,36 +609,6 @@ export default function BlendApp() {
               </tbody>
             </table>
           </div>
-        </section>
-
-        <section className="mt-8 rounded-lg border border-brand-800 bg-brand-900/40 p-4" aria-labelledby="bounty-heading">
-          <h2 id="bounty-heading" className="text-[11px] tracking-[0.2em] uppercase text-gold/80 font-semibold">
-            Bug bounty
-          </h2>
-          <InfoNote>
-            Upload a spreadsheet with one column headed contract address. Those contracts are scanned before the automatic run.
-          </InfoNote>
-          <label className="mt-3 block text-[11px] uppercase tracking-[0.14em] text-brand-300">
-            {bountyBusy ? "Uploading" : "Upload spreadsheet"}
-            <input
-              type="file"
-              accept={BOUNTY_ACCEPT}
-              disabled={bountyBusy}
-              className="mt-2 block w-full text-xs normal-case tracking-normal text-brand-400 file:mr-3 file:rounded-md file:border file:border-brand-700 file:bg-transparent file:px-3 file:py-2 file:text-[11px] file:uppercase file:tracking-[0.14em] file:text-brand-300"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                if (file) void uploadBounty(file);
-              }}
-            />
-          </label>
-          {bounty && (
-            <p className="mt-3 text-xs text-brand-400">
-              {bounty.pending.toLocaleString()} waiting · {bounty.done.toLocaleString()} scanned
-              {bounty.filename ? ` · ${bounty.filename}` : ""}
-            </p>
-          )}
-          {bountyNotice && <p className="mt-2 text-xs text-brand-300">{bountyNotice}</p>}
         </section>
 
         <section className="mt-8 overflow-hidden rounded-lg border border-brand-800 bg-brand-900/40 p-4" aria-labelledby="rate-heading">
