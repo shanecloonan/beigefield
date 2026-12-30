@@ -4,6 +4,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { CHAIN_FILTERS } from "@/lib/eth-scanner/chain-filters";
 import { groupByEngineRule } from "@/lib/eth-scanner/desk/blend-groups";
+import {
+  isBountySpreadsheetFilename,
+  parseBountySpreadsheet,
+} from "@/lib/eth-scanner/bounty-spreadsheet";
+
+const BOUNTY_ACCEPT = ".xlsx,.xls,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv";
 
 const SCAN_SOURCE = "public.test_scan_runs";
 type EngineRow = { engine: string; status: string; note?: string; version_pin?: string };
@@ -124,6 +130,9 @@ export default function BlendApp() {
   const [sample, setSample] = useState<{ address: string; contract_name: string | null } | null>(null);
   const [board, setBoard] = useState<Board | null>(null);
   const [boardError, setBoardError] = useState<string | null>(null);
+  const [bounty, setBounty] = useState<{ pending: number; done: number; filename: string | null } | null>(null);
+  const [bountyNotice, setBountyNotice] = useState<string | null>(null);
+  const [bountyBusy, setBountyBusy] = useState(false);
   const [chain, setChain] = useState("ethereum");
   const [live, setLive] = useState<{
     phase: string;
@@ -162,6 +171,18 @@ export default function BlendApp() {
     }
   }, [chain]);
 
+  const loadBounty = useCallback(async () => {
+    const res = await fetch("/api/blend/bounty", { cache: "no-store" });
+    const body = await res.json();
+    if (body.ok) {
+      setBounty({
+        pending: Number(body.pending || 0),
+        done: Number(body.done || 0),
+        filename: body.filename || null,
+      });
+    }
+  }, []);
+
   const loadCatalog = useCallback(async () => {
     const res = await fetch("/api/blend", { cache: "no-store" });
     const body = await res.json();
@@ -179,15 +200,59 @@ export default function BlendApp() {
       void loadCatalog();
       void loadLive();
       void loadBoard();
+      void loadBounty();
     }, 0);
     const timer = window.setInterval(() => void loadLive(), 20000);
-    const boardTimer = window.setInterval(() => void loadBoard(), 60000);
+    const boardTimer = window.setInterval(() => {
+      void loadBoard();
+      void loadBounty();
+    }, 60000);
     return () => {
       window.clearTimeout(kick);
       window.clearInterval(timer);
       window.clearInterval(boardTimer);
     };
-  }, [loadCatalog, loadLive, loadBoard]);
+  }, [loadCatalog, loadLive, loadBoard, loadBounty]);
+
+  const uploadBounty = useCallback(async (file: File) => {
+    if (bountyBusy) return;
+    if (!isBountySpreadsheetFilename(file.name)) {
+      setBountyNotice("Upload a .xlsx, .xls, or .csv spreadsheet.");
+      return;
+    }
+    setBountyBusy(true);
+    setBountyNotice("Reading spreadsheet…");
+    try {
+      const parsed = parseBountySpreadsheet(await file.arrayBuffer(), file.name);
+      if (!parsed.ok) {
+        setBountyNotice(parsed.error);
+        return;
+      }
+      const res = await fetch("/api/blend/bounty", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ addresses: parsed.addresses, filename: file.name }),
+      });
+      const body = await res.json();
+      if (!body.ok) {
+        setBountyNotice(body.error || "The bug bounty spreadsheet could not be saved.");
+        return;
+      }
+      setBounty({
+        pending: Number(body.pending || 0),
+        done: Number(body.done || 0),
+        filename: body.filename || file.name,
+      });
+      const skipped = parsed.skipped + Number(body.skipped || 0);
+      setBountyNotice(
+        `${parsed.addresses.length.toLocaleString()} contract${parsed.addresses.length === 1 ? "" : "s"} queued ahead of the automatic run${skipped ? ` · ${skipped} skipped` : ""}.`,
+      );
+    } catch {
+      setBountyNotice("The bug bounty spreadsheet could not be saved.");
+    } finally {
+      setBountyBusy(false);
+    }
+  }, [bountyBusy]);
 
   const runRandom = useCallback(async () => {
     setBusy("random");
@@ -385,6 +450,36 @@ export default function BlendApp() {
               </tbody>
             </table>
           </div>
+        </section>
+
+        <section className="mt-8 rounded-lg border border-brand-800 bg-brand-900/40 p-4" aria-labelledby="bounty-heading">
+          <h2 id="bounty-heading" className="text-[11px] tracking-[0.2em] uppercase text-gold/80 font-semibold">
+            Bug bounty
+          </h2>
+          <p className="mt-2 text-xs leading-5 text-brand-400">
+            Upload a spreadsheet with one column headed contract address. Those contracts are scanned before the automatic run.
+          </p>
+          <label className="mt-3 block text-[11px] uppercase tracking-[0.14em] text-brand-300">
+            {bountyBusy ? "Uploading" : "Upload spreadsheet"}
+            <input
+              type="file"
+              accept={BOUNTY_ACCEPT}
+              disabled={bountyBusy}
+              className="mt-2 block w-full text-xs normal-case tracking-normal text-brand-400 file:mr-3 file:rounded-md file:border file:border-brand-700 file:bg-transparent file:px-3 file:py-2 file:text-[11px] file:uppercase file:tracking-[0.14em] file:text-brand-300"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void uploadBounty(file);
+              }}
+            />
+          </label>
+          {bounty && (
+            <p className="mt-3 text-xs text-brand-400">
+              {bounty.pending.toLocaleString()} waiting · {bounty.done.toLocaleString()} scanned
+              {bounty.filename ? ` · ${bounty.filename}` : ""}
+            </p>
+          )}
+          {bountyNotice && <p className="mt-2 text-xs text-brand-300">{bountyNotice}</p>}
         </section>
 
         <section className="mt-8 rounded-lg border border-brand-800 bg-brand-900/40 p-4" aria-labelledby="live-heading">
