@@ -4,7 +4,7 @@
  */
 
 import { NextResponse } from "next/server";
-import { scanOrigin } from "@/lib/bugbounty/board";
+import { heatOf, scanOrigin, verdictOf, type BlendRunLike } from "@/lib/bugbounty/board";
 import { classifyOutcome, loadMasterLists, normalizeAddress, runMatchesList } from "@/lib/eth-scanner/lists";
 import { createServiceSupabaseClient } from "@/lib/eth-scanner/service-supabase";
 
@@ -24,7 +24,7 @@ type CycleRow = {
   last_error?: string | null;
 };
 
-type RunRow = {
+type RunRow = BlendRunLike & {
   address?: string;
   bucket?: string;
   heat?: number;
@@ -35,6 +35,11 @@ type RunRow = {
   notes?: unknown;
   heat_breakdown?: unknown;
 };
+
+const RUN_COLUMNS =
+  "address,bucket,heat,blend_heat,blend_bucket,kind,discovery_source,list_id,dedupe_key,created_at,notes,heat_breakdown,proven_caller_profit,known_safe,blend_receipt";
+const RUN_COLUMNS_FALLBACK =
+  "address,bucket,heat,discovery_source,list_id,dedupe_key,created_at,notes,heat_breakdown";
 
 export async function GET() {
   const loaded = loadMasterLists();
@@ -56,10 +61,18 @@ export async function GET() {
       }
       const recent = await sb
         .from("test_scan_runs")
-        .select("address,bucket,heat,discovery_source,list_id,dedupe_key,created_at,notes,heat_breakdown")
+        .select(RUN_COLUMNS)
         .order("created_at", { ascending: false })
         .limit(80);
       if (!recent.error && recent.data) runs = recent.data as RunRow[];
+      else {
+        const fallback = await sb
+          .from("test_scan_runs")
+          .select(RUN_COLUMNS_FALLBACK)
+          .order("created_at", { ascending: false })
+          .limit(80);
+        if (!fallback.error && fallback.data) runs = fallback.data as RunRow[];
+      }
       const current = String((cycle?.stats && typeof cycle.stats === "object" ? cycle.stats.current_address : "") || "").trim().toLowerCase();
       if (current) {
         const journal = await sb
@@ -93,7 +106,8 @@ export async function GET() {
       const addr = normalizeAddress(run.address);
       if (!addr || seen.has(addr)) continue;
       seen.add(addr);
-      const outcome = classifyOutcome(run);
+      const verdict = verdictOf(run).verdict;
+      const outcome = verdict === "yes" ? "drain" : verdict === "maybe" || verdict === "no" ? verdict : classifyOutcome(run);
       if (outcome) buckets[outcome] += 1;
     }
     return {
@@ -110,8 +124,8 @@ export async function GET() {
     .slice(0, 12)
     .map((run) => ({
       address: run.address || "",
-      bucket: run.bucket || "no",
-      heat: Number(run.heat || 0),
+      bucket: verdictOf(run).verdict === "yes" ? "drain-found" : verdictOf(run).bucket,
+      heat: heatOf(run),
       at: run.created_at || null,
       origin: scanOrigin(run),
     }));

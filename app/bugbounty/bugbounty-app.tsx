@@ -80,6 +80,10 @@ type Board = {
     disclosure_status?: "" | "unreviewed" | "reviewing" | "fp" | "credible";
     origin?: string;
     review_notes?: string[];
+    bug_classes?: string[];
+    agreement_score?: number | null;
+    engines_agreeing?: string[];
+    finding_rule?: string | null;
   }[];
   flagged?: {
     address: string;
@@ -540,6 +544,17 @@ export default function BugBountyApp() {
                       {row.review_notes && row.review_notes.length > 0 ? (
                         <span className="mt-0.5 block text-[10px] uppercase tracking-wider text-brand-300">
                           {row.review_notes.join(" · ")}
+                        </span>
+                      ) : null}
+                      {row.finding_rule || (row.bug_classes && row.bug_classes.length > 0) || (row.engines_agreeing && row.engines_agreeing.length > 0) ? (
+                        <span className="mt-0.5 block text-[10px] text-brand-400">
+                          {[
+                            row.finding_rule,
+                            row.bug_classes && row.bug_classes.length ? row.bug_classes.join(", ") : "",
+                            row.engines_agreeing && row.engines_agreeing.length
+                              ? `${row.engines_agreeing.length} engines${row.agreement_score != null ? ` · ${row.agreement_score.toFixed(2)}` : ""}`
+                              : "",
+                          ].filter(Boolean).join(" · ")}
                         </span>
                       ) : null}
                     </td>
