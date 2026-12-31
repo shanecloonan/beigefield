@@ -35,6 +35,8 @@ const SLITHER_RULES = new Set([
   "arbitrary-send-erc20-permit",
   "suicidal",
   "unprotected-upgrade",
+  "controlled-delegatecall",
+  "delegatecall-loop",
 ]);
 
 function toolPath(): string {
@@ -143,7 +145,11 @@ export function corePromotes(findings: CoreFinding[]): boolean {
     || row.rule.startsWith("slither-arbitrary-send")
     || row.rule === "slither-suicidal"
     || row.rule === "slither-unprotected-upgrade"
+    || row.rule === "slither-controlled-delegatecall"
+    || row.rule === "slither-delegatecall-loop"
     || row.rule === "bytecode-selfdestruct"
+    || row.rule === "unprotected-upgrade-call"
+    || row.rule === "open-initialize"
     || row.rule === "proxy-implementation-missing"
     || row.rule === "uninitialized-owner"
     || row.rule === "uninitialized-implementation"
@@ -307,6 +313,8 @@ export async function readProxyImplementation(address: string): Promise<string> 
   if (uups) return uups;
   const eip897 = abiAddress(await rpcCall("eth_call", [{ to: address, data: "0x5c60da1b" }, "latest"]));
   if (eip897 && eip897 !== address) return eip897;
+  const named = abiAddress(await rpcCall("eth_call", [{ to: address, data: "0xaaf10f42" }, "latest"]));
+  if (named && named !== address) return named;
   const beacon = wordAddress(await rpcCall("eth_getStorageAt", [address, BEACON_SLOT, "latest"]));
   if (!beacon) return "";
   const called = await rpcCall("eth_call", [{ to: beacon, data: "0x5c60da1b" }, "latest"]);
@@ -394,6 +402,65 @@ async function erc4626Inflation(address: string, bytecode: string, extraBytecode
     data: `0xc6e6f592${unit.toString(16).padStart(64, "0")}`,
   }, "latest"])) ?? 1n;
   return erc4626InflationFinding({ supply, assets, unit, sharesForUnit });
+}
+
+type Probe = "ok" | "revert" | "fail";
+
+async function rpcProbe(to: string, data: string): Promise<Probe> {
+  const payload = JSON.stringify({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "eth_call",
+    params: [{ to, data }, "latest"],
+  });
+  for (const rpc of ["https://ethereum.publicnode.com", "https://cloudflare-eth.com"]) {
+    try {
+      const response = await fetch(rpc, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: payload,
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (!response.ok) continue;
+      const body = (await response.json()) as { result?: unknown; error?: { code?: number; message?: string } };
+      if (body.error) {
+        const message = String(body.error.message || "");
+        if (body.error.code === 3 || /revert/i.test(message)) return "revert";
+        continue;
+      }
+      if (String(body.result || "").startsWith("0x")) return "ok";
+    } catch {
+      continue;
+    }
+  }
+  return "fail";
+}
+
+function padAddress(address: string): string {
+  return address.replace(/^0x/i, "").toLowerCase().padStart(64, "0");
+}
+
+async function openPrivilegeFindings(address: string, bytecode: string, implementation: string, extraBytecode = ""): Promise<CoreFinding[]> {
+  const selectors = selectorSet(bytecode);
+  for (const selector of selectorSet(extraBytecode)) selectors.add(selector);
+  const next = implementation || address;
+  const findings: CoreFinding[] = [];
+  if (selectors.has("3659cfe6")) {
+    if (await rpcProbe(address, `0x3659cfe6${padAddress(next)}`) === "ok") {
+      findings.push(finding("unprotected-upgrade-call", "upgradeTo() succeeded for an unprivileged caller."));
+    }
+  } else if (selectors.has("4f1ef286")) {
+    const data = `0x4f1ef286${padAddress(next)}${"0".repeat(63)}40${"0".repeat(64)}`;
+    if (await rpcProbe(address, data) === "ok") {
+      findings.push(finding("unprotected-upgrade-call", "upgradeToAndCall() succeeded for an unprivileged caller."));
+    }
+  }
+  if (selectors.has("8129fc1c") && await rpcProbe(address, "0x8129fc1c") === "ok") {
+    findings.push(finding("open-initialize", "initialize() succeeded for an unprivileged caller."));
+  } else if (selectors.has("c4d66de8") && await rpcProbe(address, `0xc4d66de8${padAddress("0x0000000000000000000000000000000000000001")}`) === "ok") {
+    findings.push(finding("open-initialize", "initialize(address) succeeded for an unprivileged caller."));
+  }
+  return findings;
 }
 
 async function uninitializedOwner(address: string, bytecode: string): Promise<boolean> {
@@ -520,6 +587,15 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
     const implCode = implementation && implementation !== address ? await runtimeBytecode(implementation) : "";
     const vault = await erc4626Inflation(address, code, implCode);
     if (vault) findings.push(vault);
+    findings.push(...await openPrivilegeFindings(
+      address,
+      code,
+      implementation && implementation !== address ? implementation : "",
+      implCode,
+    ));
+    if (implementation && implementation !== address && implCode && implCode !== "0x") {
+      findings.push(...await openPrivilegeFindings(implementation, implCode, ""));
+    }
     const facets = await readDiamondFacets(address);
     for (const facet of facets) {
       if (facet === address) continue;

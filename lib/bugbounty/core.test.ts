@@ -78,6 +78,17 @@ describe("bug bounty core rescoring", () => {
     `;
     assert.equal(corePromotes(analyzeCoreSource(decompiled, "decompiled")), true);
     assert.equal(corePromotes(analyzeCoreSource(safe, "safe-decompiled")), false);
+    const delegated = analyzeCoreSource(`
+      pragma solidity ^0.8.20;
+      contract Delegate {
+        function delegate(address to, bytes calldata data) external {
+          (bool ok,) = to.delegatecall(data);
+          require(ok);
+        }
+      }
+    `, "delegate");
+    assert.equal(delegated.some((row) => row.rule === "slither-controlled-delegatecall"), true);
+    assert.equal(corePromotes(delegated), true);
   });
 
   it("raises heat when a drain surface sits on a contract that still holds ETH", () => {
@@ -145,6 +156,20 @@ describe("bug bounty core rescoring", () => {
       rule: "erc4626-zero-share-deposit",
       label: "Bug Bounty Potential",
       evidence: "zero shares",
+    }]), true);
+    assert.equal(corePromotes([{
+      engine: "bugbounty-core",
+      kind: "core-surface",
+      rule: "unprotected-upgrade-call",
+      label: "Bug Bounty Potential",
+      evidence: "upgrade",
+    }]), true);
+    assert.equal(corePromotes([{
+      engine: "bugbounty-core",
+      kind: "core-surface",
+      rule: "open-initialize",
+      label: "Bug Bounty Potential",
+      evidence: "initialize",
     }]), true);
   });
 });
