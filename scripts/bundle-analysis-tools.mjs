@@ -39,9 +39,10 @@ const SOLC_VERSIONS = {
 };
 
 const HEIMDALL = {
+  // Heimdall 0.8.4 requires only GLIBC 2.34; 0.9.3 requires GLIBC 2.39.
   x64: {
-    url: "https://github.com/Jon-Becker/heimdall-rs/releases/download/0.9.3/heimdall-linux-amd64",
-    sha256: "8d58c97f56d584d5d0737d0d0895fc8c68b7b8b2b680f2a7842245789f0b4868",
+    url: "https://github.com/Jon-Becker/heimdall-rs/releases/download/0.8.4/heimdall-linux-amd64",
+    sha256: "f783e95323540775c8486a8ce3006f3a1526e3947e6ac8ee930b9849367a5c91",
   },
   arm64: {
     url: "https://github.com/Jon-Becker/heimdall-rs/releases/download/0.9.3/heimdall-linux-arm64",
