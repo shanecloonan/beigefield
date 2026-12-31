@@ -9,7 +9,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { contractInfo } from "evmole";
@@ -42,8 +42,54 @@ const SLITHER_RULES = new Set([
   "tx-origin",
 ]);
 
+function runtimeBin(): string {
+  return path.join(process.cwd(), "eth-scanner", ".analysis", "bin");
+}
+
+function runtimePythonBin(): string {
+  return path.join(process.cwd(), "eth-scanner", ".runtime", "python", "bin");
+}
+
 function toolPath(): string {
-  return [path.join(homedir(), ".local", "bin"), process.env.PATH || ""].filter(Boolean).join(path.delimiter);
+  return [runtimeBin(), path.join(homedir(), ".local", "bin"), process.env.PATH || ""]
+    .filter(Boolean)
+    .join(path.delimiter);
+}
+
+function resolveTool(name: string): string {
+  for (const dir of [runtimeBin(), runtimePythonBin(), path.join(homedir(), ".local", "bin")]) {
+    const candidate = path.join(dir, name);
+    if (existsSync(candidate)) return candidate;
+  }
+  return name;
+}
+
+function toolEnv(): NodeJS.ProcessEnv {
+  const bundled = existsSync(path.join(runtimeBin(), "slither"));
+  return {
+    ...process.env,
+    PATH: toolPath(),
+    ...(bundled ? { PYTHONNOUSERSITE: "1" } : {}),
+  };
+}
+
+let cachedToolStatus: { slither: boolean; heimdall: boolean; solc: boolean } | null = null;
+
+export function analysisToolStatus(): { slither: boolean; heimdall: boolean; solc: boolean } {
+  if (cachedToolStatus) return cachedToolStatus;
+  const present = (name: string) => {
+    const resolved = resolveTool(name);
+    const ran = spawnSync(resolved, ["--version"], { encoding: "utf8", timeout: 8_000, env: toolEnv() });
+    return ran.status === 0;
+  };
+  cachedToolStatus = { slither: present("slither"), heimdall: present("heimdall"), solc: present("solc") };
+  return cachedToolStatus;
+}
+
+function receiptKnownSafe(receipt: Record<string, unknown>): boolean {
+  if (receipt.known_safe === true) return true;
+  const breakdown = receipt.heat_breakdown;
+  return Boolean(breakdown && typeof breakdown === "object" && (breakdown as Record<string, unknown>).known_safe === true);
 }
 
 function finding(rule: string, evidence: string): CoreFinding {
@@ -62,20 +108,17 @@ export function sourceCoreFindings(source: string): CoreFinding[] {
     .map((row) => finding(row.rule, row.message));
 }
 
-export function runSlitherCore(source: string, label: string): CoreFinding[] {
-  if (!source.trim()) return [];
-  const dir = mkdtempSync(path.join(tmpdir(), "bugbounty-slither-"));
-  const file = path.join(dir, `${label}.sol`);
+function slitherFindings(target: string, cwd: string): CoreFinding[] {
+  const ran = spawnSync(
+    resolveTool("slither"),
+    [target, "--json", "-", "--detect", [...SLITHER_RULES].join(",")],
+    { encoding: "utf8", timeout: 25_000, cwd, env: toolEnv() },
+  );
+  if (ran.error || ran.status === null) return [];
+  const text = (ran.stdout || "").trim();
+  const start = text.indexOf("{");
+  if (start < 0) return [];
   try {
-    writeFileSync(file, source);
-    const ran = spawnSync(
-      "slither",
-      [file, "--json", "-", "--detect", [...SLITHER_RULES].join(",")],
-      { encoding: "utf8", timeout: 25_000, cwd: dir, env: { ...process.env, PATH: toolPath() } },
-    );
-    const text = (ran.stdout || "").trim();
-    const start = text.indexOf("{");
-    if (start < 0) return [];
     const body = JSON.parse(text.slice(start)) as {
       results?: { detectors?: { check?: string; impact?: string; description?: string }[] };
     };
@@ -89,6 +132,38 @@ export function runSlitherCore(source: string, label: string): CoreFinding[] {
       out.push(finding(`slither-${rule}`, String(row.description || rule).split("\n")[0] || rule));
     }
     return out;
+  } catch {
+    return [];
+  }
+}
+
+export function runSlitherCore(source: string, label: string): CoreFinding[] {
+  if (!source.trim()) return [];
+  const dir = mkdtempSync(path.join(tmpdir(), "bugbounty-slither-"));
+  const file = path.join(dir, `${label}.sol`);
+  try {
+    writeFileSync(file, source);
+    return slitherFindings(file, dir);
+  } catch {
+    return [];
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+export function runSlitherTree(files: Record<string, string>, label: string): CoreFinding[] {
+  const entries = Object.entries(files).filter(([, content]) => content.trim());
+  if (entries.length === 0) return [];
+  if (entries.length === 1) return runSlitherCore(entries[0][1], label);
+  const dir = mkdtempSync(path.join(tmpdir(), "bugbounty-slither-"));
+  try {
+    for (const [name, content] of entries) {
+      const safe = name.replace(/^\/+/, "").replace(/\.\./g, "");
+      const file = path.join(dir, safe);
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, content);
+    }
+    return slitherFindings(".", dir);
   } catch {
     return [];
   } finally {
@@ -140,13 +215,21 @@ const FLASH_CALLBACKS = [
   "pancakeCall",
 ];
 
+function implementedFunctionBody(source: string, name: string): string | null {
+  const match = new RegExp(`function\\s+${name}\\s*\\(`).exec(source);
+  if (!match || match.index == null) return null;
+  const rest = source.slice(match.index);
+  const brace = rest.indexOf("{");
+  const semi = rest.indexOf(";");
+  if (brace < 0 || (semi >= 0 && semi < brace)) return null;
+  const next = rest.slice(1).search(/\n\s*function\s+/);
+  return next < 0 ? rest : rest.slice(0, next + 1);
+}
+
 export function uncheckedFlashCallback(source: string): CoreFinding | null {
   for (const name of FLASH_CALLBACKS) {
-    const start = source.search(new RegExp(`function\\s+${name}\\s*\\(`));
-    if (start < 0) continue;
-    const rest = source.slice(start);
-    const next = rest.slice(1).search(/\n\s*function\s+/);
-    const body = next < 0 ? rest : rest.slice(0, next + 1);
+    const body = implementedFunctionBody(source, name);
+    if (!body) continue;
     if (!/msg\.sender/.test(body) && /(transfer|call\{|\.call\(|delegatecall|selfdestruct)/.test(body)) {
       return finding("unchecked-flash-callback", `${name} does not check msg.sender.`);
     }
@@ -158,11 +241,8 @@ export function uncheckedFlashCallback(source: string): CoreFinding | null {
 }
 
 export function uncheckedTokenCallback(source: string): CoreFinding | null {
-  const start = source.search(/function\s+tokensReceived\s*\(/);
-  if (start < 0) return null;
-  const rest = source.slice(start);
-  const next = rest.slice(1).search(/\n\s*function\s+/);
-  const body = next < 0 ? rest : rest.slice(0, next + 1);
+  const body = implementedFunctionBody(source, "tokensReceived");
+  if (!body) return null;
   if (/msg\.sender/.test(body)) return null;
   if (!/(transfer|call\{|\.call\(|delegatecall|selfdestruct)/.test(body)) return null;
   return finding("unchecked-token-callback", "tokensReceived does not check msg.sender.");
@@ -198,7 +278,6 @@ export function analyzeCoreSource(source: string, label: string): CoreFinding[] 
 export function corePromotes(findings: CoreFinding[]): boolean {
   return findings.some((row) =>
     row.rule === "unrestricted-balance-transfer"
-    || row.rule === "selfdestruct"
     || row.rule.startsWith("slither-arbitrary-send")
     || row.rule === "slither-suicidal"
     || row.rule === "slither-unprotected-upgrade"
@@ -249,9 +328,19 @@ export function rescoreReceipt(
   for (const row of core) {
     if (!findings.some((item) => item.engine === row.engine && item.rule === row.rule)) findings.push(row);
   }
-  const next: Record<string, unknown> = { ...receipt, findings, bugbounty_core: core };
+  const tools = analysisToolStatus();
+  const next: Record<string, unknown> = { ...receipt, findings, bugbounty_core: core, bugbounty_tools: tools };
+  if (!tools.slither || !tools.heimdall || !tools.solc) {
+    const missing = finding(
+      "tools-missing",
+      `Slither, solc, or Heimdall did not run. slither=${tools.slither} solc=${tools.solc} heimdall=${tools.heimdall}.`,
+    );
+    if (!findings.some((item) => item.engine === missing.engine && item.rule === missing.rule)) findings.push(missing);
+    next.findings = findings;
+    next.bugbounty_core = [...core, missing];
+  }
   if (balanceWei > 0n) next.bugbounty_balance_wei = balanceWei.toString();
-  if (provenDrain(receipt) || receipt.known_safe === true) return next;
+  if (provenDrain(receipt) || receiptKnownSafe(receipt)) return next;
   if (!corePromotes(core)) return next;
   const bucket = String(receipt.bucket || "").toLowerCase();
   const heat = Number(receipt.heat || 0);
@@ -270,21 +359,31 @@ export function rescoreReceipt(
   return next;
 }
 
-async function sourcifySource(address: string): Promise<{ source: string; implementation: string }> {
+function sourceFiles(sources: unknown): Record<string, string> {
+  if (!sources || typeof sources !== "object") return {};
+  const files: Record<string, string> = {};
+  for (const [name, body] of Object.entries(sources as Record<string, unknown>)) {
+    const content = body && typeof body === "object" ? String((body as { content?: unknown }).content || "") : "";
+    if (content) files[name] = content;
+  }
+  return files;
+}
+
+async function sourcifySource(address: string): Promise<{ source: string; implementation: string; files: Record<string, string> }> {
   try {
     const response = await fetch(
       `https://sourcify.dev/server/v2/contract/1/${address}?fields=sources,proxyResolution`,
       { signal: AbortSignal.timeout(12_000) },
     );
-    if (!response.ok) return { source: "", implementation: "" };
+    if (!response.ok) return { source: "", implementation: "", files: {} };
     const body = (await response.json()) as {
       sources?: unknown;
       proxyResolution?: { implementations?: { address?: unknown }[] };
     };
     const implementation = normalizeAddress(body.proxyResolution?.implementations?.[0]?.address);
-    return { source: joinSources(body.sources), implementation };
+    return { source: joinSources(body.sources), implementation, files: sourceFiles(body.sources) };
   } catch {
-    return { source: "", implementation: "" };
+    return { source: "", implementation: "", files: {} };
   }
 }
 
@@ -662,7 +761,10 @@ async function readDiamondFacets(address: string): Promise<string[]> {
 async function analyzeLinkedCode(address: string, label: string): Promise<CoreFinding[]> {
   const findings: CoreFinding[] = [];
   const linked = await sourcifySource(address);
-  if (linked.source) findings.push(...analyzeCoreSource(linked.source, label));
+  if (linked.source) {
+    findings.push(...analyzeCoreSource(linked.source, label));
+    if (Object.keys(linked.files).length > 1) findings.push(...runSlitherTree(linked.files, label));
+  }
   const code = await runtimeBytecode(address);
   if (!code || code === "0x") {
     findings.push(finding("proxy-implementation-missing", `The ${label} address has no code.`));
@@ -682,9 +784,9 @@ export function decompileBytecode(bytecode: string): string {
   const dir = mkdtempSync(path.join(tmpdir(), "bugbounty-heimdall-"));
   try {
     const ran = spawnSync(
-      "heimdall",
+      resolveTool("heimdall"),
       ["decompile", code, "--skip-resolving", "--include-sol", "-o", dir],
-      { encoding: "utf8", timeout: 20_000, env: { ...process.env, PATH: toolPath() } },
+      { encoding: "utf8", timeout: 20_000, env: toolEnv() },
     );
     if (ran.status !== 0) return "";
     return readFileSync(path.join(dir, "decompiled.sol"), "utf8");
@@ -703,11 +805,17 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
   const address = normalizeAddress(input.address);
   if (address) {
     const verified = await sourcifySource(address);
-    if (verified.source) findings.push(...analyzeCoreSource(verified.source, "verified"));
+    if (verified.source) {
+      findings.push(...analyzeCoreSource(verified.source, "verified"));
+      if (Object.keys(verified.files).length > 1) findings.push(...runSlitherTree(verified.files, "verified"));
+    }
     const implementation = verified.implementation || await readProxyImplementation(address);
     if (implementation && implementation !== address) {
       const impl = await sourcifySource(implementation);
-      if (impl.source) findings.push(...analyzeCoreSource(impl.source, "implementation"));
+      if (impl.source) {
+        findings.push(...analyzeCoreSource(impl.source, "implementation"));
+        if (Object.keys(impl.files).length > 1) findings.push(...runSlitherTree(impl.files, "implementation"));
+      }
       const implCode = await runtimeBytecode(implementation);
       if (!implCode || implCode === "0x") {
         findings.push(finding("proxy-implementation-missing", "The proxy implementation slot points at an address with no code."));
@@ -727,7 +835,10 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
     const clone = cloneImplementation(code);
     if (clone && clone !== address && clone !== implementation) {
       const cloneSource = await sourcifySource(clone);
-      if (cloneSource.source) findings.push(...analyzeCoreSource(cloneSource.source, "clone"));
+      if (cloneSource.source) {
+        findings.push(...analyzeCoreSource(cloneSource.source, "clone"));
+        if (Object.keys(cloneSource.files).length > 1) findings.push(...runSlitherTree(cloneSource.files, "clone"));
+      }
       const cloneCode = await runtimeBytecode(clone);
       if (!cloneCode || cloneCode === "0x") {
         findings.push(finding("proxy-implementation-missing", "The minimal proxy points at an address with no code."));

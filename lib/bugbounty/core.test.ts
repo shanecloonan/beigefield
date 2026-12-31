@@ -16,6 +16,20 @@ describe("bug bounty core rescoring", () => {
     const quiet = rescoreReceipt({ bucket: "no", heat: 0, findings: [] }, safe);
     assert.equal(quiet.bucket, "no");
     assert.equal(quiet.heat, 0);
+    const held = rescoreReceipt({
+      bucket: "no",
+      heat: 0,
+      findings: [],
+      heat_breakdown: { known_safe: true },
+    }, leaky);
+    assert.equal(held.bucket, "no");
+    assert.equal(corePromotes([{
+      engine: "bugbounty-core",
+      kind: "core-surface",
+      rule: "tools-missing",
+      label: "Bug Bounty Potential",
+      evidence: "missing",
+    }]), false);
     const proven = rescoreReceipt({
       bucket: "drain-found",
       heat: 3,
@@ -119,6 +133,26 @@ describe("bug bounty core rescoring", () => {
     assert.equal(uncheckedFlashCallback(`
       function uniswapV2Call(address sender, uint256 amount0, uint256 amount1, bytes calldata data) external {}
     `), null);
+    assert.equal(uncheckedFlashCallback(`
+      interface IUniswapV2Callee {
+        function uniswapV2Call(address sender, uint amount0, uint amount1, bytes calldata data) external;
+      }
+      contract Pair {
+        function swap() external {
+          token.transfer(msg.sender, 1);
+        }
+      }
+    `), null);
+    assert.equal(corePromotes(analyzeCoreSource(`
+      pragma solidity ^0.8.20;
+      contract Owned {
+        address owner;
+        function destroy() external {
+          require(msg.sender == owner);
+          selfdestruct(payable(msg.sender));
+        }
+      }
+    `, "owned-destroy")), false);
     assert.equal(uncheckedFlashCallback(`
       function uniswapV2Call(address sender, uint256 amount0, uint256 amount1, bytes calldata data) external {
         require(msg.sender == pair);
