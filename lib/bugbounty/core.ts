@@ -145,7 +145,10 @@ export function corePromotes(findings: CoreFinding[]): boolean {
     || row.rule === "slither-unprotected-upgrade"
     || row.rule === "bytecode-selfdestruct"
     || row.rule === "proxy-implementation-missing"
-    || row.rule === "uninitialized-owner",
+    || row.rule === "uninitialized-owner"
+    || row.rule === "uninitialized-implementation"
+    || row.rule === "erc4626-donated-empty"
+    || row.rule === "erc4626-zero-share-deposit",
   );
 }
 
@@ -279,6 +282,12 @@ function wordAddress(word: string): string {
   return address === "0x0000000000000000000000000000000000000000" ? "" : address;
 }
 
+function abiAddress(word: string): string {
+  const hex = word.replace(/^0x/i, "");
+  if (hex.length !== 64 || !/^0{24}[0-9a-fA-F]{40}$/.test(hex)) return "";
+  return wordAddress(word);
+}
+
 export function cloneImplementation(bytecode: string): string {
   const hex = String(bytecode || "").replace(/^0x/i, "").toLowerCase();
   const marker = "363d3d373d3d3d363d73";
@@ -296,6 +305,8 @@ export async function readProxyImplementation(address: string): Promise<string> 
   if (zeppelin) return zeppelin;
   const uups = wordAddress(await rpcCall("eth_getStorageAt", [address, UUPS_SLOT, "latest"]));
   if (uups) return uups;
+  const eip897 = abiAddress(await rpcCall("eth_call", [{ to: address, data: "0x5c60da1b" }, "latest"]));
+  if (eip897 && eip897 !== address) return eip897;
   const beacon = wordAddress(await rpcCall("eth_getStorageAt", [address, BEACON_SLOT, "latest"]));
   if (!beacon) return "";
   const called = await rpcCall("eth_call", [{ to: beacon, data: "0x5c60da1b" }, "latest"]);
@@ -311,17 +322,92 @@ async function liveBalanceWei(address: string): Promise<bigint> {
   }
 }
 
-async function uninitializedOwner(address: string, bytecode: string): Promise<boolean> {
+const INITIALIZABLE_V5_SLOT = "0xf0c57e16840df040f15088dc2f81fe391c3923bec73e23a9662efc9c229c6a00";
+
+function selectorSet(bytecode: string): Set<string> {
   try {
     const info = contractInfo(bytecode, { selectors: true });
-    const selectors = new Set((info.functions || []).map((fn) => fn.selector.toLowerCase()));
-    if (!selectors.has("8129fc1c") || !selectors.has("8da5cb5b")) return false;
-    const owner = await rpcCall("eth_call", [{ to: address, data: "0x8da5cb5b" }, "latest"]);
-    const hex = owner.replace(/^0x/i, "");
-    return hex.length >= 40 && /^0+$/.test(hex);
+    return new Set((info.functions || []).map((fn) => fn.selector.toLowerCase()));
   } catch {
-    return false;
+    return new Set();
   }
+}
+
+async function ownerIsZero(address: string): Promise<boolean> {
+  const owner = await rpcCall("eth_call", [{ to: address, data: "0x8da5cb5b" }, "latest"]);
+  const hex = owner.replace(/^0x/i, "");
+  return hex.length >= 64 && /^0+$/.test(hex);
+}
+
+async function initializerOpen(address: string): Promise<boolean> {
+  const v5 = (await rpcCall("eth_getStorageAt", [address, INITIALIZABLE_V5_SLOT, "latest"])).replace(/^0x/i, "");
+  if (v5.length >= 64 && !/^0+$/.test(v5)) return false;
+  const slot0 = (await rpcCall("eth_getStorageAt", [address, "0x0", "latest"])).replace(/^0x/i, "");
+  return slot0.length >= 2 && slot0.slice(-2) === "00";
+}
+
+function wordUint(word: string): bigint | null {
+  const hex = word.replace(/^0x/i, "");
+  if (!hex || hex.length > 64 || /[^0-9a-fA-F]/.test(hex)) return null;
+  try {
+    return BigInt(`0x${hex}`);
+  } catch {
+    return null;
+  }
+}
+
+const ERC4626_SELECTORS = ["38d52e0f", "01e1d114", "c6e6f592", "6e553f65", "ba087652"];
+
+export function erc4626InflationFinding(input: {
+  supply: bigint;
+  assets: bigint;
+  unit: bigint;
+  sharesForUnit: bigint;
+}): CoreFinding | null {
+  if (input.unit <= 0n) return null;
+  if (input.supply === 0n && input.assets > 0n) {
+    return finding("erc4626-donated-empty", "The vault has assets and no shares, so the next deposit can be inflated.");
+  }
+  if (input.supply > 0n && input.assets >= input.unit && input.sharesForUnit === 0n) {
+    return finding("erc4626-zero-share-deposit", "A one-token deposit currently mints zero shares.");
+  }
+  return null;
+}
+
+async function erc4626Inflation(address: string, bytecode: string, extraBytecode = ""): Promise<CoreFinding | null> {
+  const selectors = selectorSet(bytecode);
+  for (const selector of selectorSet(extraBytecode)) selectors.add(selector);
+  if (!ERC4626_SELECTORS.every((selector) => selectors.has(selector))) return null;
+  const supply = wordUint(await rpcCall("eth_call", [{ to: address, data: "0x18160ddd" }, "latest"]));
+  const assets = wordUint(await rpcCall("eth_call", [{ to: address, data: "0x01e1d114" }, "latest"]));
+  if (supply === null || assets === null) return null;
+  const assetWord = await rpcCall("eth_call", [{ to: address, data: "0x38d52e0f" }, "latest"]);
+  const asset = abiAddress(assetWord);
+  let decimals = 18n;
+  if (asset) {
+    const rawDecimals = wordUint(await rpcCall("eth_call", [{ to: asset, data: "0x313ce567" }, "latest"]));
+    if (rawDecimals !== null && rawDecimals <= 36n) decimals = rawDecimals;
+  }
+  const unit = 10n ** decimals;
+  const sharesForUnit = wordUint(await rpcCall("eth_call", [{
+    to: address,
+    data: `0xc6e6f592${unit.toString(16).padStart(64, "0")}`,
+  }, "latest"])) ?? 1n;
+  return erc4626InflationFinding({ supply, assets, unit, sharesForUnit });
+}
+
+async function uninitializedOwner(address: string, bytecode: string): Promise<boolean> {
+  const selectors = selectorSet(bytecode);
+  if (!selectors.has("8129fc1c") || !selectors.has("8da5cb5b")) return false;
+  return ownerIsZero(address);
+}
+
+async function uninitializedImplementation(address: string, bytecode: string): Promise<boolean> {
+  const selectors = selectorSet(bytecode);
+  if (!selectors.has("8129fc1c")) return false;
+  if (!(await initializerOpen(address))) return false;
+  if (selectors.has("8da5cb5b")) return ownerIsZero(address);
+  return true;
 }
 
 export function decodeAddressArray(data: string): string[] {
@@ -402,6 +488,9 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
           const decompiled = decompileBytecode(implCode);
           if (decompiled) findings.push(...analyzeCoreSource(decompiled, "implementation-decompiled"));
         }
+        if (await uninitializedImplementation(implementation, implCode)) {
+          findings.push(finding("uninitialized-implementation", "The implementation still looks open to initialize()."));
+        }
       }
     }
     const code = await runtimeBytecode(address);
@@ -428,6 +517,9 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
     if (!implementation && await uninitializedOwner(address, code)) {
       findings.push(finding("uninitialized-owner", "owner() is the zero address and initialize() is present."));
     }
+    const implCode = implementation && implementation !== address ? await runtimeBytecode(implementation) : "";
+    const vault = await erc4626Inflation(address, code, implCode);
+    if (vault) findings.push(vault);
     const facets = await readDiamondFacets(address);
     for (const facet of facets) {
       if (facet === address) continue;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { summarizeBlendRuns, verdictOf } from "./board";
-import { analyzeCoreSource, bytecodeCoreFindings, cloneImplementation, corePromotes, decodeAddressArray, rescoreReceipt } from "./core";
+import { analyzeCoreSource, bytecodeCoreFindings, cloneImplementation, corePromotes, decodeAddressArray, erc4626InflationFinding, rescoreReceipt } from "./core";
 import { readFixture } from "./phases";
 
 describe("bug bounty core rescoring", () => {
@@ -105,6 +105,13 @@ describe("bug bounty core rescoring", () => {
       label: "Bug Bounty Potential",
       evidence: "zero owner",
     }]), true);
+    assert.equal(corePromotes([{
+      engine: "bugbounty-core",
+      kind: "core-surface",
+      rule: "uninitialized-implementation",
+      label: "Bug Bounty Potential",
+      evidence: "open initializer",
+    }]), true);
     const clone = "0x363d3d373d3d3d363d7311111111111111111111111111111111111111115af43d82803e903d91602b57fd5bf3";
     assert.equal(cloneImplementation(clone), "0x1111111111111111111111111111111111111111");
     assert.equal(cloneImplementation("0x6080604052"), "");
@@ -114,5 +121,30 @@ describe("bug bounty core rescoring", () => {
       "0x2222222222222222222222222222222222222222",
     ]);
     assert.deepEqual(decodeAddressArray("0x"), []);
+    assert.equal(erc4626InflationFinding({
+      supply: 0n,
+      assets: 5n,
+      unit: 10n ** 18n,
+      sharesForUnit: 10n ** 18n,
+    })?.rule, "erc4626-donated-empty");
+    assert.equal(erc4626InflationFinding({
+      supply: 1n,
+      assets: 10n ** 18n,
+      unit: 10n ** 18n,
+      sharesForUnit: 0n,
+    })?.rule, "erc4626-zero-share-deposit");
+    assert.equal(erc4626InflationFinding({
+      supply: 10n ** 18n,
+      assets: 10n ** 18n,
+      unit: 10n ** 18n,
+      sharesForUnit: 10n ** 18n,
+    }), null);
+    assert.equal(corePromotes([{
+      engine: "bugbounty-core",
+      kind: "core-surface",
+      rule: "erc4626-zero-share-deposit",
+      label: "Bug Bounty Potential",
+      evidence: "zero shares",
+    }]), true);
   });
 });
