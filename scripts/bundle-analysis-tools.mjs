@@ -25,15 +25,24 @@ const RUNTIME = path.join(ROOT, "eth-scanner", ".runtime");
 const ANALYSIS = path.join(ROOT, "eth-scanner", ".analysis");
 const BIN = path.join(ANALYSIS, "bin");
 
-const SOLC = {
-  url: "https://github.com/ethereum/solidity/releases/download/v0.8.20/solc-static-linux",
-  sha256: "0479d44fdf9c501c25337fdc540419f1593b884a87b47f023da4f1c700fda782",
+const SOLC_VERSIONS = {
+  "0.4.24": "665675b9e0431c2572d59d6a7112afbdc752732ea0ce9aecf1a1855f28e02a09",
+  "0.4.25": "c9b268750506b88fe71371100050e9dd1e7edcf8f69da34d1cd09557ecb24580",
+  "0.4.26": "9f9da5a12fca278d75165f4ca75ee9d290d9f0bd8cabd59f16bf39cf0ac62192",
+  "0.5.12": "70b6f0a355385c5aea26c761b2e58b3216aa564f41e4e156813be3c47a66ae9c",
+  "0.5.16": "a15f01700ec7e02f91bbdfd4b6ff4450b3c2decae173e4f41910a3cfbaf5d3d3",
+  "0.5.17": "c35ce7a4d3ffa5747c178b1e24c8541b2e5d8a82c1db3719eb4433a1f19e16f3",
+  "0.6.12": "f6cb519b01dabc61cab4c184a3db11aa591d18151e362fcae850e42cffdfb09a",
+  "0.7.6": "bd69ea85427bf2f4da74cb426ad951dd78db9dfdd01d791208eccc2d4958a6bb",
+  "0.8.1": "daa7f6d6cc0a316beb2607533183b64904798677b0cb99bda0549ea70e8de61a",
+  "0.8.20": "0479d44fdf9c501c25337fdc540419f1593b884a87b47f023da4f1c700fda782",
 };
 
 const HEIMDALL = {
+  // Heimdall 0.8.4 requires only GLIBC 2.34; 0.9.3 requires GLIBC 2.39.
   x64: {
-    url: "https://github.com/Jon-Becker/heimdall-rs/releases/download/0.9.3/heimdall-linux-amd64",
-    sha256: "8d58c97f56d584d5d0737d0d0895fc8c68b7b8b2b680f2a7842245789f0b4868",
+    url: "https://github.com/Jon-Becker/heimdall-rs/releases/download/0.8.4/heimdall-linux-amd64",
+    sha256: "f783e95323540775c8486a8ce3006f3a1526e3947e6ac8ee930b9849367a5c91",
   },
   arm64: {
     url: "https://github.com/Jon-Becker/heimdall-rs/releases/download/0.9.3/heimdall-linux-arm64",
@@ -98,13 +107,75 @@ export async function ensureAnalysisTools() {
   if (check.status !== 0) throw new Error(`bundled slither failed: ${(check.stderr || check.stdout || "").trim().slice(0, 240)}`);
 
   const solc = path.join(BIN, "solc");
-  if (!existsSync(solc) || sha256(solc) !== SOLC.sha256) await download(SOLC.url, solc, SOLC.sha256);
+  const pins = Object.entries(SOLC_VERSIONS).map(([version, digest]) => `${version}:${digest}`).join(" ");
+  writeFileSync(
+    solc,
+    `#!/bin/sh
+VERSION=\${SOLC_VERSION:-0.8.20}
+CACHE="/tmp/bugbounty-solc/solc-$VERSION"
+if [ ! -x "$CACHE" ]; then
+  mkdir -p /tmp/bugbounty-solc
+  curl -fsSL "https://github.com/ethereum/solidity/releases/download/v\${VERSION}/solc-static-linux" -o "$CACHE" || exit 1
+  chmod 755 "$CACHE"
+  "$CACHE" --version | grep -q "$VERSION" || exit 1
+  EXPECTED=""
+  for PIN in ${pins}; do
+    case "$PIN" in
+      "$VERSION":*) EXPECTED=\${PIN#*:} ;;
+    esac
+  done
+  if [ -n "$EXPECTED" ]; then
+    ACTUAL=$(sha256sum "$CACHE" | awk '{print $1}')
+    if [ "$ACTUAL" != "$EXPECTED" ]; then
+      rm -f "$CACHE"
+      echo "solc $VERSION hash mismatch" >&2
+      exit 1
+    fi
+  fi
+fi
+exec "$CACHE" "$@"
+`,
+  );
+  chmodSync(solc, 0o755);
+  const solcCheck = spawnSync(solc, ["--version"], { encoding: "utf8", env: { ...process.env, SOLC_VERSION: "0.4.24" } });
+  if (solcCheck.status !== 0 || !String(solcCheck.stdout || "").includes("0.4.24")) {
+    throw new Error(`bundled solc wrapper failed: ${(solcCheck.stderr || solcCheck.stdout || "").trim().slice(0, 240)}`);
+  }
 
   const arch = process.arch === "arm64" ? "arm64" : "x64";
   const heimdallPin = HEIMDALL[arch];
   const heimdall = path.join(BIN, "heimdall");
   if (!existsSync(heimdall) || sha256(heimdall) !== heimdallPin.sha256) {
     await download(heimdallPin.url, heimdall, heimdallPin.sha256);
+  }
+
+  const libDir = path.join(ANALYSIS, "lib");
+  mkdirSync(libDir, { recursive: true });
+  const linked = spawnSync("ldd", [heimdall], { encoding: "utf8" });
+  const linkedText = `${linked.stdout || ""}\n${linked.stderr || ""}`;
+  for (const name of ["libssl.so.3", "libcrypto.so.3"]) {
+    const fromLdd = linkedText.match(new RegExp(`${name.replace(".", "\\.")} => (\\S+)`));
+    const candidates = [
+      fromLdd?.[1],
+      `/lib64/${name}`,
+      `/usr/lib64/${name}`,
+      `/lib/${name}`,
+      `/usr/lib/${name}`,
+      `/lib/x86_64-linux-gnu/${name}`,
+      `/usr/lib/x86_64-linux-gnu/${name}`,
+      `/lib/aarch64-linux-gnu/${name}`,
+      `/usr/lib/aarch64-linux-gnu/${name}`,
+    ].filter(Boolean);
+    const source = candidates.find((candidate) => existsSync(candidate));
+    if (!source) throw new Error(`missing ${name} for Heimdall`);
+    writeFileSync(path.join(libDir, name), readFileSync(source));
+  }
+  const heimdallCheck = spawnSync(heimdall, ["--version"], {
+    encoding: "utf8",
+    env: { ...process.env, LD_LIBRARY_PATH: path.join(ANALYSIS, "lib") },
+  });
+  if (heimdallCheck.status !== 0) {
+    throw new Error(`bundled heimdall failed: ${(heimdallCheck.stderr || heimdallCheck.stdout || "").trim().slice(0, 240)}`);
   }
   return { slither, solc, heimdall };
 }
