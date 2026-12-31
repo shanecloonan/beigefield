@@ -141,26 +141,33 @@ exec "$CACHE" "$@"
     throw new Error(`bundled solc wrapper failed: ${(solcCheck.stderr || solcCheck.stdout || "").trim().slice(0, 240)}`);
   }
 
-  const libDir = path.join(ANALYSIS, "lib");
-  mkdirSync(libDir, { recursive: true });
-  for (const name of ["libssl.so.3", "libcrypto.so.3"]) {
-    const candidates = [
-      `/lib/x86_64-linux-gnu/${name}`,
-      `/usr/lib/x86_64-linux-gnu/${name}`,
-      `/lib/aarch64-linux-gnu/${name}`,
-      `/usr/lib/aarch64-linux-gnu/${name}`,
-    ];
-    const source = candidates.find((candidate) => existsSync(candidate));
-    if (!source) throw new Error(`missing ${name} for Heimdall`);
-    const dest = path.join(libDir, name);
-    writeFileSync(dest, readFileSync(source));
-  }
-
   const arch = process.arch === "arm64" ? "arm64" : "x64";
   const heimdallPin = HEIMDALL[arch];
   const heimdall = path.join(BIN, "heimdall");
   if (!existsSync(heimdall) || sha256(heimdall) !== heimdallPin.sha256) {
     await download(heimdallPin.url, heimdall, heimdallPin.sha256);
+  }
+
+  const libDir = path.join(ANALYSIS, "lib");
+  mkdirSync(libDir, { recursive: true });
+  const linked = spawnSync("ldd", [heimdall], { encoding: "utf8" });
+  const linkedText = `${linked.stdout || ""}\n${linked.stderr || ""}`;
+  for (const name of ["libssl.so.3", "libcrypto.so.3"]) {
+    const fromLdd = linkedText.match(new RegExp(`${name.replace(".", "\\.")} => (\\S+)`));
+    const candidates = [
+      fromLdd?.[1],
+      `/lib64/${name}`,
+      `/usr/lib64/${name}`,
+      `/lib/${name}`,
+      `/usr/lib/${name}`,
+      `/lib/x86_64-linux-gnu/${name}`,
+      `/usr/lib/x86_64-linux-gnu/${name}`,
+      `/lib/aarch64-linux-gnu/${name}`,
+      `/usr/lib/aarch64-linux-gnu/${name}`,
+    ].filter(Boolean);
+    const source = candidates.find((candidate) => existsSync(candidate));
+    if (!source) throw new Error(`missing ${name} for Heimdall`);
+    writeFileSync(path.join(libDir, name), readFileSync(source));
   }
   const heimdallCheck = spawnSync(heimdall, ["--version"], {
     encoding: "utf8",
