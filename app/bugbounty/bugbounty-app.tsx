@@ -243,6 +243,11 @@ export default function BugBountyApp() {
     signatures?: string[];
     project?: string | null;
     darklist?: string | null;
+    proxy?: string | null;
+    implementation?: string | null;
+    price?: string | null;
+    goplus?: string[];
+    source_findings?: { rule: string; message: string; swc?: string }[];
     error?: string;
   } | null>(null);
   const [live, setLive] = useState<{
@@ -332,6 +337,11 @@ export default function BugBountyApp() {
       signatures: Array.isArray(body.signatures) ? body.signatures : [],
       project: body.project ?? null,
       darklist: body.darklist ?? null,
+      proxy: body.proxy ?? null,
+      implementation: body.implementation ?? null,
+      price: body.price ?? null,
+      goplus: Array.isArray(body.goplus) ? body.goplus : [],
+      source_findings: Array.isArray(body.source_findings) ? body.source_findings : [],
       error: body.ok ? undefined : body.error || "Sourcify lookup failed.",
     });
   }, [lookupAddress]);
@@ -491,6 +501,7 @@ export default function BugBountyApp() {
             Solhint is Protofire’s Solidity linter. Sourcify is a single verified-source lookup.
             SWC IDs come from the SmartContractSecurity registry. Selector names come from Sourcify 4byte.
             Project names come from ethereum-lists/contracts. Darklist warnings come from MyEtherWallet’s public list.
+            A verified lookup also lints the Sourcify source, follows a resolved proxy implementation, and adds DefiLlama and GoPlus notes.
           </InfoNote>
           <ul className="mt-3 space-y-2">
             {(phases?.phases || []).map((phase) => (
@@ -540,8 +551,21 @@ export default function BugBountyApp() {
                 lookup.darklist ? `darklist: ${lookup.darklist}` : "",
                 lookup.source_files.length ? lookup.source_files.join(", ") : "",
                 lookup.signatures && lookup.signatures.length ? lookup.signatures.join(", ") : "",
+                lookup.proxy,
+                lookup.implementation,
+                lookup.price,
+                lookup.goplus && lookup.goplus.length ? lookup.goplus.join(", ") : "",
               ].filter(Boolean).join(" · ")}
             </p>
+          )}
+          {lookup?.source_findings && lookup.source_findings.length > 0 && (
+            <ul className="mt-2 space-y-1">
+              {lookup.source_findings.map((finding) => (
+                <li key={`${finding.rule}-${finding.message}`} className="text-xs text-brand-400">
+                  {finding.swc ? `${finding.swc} · ` : ""}{finding.rule} · {finding.message}
+                </li>
+              ))}
+            </ul>
           )}
         </section>
 
