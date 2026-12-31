@@ -11,6 +11,11 @@ const pythonTrace = [
   "./eth-scanner/tests/fixtures/**/*",
   "./eth-scanner/.runtime/**/*",
 ];
+const bugbountyTrace = [
+  "./eth-scanner/src/**/*",
+  "./eth-scanner/.runtime/**/*",
+  "./eth-scanner/.analysis/**/*",
+];
 const deskTrace = ["./eth-scanner/tests/fixtures/**/*", "./eth-scanner/research/fuzz/**/*"];
 const noRuntime = ["./eth-scanner/.runtime/**/*"];
 
@@ -24,6 +29,8 @@ const nextConfig: NextConfig = {
     "/api/test/run": pythonTrace,
     "/api/test/research": pythonTrace,
     "/api/test/engines": deskTrace,
+    "/api/bugbounty": bugbountyTrace,
+    "/api/bugbounty/random": bugbountyTrace,
   },
   outputFileTracingExcludes: {
     "/api/test": noRuntime,

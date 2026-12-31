@@ -82,6 +82,12 @@ SAFE_ADDRESSES = frozenset({
     "0x4c9edd5852cd905f08685a2e67ec7941119ee468",
     # Sushi BentoBox V1 (audited standard)
     "0xf5bce5077908a1b7370b9ae04adc565ebd643966",
+    # Uniswap V2 USDC-WETH
+    "0xb4e16d0168e52d35cacd2c6185b44281ec28c9dc",
+    # Uniswap V3 USDC-WETH 0.05%
+    "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640",
+    # Uniswap V3 USDC-WETH 0.30%
+    "0x8ad599c3a0ff1de082011efddc58f1908eb6e6d8",
 })
 
 _OZ_IMPORT = re.compile(

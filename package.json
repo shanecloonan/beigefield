@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "typecheck": "tsc --noEmit",
-    "build": "node scripts/bundle-python-runtime.mjs && next build",
+    "build": "node scripts/bundle-python-runtime.mjs && node scripts/bundle-analysis-tools.mjs && next build",
     "start": "next start",
     "lint": "eslint",
     "test": "tsx --test lib/*.test.ts lib/bugbounty/*.test.ts lib/eth-scanner/*.test.ts lib/eth-scanner/desk/*.test.ts",
