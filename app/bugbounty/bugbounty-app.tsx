@@ -233,10 +233,18 @@ export default function BugBountyApp() {
   const [chain, setChain] = useState("ethereum");
   const [phases, setPhases] = useState<{
     phases: { id: string; name: string; detail: string }[];
-    fixtures: { fixture: string; findings: { phase: string; rule: string; severity: string; message: string }[] }[];
+    fixtures: { fixture: string; findings: { phase: string; rule: string; severity: string; message: string; swc?: string }[] }[];
   } | null>(null);
   const [lookupAddress, setLookupAddress] = useState("");
-  const [lookup, setLookup] = useState<{ match: string | null; compiler: string | null; source_files: string[]; error?: string } | null>(null);
+  const [lookup, setLookup] = useState<{
+    match: string | null;
+    compiler: string | null;
+    source_files: string[];
+    signatures?: string[];
+    project?: string | null;
+    darklist?: string | null;
+    error?: string;
+  } | null>(null);
   const [live, setLive] = useState<{
     phase: string;
     status: string;
@@ -321,6 +329,9 @@ export default function BugBountyApp() {
       match: body.match ?? null,
       compiler: body.compiler ?? null,
       source_files: Array.isArray(body.source_files) ? body.source_files : [],
+      signatures: Array.isArray(body.signatures) ? body.signatures : [],
+      project: body.project ?? null,
+      darklist: body.darklist ?? null,
       error: body.ok ? undefined : body.error || "Sourcify lookup failed.",
     });
   }, [lookupAddress]);
@@ -478,6 +489,8 @@ export default function BugBountyApp() {
           <InfoNote>
             Extra checks for the Bug Bounty desk. They add notes only. Heat, verdict, and rank stay as the scanner stored them.
             Solhint is Protofire’s Solidity linter. Sourcify is a single verified-source lookup.
+            SWC IDs come from the SmartContractSecurity registry. Selector names come from Sourcify 4byte.
+            Project names come from ethereum-lists/contracts. Darklist warnings come from MyEtherWallet’s public list.
           </InfoNote>
           <ul className="mt-3 space-y-2">
             {(phases?.phases || []).map((phase) => (
@@ -494,7 +507,7 @@ export default function BugBountyApp() {
                 <ul className="mt-2 space-y-1">
                   {fixture.findings.map((finding) => (
                     <li key={`${fixture.fixture}-${finding.phase}-${finding.rule}-${finding.message}`} className="text-xs text-brand-400">
-                      {finding.rule} · {finding.message}
+                      {finding.swc ? `${finding.swc} · ` : ""}{finding.rule} · {finding.message}
                     </li>
                   ))}
                   {fixture.findings.length === 0 && <li className="text-xs text-brand-500">No phase notes.</li>}
@@ -520,7 +533,14 @@ export default function BugBountyApp() {
           </button>
           {lookup && (
             <p className="mt-2 text-xs text-brand-400">
-              {lookup.error || `${lookup.match || "not verified"}${lookup.compiler ? ` · ${lookup.compiler}` : ""}${lookup.source_files.length ? ` · ${lookup.source_files.join(", ")}` : ""}`}
+              {lookup.error || [
+                lookup.match || "not verified",
+                lookup.compiler,
+                lookup.project,
+                lookup.darklist ? `darklist: ${lookup.darklist}` : "",
+                lookup.source_files.length ? lookup.source_files.join(", ") : "",
+                lookup.signatures && lookup.signatures.length ? lookup.signatures.join(", ") : "",
+              ].filter(Boolean).join(" · ")}
             </p>
           )}
         </section>
