@@ -12,6 +12,17 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { keccak_256 } from "@noble/hashes/sha3";
 import { normalizeAddress } from "@/lib/bugbounty/lists";
+import {
+  abiFunctionSignatures,
+  compilerNote,
+  deploymentNote,
+  interfaceNotes,
+  lookupBytecode,
+  lookupHacks,
+  lookupProtocol,
+  lookupTokenList,
+  privilegeNotes,
+} from "@/lib/bugbounty/intel";
 
 export const PHASES = [
   {
@@ -63,6 +74,31 @@ export const PHASES = [
     id: "goplus",
     name: "GoPlus",
     detail: "Reads GoPlus token-security flags for one address. Flags are notes, not a verdict.",
+  },
+  {
+    id: "abi-surface",
+    name: "ABI surface",
+    detail: "Reads privileged ABI functions and ERC interfaces from the verified ABI, including a proxy implementation.",
+  },
+  {
+    id: "token-list",
+    name: "ethereum-lists/tokens",
+    detail: "Looks up a community token file for symbol, decimals, website, and red flags.",
+  },
+  {
+    id: "bytecode",
+    name: "Runtime bytecode",
+    detail: "Reads eth_getCode from a public Ethereum RPC and recovers PUSH4 selectors, including unverified contracts.",
+  },
+  {
+    id: "deployment",
+    name: "Deployment",
+    detail: "Reads Sourcify deployer, block, compiler version, and optimizer setting.",
+  },
+  {
+    id: "llama-history",
+    name: "DefiLlama history",
+    detail: "Matches DefiLlama protocol names and the public hacks list. A hit is history, not a verdict.",
   },
 ] as const;
 
@@ -246,6 +282,13 @@ export type SourcifyLookup = {
   implementation: string | null;
   price: string | null;
   goplus: string[];
+  privileges: string[];
+  interfaces: string[];
+  token: string | null;
+  deployment: string | null;
+  bytecode: string | null;
+  protocol: string | null;
+  hacks: string[];
   source_findings: PhaseFinding[];
   error?: string;
 };
@@ -325,18 +368,24 @@ async function lookupGoPlus(address: string): Promise<string[]> {
   }
 }
 
-async function implementationSource(address: string): Promise<string> {
+async function implementationSource(address: string): Promise<{ source: string; abi: unknown }> {
   try {
     const response = await fetch(
-      `https://sourcify.dev/server/v2/contract/1/${address}?fields=sources`,
+      `https://sourcify.dev/server/v2/contract/1/${address}?fields=sources,abi`,
       { signal: AbortSignal.timeout(12_000) },
     );
-    if (!response.ok) return "";
-    const body = (await response.json()) as { sources?: unknown };
-    return joinSources(body.sources);
+    if (!response.ok) return { source: "", abi: null };
+    const body = (await response.json()) as { sources?: unknown; abi?: unknown };
+    return { source: joinSources(body.sources), abi: body.abi ?? null };
   } catch {
-    return "";
+    return { source: "", abi: null };
   }
+}
+
+function bytecodeNote(value: { bytes: number; selectors: string[] } | null): string | null {
+  if (!value) return null;
+  if (value.bytes === 0) return "no runtime bytecode";
+  return `${value.bytes} bytes · ${value.selectors.length} selectors`;
 }
 
 function abiSignatures(abi: unknown): string[] {
@@ -353,25 +402,32 @@ function abiSignatures(abi: unknown): string[] {
   return out;
 }
 
+async function lookupFourByteSelector(selector: string, fallback: string): Promise<string> {
+  try {
+    const response = await fetch(
+      `https://api.4byte.sourcify.dev/signature-database/v1/lookup?function=${selector}&filter=true`,
+      { signal: AbortSignal.timeout(8_000) },
+    );
+    if (!response.ok) return fallback;
+    const body = (await response.json()) as { result?: { function?: Record<string, { name?: string }[]> } };
+    return body.result?.function?.[selector]?.[0]?.name || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 async function lookupFourByte(signatures: string[]): Promise<string[]> {
   const named: string[] = [];
   for (const signature of signatures) {
-    const selector = selectorOf(signature);
-    try {
-      const response = await fetch(
-        `https://api.4byte.sourcify.dev/signature-database/v1/lookup?function=${selector}&filter=true`,
-        { signal: AbortSignal.timeout(8_000) },
-      );
-      if (!response.ok) {
-        named.push(signature);
-        continue;
-      }
-      const body = (await response.json()) as { result?: { function?: Record<string, { name?: string }[]> } };
-      const hit = body.result?.function?.[selector]?.[0]?.name;
-      named.push(hit || signature);
-    } catch {
-      named.push(signature);
-    }
+    named.push(await lookupFourByteSelector(selectorOf(signature), signature));
+  }
+  return named;
+}
+
+async function lookupFourByteSelectors(selectors: string[]): Promise<string[]> {
+  const named: string[] = [];
+  for (const selector of selectors) {
+    named.push(await lookupFourByteSelector(selector, selector));
   }
   return named;
 }
@@ -408,34 +464,61 @@ async function lookupDarklist(address: string): Promise<string | null> {
   }
 }
 
-export async function lookupSourcify(raw: unknown): Promise<SourcifyLookup> {
-  const address = normalizeAddress(raw);
-  if (!address) {
-    return {
-      ok: false,
-      address: "",
-      match: null,
-      compiler: null,
-      source_files: [],
-      signatures: [],
-      project: null,
-      darklist: null,
-      proxy: null,
-      implementation: null,
-      price: null,
-      goplus: [],
-      source_findings: [],
-      error: "Pass a contract address.",
-    };
-  }
-  const url = `https://sourcify.dev/server/v2/contract/1/${address}?fields=compilation,sources,abi,proxyResolution`;
-  const empty = {
+function emptyIntel() {
+  return {
     proxy: null as string | null,
     implementation: null as string | null,
     price: null as string | null,
     goplus: [] as string[],
+    privileges: [] as string[],
+    interfaces: [] as string[],
+    token: null as string | null,
+    deployment: null as string | null,
+    bytecode: null as string | null,
+    protocol: null as string | null,
+    hacks: [] as string[],
     source_findings: [] as PhaseFinding[],
   };
+}
+
+async function sideIntel(address: string, names: string[]) {
+  const [token, bytecode, protocols] = await Promise.all([
+    lookupTokenList(address),
+    lookupBytecode(address),
+    lookupProtocol(address),
+  ]);
+  const protocolNames = protocols.map((row) => row.name);
+  const hacks = await lookupHacks([...names, ...protocolNames, token || ""].filter(Boolean));
+  const selectors = bytecode?.selectors || [];
+  const named = selectors.length ? await lookupFourByteSelectors(selectors.slice(0, 6)) : [];
+  return {
+    token,
+    bytecode: bytecodeNote(bytecode),
+    protocol: protocols.map((row) => [row.name, row.category].filter(Boolean).join(" · ")).join("; ") || null,
+    protocolNames,
+    hacks,
+    selectors,
+    named,
+  };
+}
+
+export async function lookupSourcify(raw: unknown): Promise<SourcifyLookup> {
+  const address = normalizeAddress(raw);
+  const blank = {
+    ok: false,
+    address: "",
+    match: null,
+    compiler: null,
+    source_files: [] as string[],
+    signatures: [] as string[],
+    project: null,
+    darklist: null,
+    ...emptyIntel(),
+  };
+  if (!address) {
+    return { ...blank, error: "Pass a contract address." };
+  }
+  const url = `https://sourcify.dev/server/v2/contract/1/${address}?fields=compilation,sources,abi,proxyResolution,deployment`;
   try {
     const [response, project, darklist, price, goplus] = await Promise.all([
       fetch(url, { signal: AbortSignal.timeout(12_000) }),
@@ -444,38 +527,84 @@ export async function lookupSourcify(raw: unknown): Promise<SourcifyLookup> {
       lookupLlama(address),
       lookupGoPlus(address),
     ]);
+    const intel = await sideIntel(address, [project || "", price || ""].filter(Boolean));
+    const shared = {
+      project,
+      darklist,
+      price,
+      goplus,
+      token: intel.token,
+      bytecode: intel.bytecode,
+      protocol: intel.protocol,
+      hacks: intel.hacks,
+    };
     if (response.status === 404) {
-      return { ok: true, address, match: null, compiler: null, source_files: [], signatures: [], project, darklist, ...empty, price, goplus };
+      const signatures = intel.named.length ? intel.named : intel.selectors.slice(0, 6);
+      return {
+        ok: true,
+        address,
+        match: null,
+        compiler: null,
+        source_files: [],
+        signatures,
+        ...emptyIntel(),
+        ...shared,
+        privileges: privilegeNotes(signatures),
+        interfaces: interfaceNotes(signatures, intel.selectors),
+      };
     }
     if (!response.ok) {
-      return { ok: false, address, match: null, compiler: null, source_files: [], signatures: [], project, darklist, ...empty, price, goplus, error: "Sourcify lookup failed." };
+      return {
+        ok: false,
+        address,
+        match: null,
+        compiler: null,
+        source_files: [],
+        signatures: [],
+        ...emptyIntel(),
+        ...shared,
+        error: "Sourcify lookup failed.",
+      };
     }
     const body = (await response.json()) as {
       match?: unknown;
-      compilation?: { compiler?: unknown; name?: unknown };
+      compilation?: unknown;
       sources?: Record<string, unknown>;
       abi?: unknown;
       proxyResolution?: unknown;
+      deployment?: unknown;
     };
     const sources = body.sources && typeof body.sources === "object" ? Object.keys(body.sources) : [];
-    const compiler = String(body.compilation?.compiler || body.compilation?.name || "").trim();
+    const compiler = compilerNote(body.compilation);
+    const ownSignatures = abiFunctionSignatures(body.abi);
     const signatures = await lookupFourByte(abiSignatures(body.abi));
     const resolved = proxyNote(body.proxyResolution);
     const ownSource = joinSources(body.sources);
     const implAddress = resolved.implementation ? normalizeAddress(resolved.implementation.split("·").pop()) : "";
-    const implSource = implAddress ? await implementationSource(implAddress) : "";
+    const impl = implAddress ? await implementationSource(implAddress) : { source: "", abi: null };
+    const implSignatures = abiFunctionSignatures(impl.abi);
     const sourceFindings = [
       ...analyzeSource(ownSource, "verified"),
-      ...analyzeSource(implSource, "implementation").map((finding) => ({
+      ...analyzeSource(impl.source, "implementation").map((finding) => ({
         ...finding,
         message: `Implementation: ${finding.message}`,
       })),
     ];
+    const allSignatures = [...ownSignatures, ...implSignatures];
+    const compilationName = body.compilation && typeof body.compilation === "object"
+      ? String((body.compilation as { name?: unknown }).name || "")
+      : "";
+    const namedHacks = await lookupHacks([
+      project || "",
+      ...intel.protocolNames,
+      compilationName,
+      resolved.implementation || "",
+    ].filter(Boolean));
     return {
       ok: true,
       address,
       match: body.match == null ? null : String(body.match),
-      compiler: compiler || null,
+      compiler,
       source_files: sources.slice(0, 12),
       signatures,
       project,
@@ -484,19 +613,19 @@ export async function lookupSourcify(raw: unknown): Promise<SourcifyLookup> {
       implementation: resolved.implementation,
       price,
       goplus,
+      privileges: privilegeNotes(allSignatures),
+      interfaces: interfaceNotes(allSignatures, intel.selectors),
+      token: intel.token,
+      deployment: deploymentNote(body.deployment),
+      bytecode: intel.bytecode,
+      protocol: intel.protocol,
+      hacks: namedHacks.length ? namedHacks : intel.hacks,
       source_findings: sourceFindings.slice(0, 12),
     };
   } catch {
     return {
-      ok: false,
+      ...blank,
       address,
-      match: null,
-      compiler: null,
-      source_files: [],
-      signatures: [],
-      project: null,
-      darklist: null,
-      ...empty,
       error: "Sourcify lookup failed.",
     };
   }
