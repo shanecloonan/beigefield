@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { summarizeBlendRuns, verdictOf } from "./board";
-import { analyzeCoreSource, bytecodeCoreFindings, cloneImplementation, corePromotes, decodeAddressArray, erc4626InflationFinding, rescoreReceipt, uncheckedFlashCallback } from "./core";
+import { analyzeCoreSource, bytecodeCoreFindings, cloneImplementation, corePromotes, decodeAddressArray, erc4626InflationFinding, rescoreReceipt, uncheckedFlashCallback, uncheckedTokenCallback } from "./core";
 import { readFixture } from "./phases";
 
 describe("bug bounty core rescoring", () => {
@@ -115,6 +115,43 @@ describe("bug bounty core rescoring", () => {
         token.transfer(sender, amount0);
       }
     `), null);
+    const origin = analyzeCoreSource(`
+      pragma solidity ^0.8.20;
+      contract T {
+        address owner;
+        constructor() { owner = msg.sender; }
+        function withdraw() external {
+          require(tx.origin == owner);
+          payable(msg.sender).transfer(address(this).balance);
+        }
+      }
+    `, "origin");
+    assert.equal(origin.some((row) => row.rule === "slither-tx-origin"), true);
+    assert.equal(corePromotes(origin), true);
+    assert.equal(uncheckedTokenCallback(`
+      function tokensReceived(address, address, address, uint256, bytes calldata, bytes calldata) external {
+        collected += 1;
+      }
+    `)?.rule, "unchecked-token-callback");
+    assert.equal(uncheckedTokenCallback(`
+      function tokensReceived(address, address, address, uint256, bytes calldata, bytes calldata) external {
+        require(msg.sender == token);
+      }
+    `), null);
+    assert.equal(corePromotes([{
+      engine: "bugbounty-core",
+      kind: "core-surface",
+      rule: "open-ownership",
+      label: "Bug Bounty Potential",
+      evidence: "owner",
+    }]), true);
+    assert.equal(corePromotes([{
+      engine: "bugbounty-core",
+      kind: "core-surface",
+      rule: "open-mint",
+      label: "Bug Bounty Potential",
+      evidence: "mint",
+    }]), true);
   });
 
   it("raises heat when a drain surface sits on a contract that still holds ETH", () => {

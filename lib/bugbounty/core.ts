@@ -39,6 +39,7 @@ const SLITHER_RULES = new Set([
   "delegatecall-loop",
   "reentrancy-eth",
   "reentrancy-balance",
+  "tx-origin",
 ]);
 
 function toolPath(): string {
@@ -156,9 +157,25 @@ export function uncheckedFlashCallback(source: string): CoreFinding | null {
   return null;
 }
 
+export function uncheckedTokenCallback(source: string): CoreFinding | null {
+  const start = source.search(/function\s+tokensReceived\s*\(/);
+  if (start < 0) return null;
+  const rest = source.slice(start);
+  const next = rest.slice(1).search(/\n\s*function\s+/);
+  const body = next < 0 ? rest : rest.slice(0, next + 1);
+  if (/msg\.sender/.test(body)) return null;
+  return finding("unchecked-token-callback", "tokensReceived does not check msg.sender.");
+}
+
 export function analyzeCoreSource(source: string, label: string): CoreFinding[] {
   const callback = uncheckedFlashCallback(source);
-  const rows = [...sourceCoreFindings(source), ...runSlitherCore(source, label), ...(callback ? [callback] : [])];
+  const tokenCallback = uncheckedTokenCallback(source);
+  const rows = [
+    ...sourceCoreFindings(source),
+    ...runSlitherCore(source, label),
+    ...(callback ? [callback] : []),
+    ...(tokenCallback ? [tokenCallback] : []),
+  ];
   const seen = new Set<string>();
   return rows.filter((row) => {
     const key = `${row.rule}:${row.evidence}`;
@@ -179,12 +196,17 @@ export function corePromotes(findings: CoreFinding[]): boolean {
     || row.rule === "slither-delegatecall-loop"
     || row.rule === "slither-reentrancy-eth"
     || row.rule === "slither-reentrancy-balance"
+    || row.rule === "slither-tx-origin"
     || row.rule === "bytecode-selfdestruct"
     || row.rule === "unprotected-upgrade-call"
     || row.rule === "open-initialize"
     || row.rule === "open-destroy"
     || row.rule === "open-flash-callback"
+    || row.rule === "open-token-callback"
     || row.rule === "unchecked-flash-callback"
+    || row.rule === "unchecked-token-callback"
+    || row.rule === "open-ownership"
+    || row.rule === "open-mint"
     || row.rule === "proxy-implementation-missing"
     || row.rule === "uninitialized-owner"
     || row.rule === "uninitialized-implementation"
@@ -534,6 +556,29 @@ async function openSurfaceFindings(address: string, bytecode: string, extraBytec
     if (await rpcProbe(address, data) === "ok") {
       findings.push(finding("open-flash-callback", "A flash-loan callback succeeded for an unprivileged caller."));
       break;
+    }
+  }
+  const owners: [string, string][] = [
+    ["f2fde38b", `0xf2fde38b${one}`],
+    ["13af4035", `0x13af4035${one}`],
+    ["8f283970", `0x8f283970${one}`],
+  ];
+  for (const [selector, data] of owners) {
+    if (!selectors.has(selector)) continue;
+    if (await rpcProbe(address, data) === "ok") {
+      findings.push(finding("open-ownership", "An ownership change succeeded for an unprivileged caller."));
+      break;
+    }
+  }
+  if (selectors.has("40c10f19") && await rpcProbe(address, `0x40c10f19${one}${padUint(1n)}`) === "ok") {
+    findings.push(finding("open-mint", "mint(address,uint256) succeeded for an unprivileged caller."));
+  } else if (selectors.has("a0712d68") && await rpcProbe(address, `0xa0712d68${padUint(1n)}`) === "ok") {
+    findings.push(finding("open-mint", "mint(uint256) succeeded for an unprivileged caller."));
+  }
+  if (selectors.has("0023de29")) {
+    const data = `0x0023de29${one}${one}${one}${padUint(0n)}${padUint(192n)}${padUint(224n)}${padUint(0n)}${padUint(0n)}`;
+    if (await rpcProbe(address, data) === "ok") {
+      findings.push(finding("open-token-callback", "tokensReceived() succeeded for an unprivileged caller."));
     }
   }
   return findings;
