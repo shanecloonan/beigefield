@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isScanListId } from "@/lib/bugbounty/scan-lists";
+import { applyCoreScan } from "@/lib/bugbounty/core";
 import { blendEtherscanKeys, blendRandomEnabled, runBlendCli } from "@/lib/bugbounty/run";
 
 export const runtime = "nodejs";
@@ -55,7 +56,8 @@ export async function POST(req: Request) {
   if (list) args.push("--list", list);
   const ran = await runBlendCli(args);
   if (!ran.ok) return json({ ok: false, error: ran.error }, 503);
-  return json({ ok: true, receipt: ran.data });
+  const receipt = await applyCoreScan(ran.data, { fixture, address });
+  return json({ ok: true, receipt });
 }
 
 function randomStatus() {

@@ -1,0 +1,790 @@
+/**
+ * Bug Bounty core rescoring.
+ * The Python blend scan still runs first. This pass can raise a No to Maybe
+ * and raise heat when Ethereum source or bytecode shows a drain surface.
+ * A Yes still requires a proven drain. /blend does not use this module.
+ *
+ * Slither: https://github.com/crytic/slither
+ * EVMole: https://github.com/cdump/evmole
+ */
+
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import path from "node:path";
+import { contractInfo } from "evmole";
+import { normalizeAddress } from "@/lib/bugbounty/lists";
+import { joinSources, readFixture, sourceSignals } from "@/lib/bugbounty/phases";
+
+export type CoreFinding = {
+  engine: "bugbounty-core";
+  kind: "core-surface";
+  rule: string;
+  label: string;
+  evidence: string;
+};
+
+export type CoreReport = {
+  findings: CoreFinding[];
+  promote: boolean;
+};
+
+const SLITHER_RULES = new Set([
+  "arbitrary-send-eth",
+  "arbitrary-send-erc20",
+  "arbitrary-send-erc20-permit",
+  "suicidal",
+  "unprotected-upgrade",
+  "controlled-delegatecall",
+  "delegatecall-loop",
+  "reentrancy-eth",
+  "reentrancy-balance",
+  "tx-origin",
+]);
+
+function toolPath(): string {
+  return [path.join(homedir(), ".local", "bin"), process.env.PATH || ""].filter(Boolean).join(path.delimiter);
+}
+
+function finding(rule: string, evidence: string): CoreFinding {
+  return {
+    engine: "bugbounty-core",
+    kind: "core-surface",
+    rule,
+    label: "Bug Bounty Potential",
+    evidence,
+  };
+}
+
+export function sourceCoreFindings(source: string): CoreFinding[] {
+  return sourceSignals(source)
+    .filter((row) => row.rule === "unrestricted-balance-transfer" || row.rule === "selfdestruct" || row.rule === "tx-origin")
+    .map((row) => finding(row.rule, row.message));
+}
+
+export function runSlitherCore(source: string, label: string): CoreFinding[] {
+  if (!source.trim()) return [];
+  const dir = mkdtempSync(path.join(tmpdir(), "bugbounty-slither-"));
+  const file = path.join(dir, `${label}.sol`);
+  try {
+    writeFileSync(file, source);
+    const ran = spawnSync(
+      "slither",
+      [file, "--json", "-", "--detect", [...SLITHER_RULES].join(",")],
+      { encoding: "utf8", timeout: 25_000, cwd: dir, env: { ...process.env, PATH: toolPath() } },
+    );
+    const text = (ran.stdout || "").trim();
+    const start = text.indexOf("{");
+    if (start < 0) return [];
+    const body = JSON.parse(text.slice(start)) as {
+      results?: { detectors?: { check?: string; impact?: string; description?: string }[] };
+    };
+    const rows = body.results?.detectors || [];
+    const out: CoreFinding[] = [];
+    for (const row of rows) {
+      const rule = String(row.check || "");
+      if (!SLITHER_RULES.has(rule)) continue;
+      const impact = String(row.impact || "").toLowerCase();
+      if (impact !== "high" && impact !== "medium") continue;
+      out.push(finding(`slither-${rule}`, String(row.description || rule).split("\n")[0] || rule));
+    }
+    return out;
+  } catch {
+    return [];
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function opcodeSet(bytecode: string): Set<number> {
+  const clean = bytecode.replace(/^0x/i, "").toLowerCase();
+  const found = new Set<number>();
+  if (!clean || clean.length % 2 !== 0 || /[^0-9a-f]/.test(clean)) return found;
+  const bytes = Buffer.from(clean, "hex");
+  for (let i = 0; i < bytes.length; ) {
+    const op = bytes[i] || 0;
+    found.add(op);
+    if (op >= 0x60 && op <= 0x7f) i += 1 + (op - 0x5f);
+    else i += 1;
+  }
+  return found;
+}
+
+export function bytecodeCoreFindings(bytecode: string, names: string[] = []): CoreFinding[] {
+  const code = String(bytecode || "");
+  if (!code.startsWith("0x") || code === "0x") return [];
+  const out: CoreFinding[] = [];
+  try {
+    const info = contractInfo(code, { selectors: true, arguments: true, stateMutability: true, proxy: true });
+    const mutable = (info.functions || []).filter((fn) => fn.stateMutability !== "pure" && fn.stateMutability !== "view");
+    const ops = opcodeSet(code);
+    if (ops.has(0xff) && (mutable.length > 0 || names.some((name) => /selfdestruct|destroy|kill|suicide/i.test(name)))) {
+      out.push(finding("bytecode-selfdestruct", "Runtime bytecode can execute SELFDESTRUCT."));
+    }
+    if ((info.proxy || []).length > 0) {
+      out.push(finding("bytecode-proxy", "EVMole found a proxy implementation source in runtime bytecode."));
+    }
+  } catch {
+    return out;
+  }
+  return out;
+}
+
+const FLASH_CALLBACKS = [
+  "uniswapV2Call",
+  "uniswapV3SwapCallback",
+  "uniswapV3FlashCallback",
+  "onFlashLoan",
+  "receiveFlashLoan",
+  "executeOperation",
+  "pancakeCall",
+];
+
+export function uncheckedFlashCallback(source: string): CoreFinding | null {
+  for (const name of FLASH_CALLBACKS) {
+    const start = source.search(new RegExp(`function\\s+${name}\\s*\\(`));
+    if (start < 0) continue;
+    const rest = source.slice(start);
+    const next = rest.slice(1).search(/\n\s*function\s+/);
+    const body = next < 0 ? rest : rest.slice(0, next + 1);
+    if (!/msg\.sender/.test(body) && /(transfer|call\{|\.call\(|delegatecall|selfdestruct)/.test(body)) {
+      return finding("unchecked-flash-callback", `${name} does not check msg.sender.`);
+    }
+  }
+  if (/function\s+Unresolved_10d1e85c\s*\(/.test(source) && !/msg\.sender/.test(source) && /(transfer|call\{|\.call\(|delegatecall)/.test(source)) {
+    return finding("unchecked-flash-callback", "A flash callback does not check msg.sender.");
+  }
+  return null;
+}
+
+export function uncheckedTokenCallback(source: string): CoreFinding | null {
+  const start = source.search(/function\s+tokensReceived\s*\(/);
+  if (start < 0) return null;
+  const rest = source.slice(start);
+  const next = rest.slice(1).search(/\n\s*function\s+/);
+  const body = next < 0 ? rest : rest.slice(0, next + 1);
+  if (/msg\.sender/.test(body)) return null;
+  if (!/(transfer|call\{|\.call\(|delegatecall|selfdestruct)/.test(body)) return null;
+  return finding("unchecked-token-callback", "tokensReceived does not check msg.sender.");
+}
+
+export function uncheckedEcrecover(source: string): CoreFinding | null {
+  if (!/\becrecover\s*\(/.test(source)) return null;
+  if (/ECDSA\.(recover|tryRecover)\s*\(/.test(source)) return null;
+  if (/!=\s*address\s*\(\s*0\s*\)/.test(source) || /address\s*\(\s*0\s*\)\s*!=/.test(source)) return null;
+  return finding("unchecked-ecrecover", "ecrecover is used without rejecting the zero address.");
+}
+
+export function analyzeCoreSource(source: string, label: string): CoreFinding[] {
+  const callback = uncheckedFlashCallback(source);
+  const tokenCallback = uncheckedTokenCallback(source);
+  const recover = uncheckedEcrecover(source);
+  const rows = [
+    ...sourceCoreFindings(source),
+    ...runSlitherCore(source, label),
+    ...(callback ? [callback] : []),
+    ...(tokenCallback ? [tokenCallback] : []),
+    ...(recover ? [recover] : []),
+  ];
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    const key = `${row.rule}:${row.evidence}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+export function corePromotes(findings: CoreFinding[]): boolean {
+  return findings.some((row) =>
+    row.rule === "unrestricted-balance-transfer"
+    || row.rule === "selfdestruct"
+    || row.rule.startsWith("slither-arbitrary-send")
+    || row.rule === "slither-suicidal"
+    || row.rule === "slither-unprotected-upgrade"
+    || row.rule === "slither-controlled-delegatecall"
+    || row.rule === "slither-delegatecall-loop"
+    || row.rule === "slither-reentrancy-eth"
+    || row.rule === "slither-reentrancy-balance"
+    || row.rule === "slither-tx-origin"
+    || row.rule === "unprotected-upgrade-call"
+    || row.rule === "open-initialize"
+    || row.rule === "open-destroy"
+    || row.rule === "open-flash-callback"
+    || row.rule === "open-token-callback"
+    || row.rule === "unchecked-flash-callback"
+    || row.rule === "unchecked-token-callback"
+    || row.rule === "open-ownership"
+    || row.rule === "open-mint"
+    || row.rule === "open-rescue"
+    || row.rule === "open-role"
+    || row.rule === "open-upgrade-path"
+    || row.rule === "unchecked-ecrecover"
+    || row.rule === "proxy-implementation-missing"
+    || row.rule === "uninitialized-owner"
+    || row.rule === "uninitialized-implementation"
+    || row.rule === "erc4626-donated-empty"
+    || row.rule === "erc4626-zero-share-deposit",
+  );
+}
+
+function receiptFindings(receipt: Record<string, unknown>): Record<string, unknown>[] {
+  return Array.isArray(receipt.findings)
+    ? receipt.findings.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
+    : [];
+}
+
+function provenDrain(receipt: Record<string, unknown>): boolean {
+  const bucket = String(receipt.bucket || "").toLowerCase();
+  if (bucket === "drain-found" || bucket === "drain" || bucket === "yes") return true;
+  return receiptFindings(receipt).some((row) => String(row.kind || "") === "drain-proof");
+}
+
+export function rescoreReceipt(
+  receipt: Record<string, unknown>,
+  core: CoreFinding[],
+  balanceWei = 0n,
+): Record<string, unknown> {
+  const findings = [...receiptFindings(receipt)];
+  for (const row of core) {
+    if (!findings.some((item) => item.engine === row.engine && item.rule === row.rule)) findings.push(row);
+  }
+  const next: Record<string, unknown> = { ...receipt, findings, bugbounty_core: core };
+  if (balanceWei > 0n) next.bugbounty_balance_wei = balanceWei.toString();
+  if (provenDrain(receipt) || receipt.known_safe === true) return next;
+  if (!corePromotes(core)) return next;
+  const bucket = String(receipt.bucket || "").toLowerCase();
+  const heat = Number(receipt.heat || 0);
+  const floor = balanceWei > 0n ? 3 : 2;
+  if (bucket === "no" || bucket === "" || bucket === "other") {
+    next.bucket = "maybe";
+    next.heat = Math.max(Number.isFinite(heat) ? heat : 0, floor);
+  } else if (bucket === "maybe") {
+    next.heat = Math.max(Number.isFinite(heat) ? heat : 0, floor);
+  }
+  const breakdown = receipt.heat_breakdown && typeof receipt.heat_breakdown === "object"
+    ? { ...(receipt.heat_breakdown as Record<string, unknown>) }
+    : {};
+  breakdown.bugbounty_core = core.map((row) => row.rule);
+  next.heat_breakdown = breakdown;
+  return next;
+}
+
+async function sourcifySource(address: string): Promise<{ source: string; implementation: string }> {
+  try {
+    const response = await fetch(
+      `https://sourcify.dev/server/v2/contract/1/${address}?fields=sources,proxyResolution`,
+      { signal: AbortSignal.timeout(12_000) },
+    );
+    if (!response.ok) return { source: "", implementation: "" };
+    const body = (await response.json()) as {
+      sources?: unknown;
+      proxyResolution?: { implementations?: { address?: unknown }[] };
+    };
+    const implementation = normalizeAddress(body.proxyResolution?.implementations?.[0]?.address);
+    return { source: joinSources(body.sources), implementation };
+  } catch {
+    return { source: "", implementation: "" };
+  }
+}
+
+async function selectorNames(bytecode: string): Promise<string[]> {
+  try {
+    const info = contractInfo(bytecode, { selectors: true, stateMutability: true });
+    const selectors = (info.functions || [])
+      .filter((fn) => fn.stateMutability !== "pure" && fn.stateMutability !== "view")
+      .map((fn) => `0x${fn.selector}`)
+      .slice(0, 8);
+    const names: string[] = [];
+    for (const selector of selectors) {
+      try {
+        const response = await fetch(
+          `https://api.4byte.sourcify.dev/signature-database/v1/lookup?function=${selector}&filter=true`,
+          { signal: AbortSignal.timeout(8_000) },
+        );
+        if (!response.ok) continue;
+        const body = (await response.json()) as { result?: { function?: Record<string, { name?: string }[]> } };
+        const name = body.result?.function?.[selector]?.[0]?.name;
+        if (name) names.push(name);
+      } catch {
+        continue;
+      }
+    }
+    return names;
+  } catch {
+    return [];
+  }
+}
+
+async function rpcCall(method: string, params: unknown[]): Promise<string> {
+  const payload = JSON.stringify({ jsonrpc: "2.0", id: 1, method, params });
+  for (const rpc of ["https://ethereum.publicnode.com", "https://cloudflare-eth.com"]) {
+    try {
+      const response = await fetch(rpc, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: payload,
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (!response.ok) continue;
+      const body = (await response.json()) as { result?: unknown };
+      const result = String(body.result || "");
+      if (result.startsWith("0x")) return result;
+    } catch {
+      continue;
+    }
+  }
+  return "";
+}
+
+async function runtimeBytecode(address: string): Promise<string> {
+  return rpcCall("eth_getCode", [address, "latest"]);
+}
+
+function addressFromWord(word: string): string {
+  const hex = word.replace(/^0x/i, "").padStart(64, "0");
+  return normalizeAddress(`0x${hex.slice(-40)}`);
+}
+
+const IMPLEMENTATION_SLOT = "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc";
+const BEACON_SLOT = "0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50";
+const ZEPPELIN_SLOT = "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3";
+const UUPS_SLOT = "0xc5f16f0fcc639fa48a6947836d9850f504798523bf8c9a3a87d5876cf622bcf7";
+
+function wordAddress(word: string): string {
+  const hex = word.replace(/^0x/i, "");
+  if (hex.length < 40) return "";
+  const address = addressFromWord(word);
+  return address === "0x0000000000000000000000000000000000000000" ? "" : address;
+}
+
+function abiAddress(word: string): string {
+  const hex = word.replace(/^0x/i, "");
+  if (hex.length !== 64 || !/^0{24}[0-9a-fA-F]{40}$/.test(hex)) return "";
+  return wordAddress(word);
+}
+
+export function cloneImplementation(bytecode: string): string {
+  const hex = String(bytecode || "").replace(/^0x/i, "").toLowerCase();
+  const marker = "363d3d373d3d3d363d73";
+  const at = hex.indexOf(marker);
+  if (at < 0 || at + marker.length + 40 > hex.length) return "";
+  const address = normalizeAddress(`0x${hex.slice(at + marker.length, at + marker.length + 40)}`);
+  const tail = hex.slice(at + marker.length + 40);
+  return tail.startsWith("5af43d82803e903d91602b57fd5bf3") ? address : "";
+}
+
+export async function readProxyImplementation(address: string): Promise<string> {
+  const direct = wordAddress(await rpcCall("eth_getStorageAt", [address, IMPLEMENTATION_SLOT, "latest"]));
+  if (direct) return direct;
+  const zeppelin = wordAddress(await rpcCall("eth_getStorageAt", [address, ZEPPELIN_SLOT, "latest"]));
+  if (zeppelin) return zeppelin;
+  const uups = wordAddress(await rpcCall("eth_getStorageAt", [address, UUPS_SLOT, "latest"]));
+  if (uups) return uups;
+  const eip897 = abiAddress(await rpcCall("eth_call", [{ to: address, data: "0x5c60da1b" }, "latest"]));
+  if (eip897 && eip897 !== address) return eip897;
+  const named = abiAddress(await rpcCall("eth_call", [{ to: address, data: "0xaaf10f42" }, "latest"]));
+  if (named && named !== address) return named;
+  const beacon = wordAddress(await rpcCall("eth_getStorageAt", [address, BEACON_SLOT, "latest"]));
+  if (!beacon) return "";
+  const called = await rpcCall("eth_call", [{ to: beacon, data: "0x5c60da1b" }, "latest"]);
+  return wordAddress(called);
+}
+
+async function liveBalanceWei(address: string): Promise<bigint> {
+  const raw = await rpcCall("eth_getBalance", [address, "latest"]);
+  try {
+    return raw ? BigInt(raw) : 0n;
+  } catch {
+    return 0n;
+  }
+}
+
+const INITIALIZABLE_V5_SLOT = "0xf0c57e16840df040f15088dc2f81fe391c3923bec73e23a9662efc9c229c6a00";
+
+function selectorSet(bytecode: string): Set<string> {
+  try {
+    const info = contractInfo(bytecode, { selectors: true });
+    return new Set((info.functions || []).map((fn) => fn.selector.toLowerCase()));
+  } catch {
+    return new Set();
+  }
+}
+
+async function ownerIsZero(address: string): Promise<boolean> {
+  const owner = await rpcCall("eth_call", [{ to: address, data: "0x8da5cb5b" }, "latest"]);
+  const hex = owner.replace(/^0x/i, "");
+  return hex.length >= 64 && /^0+$/.test(hex);
+}
+
+async function initializerOpen(address: string): Promise<boolean> {
+  const v5 = (await rpcCall("eth_getStorageAt", [address, INITIALIZABLE_V5_SLOT, "latest"])).replace(/^0x/i, "");
+  if (v5.length >= 64 && !/^0+$/.test(v5)) return false;
+  const slot0 = (await rpcCall("eth_getStorageAt", [address, "0x0", "latest"])).replace(/^0x/i, "");
+  return slot0.length >= 2 && slot0.slice(-2) === "00";
+}
+
+function wordUint(word: string): bigint | null {
+  const hex = word.replace(/^0x/i, "");
+  if (!hex || hex.length > 64 || /[^0-9a-fA-F]/.test(hex)) return null;
+  try {
+    return BigInt(`0x${hex}`);
+  } catch {
+    return null;
+  }
+}
+
+const ERC4626_SELECTORS = ["38d52e0f", "01e1d114", "c6e6f592", "6e553f65", "ba087652"];
+
+export function erc4626InflationFinding(input: {
+  supply: bigint;
+  assets: bigint;
+  unit: bigint;
+  sharesForUnit: bigint;
+}): CoreFinding | null {
+  if (input.unit <= 0n) return null;
+  if (input.supply === 0n && input.assets > 0n) {
+    return finding("erc4626-donated-empty", "The vault has assets and no shares, so the next deposit can be inflated.");
+  }
+  if (input.supply > 0n && input.assets >= input.unit && input.sharesForUnit === 0n) {
+    return finding("erc4626-zero-share-deposit", "A one-token deposit currently mints zero shares.");
+  }
+  return null;
+}
+
+async function erc4626Inflation(address: string, bytecode: string, extraBytecode = ""): Promise<CoreFinding | null> {
+  const selectors = selectorSet(bytecode);
+  for (const selector of selectorSet(extraBytecode)) selectors.add(selector);
+  if (!ERC4626_SELECTORS.every((selector) => selectors.has(selector))) return null;
+  const supply = wordUint(await rpcCall("eth_call", [{ to: address, data: "0x18160ddd" }, "latest"]));
+  const assets = wordUint(await rpcCall("eth_call", [{ to: address, data: "0x01e1d114" }, "latest"]));
+  if (supply === null || assets === null) return null;
+  const assetWord = await rpcCall("eth_call", [{ to: address, data: "0x38d52e0f" }, "latest"]);
+  const asset = abiAddress(assetWord);
+  let decimals = 18n;
+  if (asset) {
+    const rawDecimals = wordUint(await rpcCall("eth_call", [{ to: asset, data: "0x313ce567" }, "latest"]));
+    if (rawDecimals !== null && rawDecimals <= 36n) decimals = rawDecimals;
+  }
+  const unit = 10n ** decimals;
+  const sharesForUnit = wordUint(await rpcCall("eth_call", [{
+    to: address,
+    data: `0xc6e6f592${unit.toString(16).padStart(64, "0")}`,
+  }, "latest"])) ?? 1n;
+  return erc4626InflationFinding({ supply, assets, unit, sharesForUnit });
+}
+
+type Probe = "ok" | "revert" | "fail";
+
+async function rpcProbe(to: string, data: string): Promise<Probe> {
+  const payload = JSON.stringify({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "eth_call",
+    params: [{ from: "0x00000000000000000000000000000000b0b0b0b0", to, data }, "latest"],
+  });
+  for (const rpc of ["https://ethereum.publicnode.com", "https://cloudflare-eth.com"]) {
+    try {
+      const response = await fetch(rpc, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: payload,
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (!response.ok) continue;
+      const body = (await response.json()) as { result?: unknown; error?: { code?: number; message?: string } };
+      if (body.error) {
+        const message = String(body.error.message || "");
+        if (body.error.code === 3 || /revert/i.test(message)) return "revert";
+        continue;
+      }
+      if (String(body.result || "").startsWith("0x")) return "ok";
+    } catch {
+      continue;
+    }
+  }
+  return "fail";
+}
+
+function padAddress(address: string): string {
+  return address.replace(/^0x/i, "").toLowerCase().padStart(64, "0");
+}
+
+async function openPrivilegeFindings(address: string, bytecode: string, implementation: string, extraBytecode = ""): Promise<CoreFinding[]> {
+  const selectors = selectorSet(bytecode);
+  for (const selector of selectorSet(extraBytecode)) selectors.add(selector);
+  const next = implementation || address;
+  const findings: CoreFinding[] = [];
+  if (selectors.has("3659cfe6")) {
+    if (await rpcProbe(address, `0x3659cfe6${padAddress(next)}`) === "ok") {
+      findings.push(finding("unprotected-upgrade-call", "upgradeTo() succeeded for an unprivileged caller."));
+    }
+  } else if (selectors.has("4f1ef286")) {
+    const data = `0x4f1ef286${padAddress(next)}${"0".repeat(63)}40${"0".repeat(64)}`;
+    if (await rpcProbe(address, data) === "ok") {
+      findings.push(finding("unprotected-upgrade-call", "upgradeToAndCall() succeeded for an unprivileged caller."));
+    }
+  }
+  if (selectors.has("8129fc1c") && await rpcProbe(address, "0x8129fc1c") === "ok") {
+    findings.push(finding("open-initialize", "initialize() succeeded for an unprivileged caller."));
+  } else if (selectors.has("c4d66de8") && await rpcProbe(address, `0xc4d66de8${padAddress("0x0000000000000000000000000000000000000001")}`) === "ok") {
+    findings.push(finding("open-initialize", "initialize(address) succeeded for an unprivileged caller."));
+  }
+  return findings;
+}
+
+function padUint(value: bigint): string {
+  return value.toString(16).padStart(64, "0");
+}
+
+async function openSurfaceFindings(address: string, bytecode: string, extraBytecode = ""): Promise<CoreFinding[]> {
+  const selectors = selectorSet(bytecode);
+  for (const selector of selectorSet(extraBytecode)) selectors.add(selector);
+  const findings: CoreFinding[] = [];
+  const destroys: [string, string][] = [
+    ["41c0e1b5", "0x41c0e1b5"],
+    ["83197ef0", "0x83197ef0"],
+    ["cfc72007", `0xcfc72007${padAddress("0x0000000000000000000000000000000000000001")}`],
+    ["00f55d9d", `0x00f55d9d${padAddress("0x0000000000000000000000000000000000000001")}`],
+    ["cbf0b0c0", `0xcbf0b0c0${padAddress("0x0000000000000000000000000000000000000001")}`],
+  ];
+  for (const [selector, data] of destroys) {
+    if (!selectors.has(selector)) continue;
+    if (await rpcProbe(address, data) === "ok") {
+      findings.push(finding("open-destroy", "A destroy call succeeded for an unprivileged caller."));
+      break;
+    }
+  }
+  const one = padAddress("0x0000000000000000000000000000000000000001");
+  const callbacks: [string, string][] = [
+    ["10d1e85c", `0x10d1e85c${one}${padUint(0n)}${padUint(0n)}${padUint(128n)}${padUint(0n)}`],
+    ["84800812", `0x84800812${one}${padUint(0n)}${padUint(0n)}${padUint(128n)}${padUint(0n)}`],
+    ["fa461e33", `0xfa461e33${padUint(0n)}${padUint(0n)}${padUint(96n)}${padUint(0n)}`],
+    ["e9cbafb0", `0xe9cbafb0${padUint(0n)}${padUint(0n)}${padUint(96n)}${padUint(0n)}`],
+    ["23e30c8b", `0x23e30c8b${one}${one}${padUint(0n)}${padUint(0n)}${padUint(160n)}${padUint(0n)}`],
+  ];
+  for (const [selector, data] of callbacks) {
+    if (!selectors.has(selector)) continue;
+    if (await rpcProbe(address, data) === "ok") {
+      findings.push(finding("open-flash-callback", "A flash-loan callback succeeded for an unprivileged caller."));
+      break;
+    }
+  }
+  const owners: [string, string][] = [
+    ["f2fde38b", `0xf2fde38b${one}`],
+    ["13af4035", `0x13af4035${one}`],
+    ["8f283970", `0x8f283970${one}`],
+  ];
+  for (const [selector, data] of owners) {
+    if (!selectors.has(selector)) continue;
+    if (await rpcProbe(address, data) === "ok") {
+      findings.push(finding("open-ownership", "An ownership change succeeded for an unprivileged caller."));
+      break;
+    }
+  }
+  if (selectors.has("40c10f19") && await rpcProbe(address, `0x40c10f19${one}${padUint(1n)}`) === "ok") {
+    findings.push(finding("open-mint", "mint(address,uint256) succeeded for an unprivileged caller."));
+  } else if (selectors.has("a0712d68") && await rpcProbe(address, `0xa0712d68${padUint(1n)}`) === "ok") {
+    findings.push(finding("open-mint", "mint(uint256) succeeded for an unprivileged caller."));
+  }
+  if (selectors.has("0023de29")) {
+    const data = `0x0023de29${one}${one}${one}${padUint(0n)}${padUint(192n)}${padUint(224n)}${padUint(0n)}${padUint(0n)}`;
+    if (await rpcProbe(address, data) === "ok") {
+      findings.push(finding("open-token-callback", "tokensReceived() succeeded for an unprivileged caller."));
+    }
+  }
+  const rescues: [string, string][] = [
+    ["e086e5ec", "0xe086e5ec"],
+    ["a0ef91df", "0xa0ef91df"],
+    ["35faa416", "0x35faa416"],
+    ["01681a62", `0x01681a62${one}`],
+    ["20800a00", "0x20800a00"],
+    ["00ae3bf8", `0x00ae3bf8${one}`],
+  ];
+  for (const [selector, data] of rescues) {
+    if (!selectors.has(selector)) continue;
+    if (await rpcProbe(address, data) === "ok") {
+      findings.push(finding("open-rescue", "A rescue or sweep call succeeded for an unprivileged caller."));
+      break;
+    }
+  }
+  if (selectors.has("2f2ff15d") && await rpcProbe(address, `0x2f2ff15d${padUint(0n)}${one}`) === "ok") {
+    findings.push(finding("open-role", "grantRole() succeeded for an unprivileged caller."));
+  }
+  const upgrades: [string, string][] = [
+    ["d784d426", `0xd784d426${one}`],
+    ["2f11fdc3", `0x2f11fdc3${one}`],
+  ];
+  for (const [selector, data] of upgrades) {
+    if (!selectors.has(selector)) continue;
+    if (await rpcProbe(address, data) === "ok") {
+      findings.push(finding("open-upgrade-path", "An implementation change succeeded for an unprivileged caller."));
+      break;
+    }
+  }
+  return findings;
+}
+
+async function uninitializedOwner(address: string, bytecode: string): Promise<boolean> {
+  const selectors = selectorSet(bytecode);
+  if (!selectors.has("8129fc1c") || !selectors.has("8da5cb5b")) return false;
+  return ownerIsZero(address);
+}
+
+async function uninitializedImplementation(address: string, bytecode: string): Promise<boolean> {
+  const selectors = selectorSet(bytecode);
+  if (!selectors.has("8129fc1c")) return false;
+  if (!(await initializerOpen(address))) return false;
+  if (selectors.has("8da5cb5b")) return ownerIsZero(address);
+  return true;
+}
+
+export function decodeAddressArray(data: string): string[] {
+  const hex = String(data || "").replace(/^0x/i, "");
+  if (hex.length < 128) return [];
+  const length = Number.parseInt(hex.slice(64, 128), 16);
+  if (!Number.isFinite(length) || length <= 0 || length > 48) return [];
+  const out: string[] = [];
+  for (let i = 0; i < length; i += 1) {
+    const word = hex.slice(128 + i * 64, 192 + i * 64);
+    if (word.length < 64) break;
+    const address = wordAddress(`0x${word}`);
+    if (address && !out.includes(address)) out.push(address);
+  }
+  return out;
+}
+
+async function readDiamondFacets(address: string): Promise<string[]> {
+  const raw = await rpcCall("eth_call", [{ to: address, data: "0x52ef6b2c" }, "latest"]);
+  return decodeAddressArray(raw).slice(0, 4);
+}
+
+async function analyzeLinkedCode(address: string, label: string): Promise<CoreFinding[]> {
+  const findings: CoreFinding[] = [];
+  const linked = await sourcifySource(address);
+  if (linked.source) findings.push(...analyzeCoreSource(linked.source, label));
+  const code = await runtimeBytecode(address);
+  if (!code || code === "0x") {
+    findings.push(finding("proxy-implementation-missing", `The ${label} address has no code.`));
+    return findings;
+  }
+  findings.push(...bytecodeCoreFindings(code, await selectorNames(code)));
+  if (!linked.source) {
+    const decompiled = decompileBytecode(code);
+    if (decompiled) findings.push(...analyzeCoreSource(decompiled, `${label}-decompiled`));
+  }
+  return findings;
+}
+
+export function decompileBytecode(bytecode: string): string {
+  const code = String(bytecode || "");
+  if (!code.startsWith("0x") || code === "0x") return "";
+  const dir = mkdtempSync(path.join(tmpdir(), "bugbounty-heimdall-"));
+  try {
+    const ran = spawnSync(
+      "heimdall",
+      ["decompile", code, "--skip-resolving", "--include-sol", "-o", dir],
+      { encoding: "utf8", timeout: 20_000, env: { ...process.env, PATH: toolPath() } },
+    );
+    if (ran.status !== 0) return "";
+    return readFileSync(path.join(dir, "decompiled.sol"), "utf8");
+  } catch {
+    return "";
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+export async function analyzeCoreTarget(input: { fixture?: string; address?: string }): Promise<CoreReport> {
+  const findings: CoreFinding[] = [];
+  if (input.fixture === "leaky" || input.fixture === "safe") {
+    findings.push(...analyzeCoreSource(readFixture(input.fixture), input.fixture));
+  }
+  const address = normalizeAddress(input.address);
+  if (address) {
+    const verified = await sourcifySource(address);
+    if (verified.source) findings.push(...analyzeCoreSource(verified.source, "verified"));
+    const implementation = verified.implementation || await readProxyImplementation(address);
+    if (implementation && implementation !== address) {
+      const impl = await sourcifySource(implementation);
+      if (impl.source) findings.push(...analyzeCoreSource(impl.source, "implementation"));
+      const implCode = await runtimeBytecode(implementation);
+      if (!implCode || implCode === "0x") {
+        findings.push(finding("proxy-implementation-missing", "The proxy implementation slot points at an address with no code."));
+      } else {
+        findings.push(...bytecodeCoreFindings(implCode, await selectorNames(implCode)));
+        if (!impl.source) {
+          const decompiled = decompileBytecode(implCode);
+          if (decompiled) findings.push(...analyzeCoreSource(decompiled, "implementation-decompiled"));
+        }
+        if (await uninitializedImplementation(implementation, implCode)) {
+          findings.push(finding("uninitialized-implementation", "The implementation still looks open to initialize()."));
+        }
+      }
+    }
+    const code = await runtimeBytecode(address);
+    findings.push(...bytecodeCoreFindings(code, await selectorNames(code)));
+    const clone = cloneImplementation(code);
+    if (clone && clone !== address && clone !== implementation) {
+      const cloneSource = await sourcifySource(clone);
+      if (cloneSource.source) findings.push(...analyzeCoreSource(cloneSource.source, "clone"));
+      const cloneCode = await runtimeBytecode(clone);
+      if (!cloneCode || cloneCode === "0x") {
+        findings.push(finding("proxy-implementation-missing", "The minimal proxy points at an address with no code."));
+      } else {
+        findings.push(...bytecodeCoreFindings(cloneCode, await selectorNames(cloneCode)));
+        if (!cloneSource.source) {
+          const decompiled = decompileBytecode(cloneCode);
+          if (decompiled) findings.push(...analyzeCoreSource(decompiled, "clone-decompiled"));
+        }
+      }
+    }
+    if (!verified.source) {
+      const decompiled = decompileBytecode(code);
+      if (decompiled) findings.push(...analyzeCoreSource(decompiled, "decompiled"));
+    }
+    if (!implementation && await uninitializedOwner(address, code)) {
+      findings.push(finding("uninitialized-owner", "owner() is the zero address and initialize() is present."));
+    }
+    const implCode = implementation && implementation !== address ? await runtimeBytecode(implementation) : "";
+    const vault = await erc4626Inflation(address, code, implCode);
+    if (vault) findings.push(vault);
+    findings.push(...await openPrivilegeFindings(
+      address,
+      code,
+      implementation && implementation !== address ? implementation : "",
+      implCode,
+    ));
+    if (implementation && implementation !== address && implCode && implCode !== "0x") {
+      findings.push(...await openPrivilegeFindings(implementation, implCode, ""));
+    }
+    findings.push(...await openSurfaceFindings(address, code, implCode));
+    if (implementation && implementation !== address && implCode && implCode !== "0x") {
+      findings.push(...await openSurfaceFindings(implementation, implCode));
+    }
+    const facets = await readDiamondFacets(address);
+    for (const facet of facets) {
+      if (facet === address) continue;
+      findings.push(...await analyzeLinkedCode(facet, "facet"));
+    }
+  }
+  const seen = new Set<string>();
+  const unique = findings.filter((row) => {
+    const key = `${row.rule}:${row.evidence}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return { findings: unique, promote: corePromotes(unique) };
+}
+
+export async function applyCoreScan(
+  receipt: unknown,
+  input: { fixture?: string; address?: string },
+): Promise<unknown> {
+  if (!receipt || typeof receipt !== "object") return receipt;
+  const core = await analyzeCoreTarget(input);
+  const address = normalizeAddress(input.address);
+  const balance = address ? await liveBalanceWei(address) : 0n;
+  return rescoreReceipt(receipt as Record<string, unknown>, core.findings, balance);
+}

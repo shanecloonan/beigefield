@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { sampleVerifiedContract, EtherscanSampleError, sampleErrorStatus } from "@/lib/bugbounty/random-verified";
+import { applyCoreScan } from "@/lib/bugbounty/core";
 import { blendEtherscanKeys, blendRandomEnabled, runBlendCli } from "@/lib/bugbounty/run";
 
 export const runtime = "nodejs";
@@ -37,7 +38,8 @@ export async function POST() {
     const sample = await sampleVerifiedContract({ keys });
     const ran = await runBlendCli(["--address", sample.address, "--json"], 180_000);
     if (!ran.ok) return json({ ok: false, error: ran.error, sample }, 503);
-    return json({ ok: true, sample, receipt: ran.data });
+    const receipt = await applyCoreScan(ran.data, { address: sample.address });
+    return json({ ok: true, sample, receipt });
   } catch (err) {
     if (err instanceof EtherscanSampleError) {
       return json({ ok: false, error: err.message }, sampleErrorStatus(err));
