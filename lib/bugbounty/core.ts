@@ -143,7 +143,9 @@ export function corePromotes(findings: CoreFinding[]): boolean {
     || row.rule.startsWith("slither-arbitrary-send")
     || row.rule === "slither-suicidal"
     || row.rule === "slither-unprotected-upgrade"
-    || row.rule === "bytecode-selfdestruct",
+    || row.rule === "bytecode-selfdestruct"
+    || row.rule === "proxy-implementation-missing"
+    || row.rule === "uninitialized-owner",
   );
 }
 
@@ -159,21 +161,27 @@ function provenDrain(receipt: Record<string, unknown>): boolean {
   return receiptFindings(receipt).some((row) => String(row.kind || "") === "drain-proof");
 }
 
-export function rescoreReceipt(receipt: Record<string, unknown>, core: CoreFinding[]): Record<string, unknown> {
+export function rescoreReceipt(
+  receipt: Record<string, unknown>,
+  core: CoreFinding[],
+  balanceWei = 0n,
+): Record<string, unknown> {
   const findings = [...receiptFindings(receipt)];
   for (const row of core) {
     if (!findings.some((item) => item.engine === row.engine && item.rule === row.rule)) findings.push(row);
   }
   const next: Record<string, unknown> = { ...receipt, findings, bugbounty_core: core };
+  if (balanceWei > 0n) next.bugbounty_balance_wei = balanceWei.toString();
   if (provenDrain(receipt) || receipt.known_safe === true) return next;
   if (!corePromotes(core)) return next;
   const bucket = String(receipt.bucket || "").toLowerCase();
   const heat = Number(receipt.heat || 0);
+  const floor = balanceWei > 0n ? 3 : 2;
   if (bucket === "no" || bucket === "" || bucket === "other") {
     next.bucket = "maybe";
-    next.heat = Math.max(Number.isFinite(heat) ? heat : 0, 2);
+    next.heat = Math.max(Number.isFinite(heat) ? heat : 0, floor);
   } else if (bucket === "maybe") {
-    next.heat = Math.max(Number.isFinite(heat) ? heat : 0, 2);
+    next.heat = Math.max(Number.isFinite(heat) ? heat : 0, floor);
   }
   const breakdown = receipt.heat_breakdown && typeof receipt.heat_breakdown === "object"
     ? { ...(receipt.heat_breakdown as Record<string, unknown>) }
@@ -261,14 +269,46 @@ function addressFromWord(word: string): string {
 
 const IMPLEMENTATION_SLOT = "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc";
 const BEACON_SLOT = "0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50";
+const ZEPPELIN_SLOT = "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3";
+
+function wordAddress(word: string): string {
+  const hex = word.replace(/^0x/i, "");
+  if (hex.length < 40) return "";
+  const address = addressFromWord(word);
+  return address === "0x0000000000000000000000000000000000000000" ? "" : address;
+}
 
 export async function readProxyImplementation(address: string): Promise<string> {
-  const direct = addressFromWord(await rpcCall("eth_getStorageAt", [address, IMPLEMENTATION_SLOT, "latest"]));
+  const direct = wordAddress(await rpcCall("eth_getStorageAt", [address, IMPLEMENTATION_SLOT, "latest"]));
   if (direct) return direct;
-  const beacon = addressFromWord(await rpcCall("eth_getStorageAt", [address, BEACON_SLOT, "latest"]));
+  const zeppelin = wordAddress(await rpcCall("eth_getStorageAt", [address, ZEPPELIN_SLOT, "latest"]));
+  if (zeppelin) return zeppelin;
+  const beacon = wordAddress(await rpcCall("eth_getStorageAt", [address, BEACON_SLOT, "latest"]));
   if (!beacon) return "";
   const called = await rpcCall("eth_call", [{ to: beacon, data: "0x5c60da1b" }, "latest"]);
-  return addressFromWord(called);
+  return wordAddress(called);
+}
+
+async function liveBalanceWei(address: string): Promise<bigint> {
+  const raw = await rpcCall("eth_getBalance", [address, "latest"]);
+  try {
+    return raw ? BigInt(raw) : 0n;
+  } catch {
+    return 0n;
+  }
+}
+
+async function uninitializedOwner(address: string, bytecode: string): Promise<boolean> {
+  try {
+    const info = contractInfo(bytecode, { selectors: true });
+    const selectors = new Set((info.functions || []).map((fn) => fn.selector.toLowerCase()));
+    if (!selectors.has("8129fc1c") || !selectors.has("8da5cb5b")) return false;
+    const owner = await rpcCall("eth_call", [{ to: address, data: "0x8da5cb5b" }, "latest"]);
+    const hex = owner.replace(/^0x/i, "");
+    return hex.length >= 40 && /^0+$/.test(hex);
+  } catch {
+    return false;
+  }
 }
 
 export function decompileBytecode(bytecode: string): string {
@@ -304,10 +344,14 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
       const impl = await sourcifySource(implementation);
       if (impl.source) findings.push(...analyzeCoreSource(impl.source, "implementation"));
       const implCode = await runtimeBytecode(implementation);
-      findings.push(...bytecodeCoreFindings(implCode, await selectorNames(implCode)));
-      if (!impl.source) {
-        const decompiled = decompileBytecode(implCode);
-        if (decompiled) findings.push(...analyzeCoreSource(decompiled, "implementation-decompiled"));
+      if (!implCode || implCode === "0x") {
+        findings.push(finding("proxy-implementation-missing", "The proxy implementation slot points at an address with no code."));
+      } else {
+        findings.push(...bytecodeCoreFindings(implCode, await selectorNames(implCode)));
+        if (!impl.source) {
+          const decompiled = decompileBytecode(implCode);
+          if (decompiled) findings.push(...analyzeCoreSource(decompiled, "implementation-decompiled"));
+        }
       }
     }
     const code = await runtimeBytecode(address);
@@ -315,6 +359,9 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
     if (!verified.source) {
       const decompiled = decompileBytecode(code);
       if (decompiled) findings.push(...analyzeCoreSource(decompiled, "decompiled"));
+    }
+    if (!implementation && await uninitializedOwner(address, code)) {
+      findings.push(finding("uninitialized-owner", "owner() is the zero address and initialize() is present."));
     }
   }
   const seen = new Set<string>();
@@ -333,5 +380,7 @@ export async function applyCoreScan(
 ): Promise<unknown> {
   if (!receipt || typeof receipt !== "object") return receipt;
   const core = await analyzeCoreTarget(input);
-  return rescoreReceipt(receipt as Record<string, unknown>, core.findings);
+  const address = normalizeAddress(input.address);
+  const balance = address ? await liveBalanceWei(address) : 0n;
+  return rescoreReceipt(receipt as Record<string, unknown>, core.findings, balance);
 }

@@ -79,4 +79,31 @@ describe("bug bounty core rescoring", () => {
     assert.equal(corePromotes(analyzeCoreSource(decompiled, "decompiled")), true);
     assert.equal(corePromotes(analyzeCoreSource(safe, "safe-decompiled")), false);
   });
+
+  it("raises heat when a drain surface sits on a contract that still holds ETH", () => {
+    const core = [{
+      engine: "bugbounty-core" as const,
+      kind: "core-surface" as const,
+      rule: "unrestricted-balance-transfer",
+      label: "Bug Bounty Potential",
+      evidence: "A caller can transfer the contract balance.",
+    }];
+    const funded = rescoreReceipt({ bucket: "no", heat: 0, findings: [] }, core, 1n);
+    assert.equal(funded.bucket, "maybe");
+    assert.equal(funded.heat, 3);
+    assert.equal(corePromotes([{
+      engine: "bugbounty-core",
+      kind: "core-surface",
+      rule: "proxy-implementation-missing",
+      label: "Bug Bounty Potential",
+      evidence: "missing",
+    }]), true);
+    assert.equal(corePromotes([{
+      engine: "bugbounty-core",
+      kind: "core-surface",
+      rule: "uninitialized-owner",
+      label: "Bug Bounty Potential",
+      evidence: "zero owner",
+    }]), true);
+  });
 });
