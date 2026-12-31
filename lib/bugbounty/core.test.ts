@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { summarizeBlendRuns, verdictOf } from "./board";
-import { analyzeCoreSource, bytecodeCoreFindings, cloneImplementation, corePromotes, decodeAddressArray, erc4626InflationFinding, rescoreReceipt, uncheckedEcrecover, uncheckedFlashCallback, uncheckedTokenCallback } from "./core";
+import { analyzeCoreSource, bytecodeCoreFindings, cloneImplementation, compilerVersionFor, corePromotes, decodeAddressArray, erc4626InflationFinding, rescoreReceipt, uncheckedEcrecover, uncheckedFlashCallback, uncheckedTokenCallback } from "./core";
 import { readFixture } from "./phases";
 
 describe("bug bounty core rescoring", () => {
@@ -30,6 +30,11 @@ describe("bug bounty core rescoring", () => {
       label: "Bug Bounty Potential",
       evidence: "missing",
     }]), false);
+    assert.equal(compilerVersionFor("pragma solidity 0.4.24;"), "0.4.24");
+    assert.equal(compilerVersionFor("pragma solidity ^0.5.16;"), "0.5.17");
+    assert.equal(compilerVersionFor("pragma solidity ^0.8.1;"), "0.8.20");
+    assert.equal(compilerVersionFor("pragma solidity >=0.6.0 <0.8.0;\npragma solidity 0.6.12;"), "0.6.12");
+    assert.equal(compilerVersionFor("pragma solidity 0.5.12;"), "0.5.12");
     const proven = rescoreReceipt({
       bucket: "drain-found",
       heat: 3,

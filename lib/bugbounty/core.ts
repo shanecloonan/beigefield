@@ -38,6 +38,7 @@ const SLITHER_RULES = new Set([
   "controlled-delegatecall",
   "delegatecall-loop",
   "reentrancy-eth",
+  "reentrancy-no-eth",
   "reentrancy-balance",
   "tx-origin",
 ]);
@@ -64,13 +65,40 @@ function resolveTool(name: string): string {
   return name;
 }
 
+function analysisRoot(): string {
+  return path.join(process.cwd(), "eth-scanner", ".analysis");
+}
+
 function toolEnv(): NodeJS.ProcessEnv {
   const bundled = existsSync(path.join(runtimeBin(), "slither"));
+  const lib = path.join(analysisRoot(), "lib");
   return {
     ...process.env,
     PATH: toolPath(),
     ...(bundled ? { PYTHONNOUSERSITE: "1" } : {}),
+    ...(existsSync(lib) ? { LD_LIBRARY_PATH: [lib, process.env.LD_LIBRARY_PATH || ""].filter(Boolean).join(":") } : {}),
   };
+}
+
+export function compilerVersionFor(source: string): string {
+  const pragmas = [...source.matchAll(/pragma\s+solidity\s+([^;]+);/g)].map((match) => match[1].trim());
+  const exact = pragmas
+    .map((pragma) => (/[\^~><=]/.test(pragma) ? "" : (pragma.match(/\b(\d+\.\d+\.\d+)\b/)?.[1] || "")))
+    .filter(Boolean);
+  if (exact.length > 0) {
+    const counts = new Map<string, number>();
+    for (const version of exact) counts.set(version, (counts.get(version) || 0) + 1);
+    return [...counts.entries()].sort((left, right) => right[1] - left[1])[0][0];
+  }
+  const pragma = pragmas[0] || "";
+  const lower = pragma.match(/(?:\^|>=)?\s*(\d+)\.(\d+)/);
+  const major = lower ? Number(lower[1]) : 0;
+  const minor = lower ? Number(lower[2]) : 8;
+  if (major === 0 && minor <= 4) return "0.4.26";
+  if (major === 0 && minor === 5) return "0.5.17";
+  if (major === 0 && minor === 6) return "0.6.12";
+  if (major === 0 && minor === 7) return "0.7.6";
+  return "0.8.20";
 }
 
 let cachedToolStatus: { slither: boolean; heimdall: boolean; solc: boolean } | null = null;
@@ -108,20 +136,39 @@ export function sourceCoreFindings(source: string): CoreFinding[] {
     .map((row) => finding(row.rule, row.message));
 }
 
-function slitherFindings(target: string, cwd: string): CoreFinding[] {
+let lastToolError = "";
+
+function slitherFindings(target: string, cwd: string, source: string): CoreFinding[] {
+  const version = compilerVersionFor(source);
+  const env = {
+    ...toolEnv(),
+    SOLC_VERSION: version,
+  };
   const ran = spawnSync(
     resolveTool("slither"),
     [target, "--json", "-", "--detect", [...SLITHER_RULES].join(",")],
-    { encoding: "utf8", timeout: 25_000, cwd, env: toolEnv() },
+    { encoding: "utf8", timeout: 60_000, cwd, env, maxBuffer: 20_000_000 },
   );
-  if (ran.error || ran.status === null) return [];
+  if (ran.error || ran.status === null) {
+    lastToolError = `slither failed to start: ${ran.error?.message || "no status"}`;
+    return [];
+  }
   const text = (ran.stdout || "").trim();
   const start = text.indexOf("{");
-  if (start < 0) return [];
+  if (start < 0) {
+    lastToolError = `slither produced no JSON for solc ${version}: ${(ran.stderr || ran.stdout || "").trim().slice(0, 180)}`;
+    return [];
+  }
   try {
     const body = JSON.parse(text.slice(start)) as {
+      success?: boolean;
+      error?: string | null;
       results?: { detectors?: { check?: string; impact?: string; description?: string }[] };
     };
+    if (body.success === false) {
+      lastToolError = `slither failed for solc ${version}: ${String(body.error || "compile failed").slice(0, 180)}`;
+      return [];
+    }
     const rows = body.results?.detectors || [];
     const out: CoreFinding[] = [];
     for (const row of rows) {
@@ -143,7 +190,7 @@ export function runSlitherCore(source: string, label: string): CoreFinding[] {
   const file = path.join(dir, `${label}.sol`);
   try {
     writeFileSync(file, source);
-    return slitherFindings(file, dir);
+    return slitherFindings(file, dir, source);
   } catch {
     return [];
   } finally {
@@ -157,13 +204,19 @@ export function runSlitherTree(files: Record<string, string>, label: string): Co
   if (entries.length === 1) return runSlitherCore(entries[0][1], label);
   const dir = mkdtempSync(path.join(tmpdir(), "bugbounty-slither-"));
   try {
+    let entry = "";
+    let entrySize = -1;
     for (const [name, content] of entries) {
       const safe = name.replace(/^\/+/, "").replace(/\.\./g, "");
       const file = path.join(dir, safe);
       mkdirSync(path.dirname(file), { recursive: true });
       writeFileSync(file, content);
+      if (/\b(contract|library|interface)\b/.test(content) && content.length > entrySize) {
+        entry = safe;
+        entrySize = content.length;
+      }
     }
-    return slitherFindings(".", dir);
+    return slitherFindings(entry || ".", dir, entries.map(([, content]) => content).join("\n"));
   } catch {
     return [];
   } finally {
@@ -255,13 +308,13 @@ export function uncheckedEcrecover(source: string): CoreFinding | null {
   return finding("unchecked-ecrecover", "ecrecover is used without rejecting the zero address.");
 }
 
-export function analyzeCoreSource(source: string, label: string): CoreFinding[] {
+export function analyzeCoreSource(source: string, label: string, slither = true): CoreFinding[] {
   const callback = uncheckedFlashCallback(source);
   const tokenCallback = uncheckedTokenCallback(source);
   const recover = uncheckedEcrecover(source);
   const rows = [
     ...sourceCoreFindings(source),
-    ...runSlitherCore(source, label),
+    ...(slither ? runSlitherCore(source, label) : []),
     ...(callback ? [callback] : []),
     ...(tokenCallback ? [tokenCallback] : []),
     ...(recover ? [recover] : []),
@@ -284,6 +337,7 @@ export function corePromotes(findings: CoreFinding[]): boolean {
     || row.rule === "slither-controlled-delegatecall"
     || row.rule === "slither-delegatecall-loop"
     || row.rule === "slither-reentrancy-eth"
+    || row.rule === "slither-reentrancy-no-eth"
     || row.rule === "slither-reentrancy-balance"
     || row.rule === "slither-tx-origin"
     || row.rule === "unprotected-upgrade-call"
@@ -330,6 +384,12 @@ export function rescoreReceipt(
   }
   const tools = analysisToolStatus();
   const next: Record<string, unknown> = { ...receipt, findings, bugbounty_core: core, bugbounty_tools: tools };
+  if (lastToolError) {
+    const failed = finding("tool-error", lastToolError);
+    if (!findings.some((item) => item.engine === failed.engine && item.rule === failed.rule)) findings.push(failed);
+    next.findings = findings;
+    next.bugbounty_core = [...(next.bugbounty_core as CoreFinding[]), failed];
+  }
   if (!tools.slither || !tools.heimdall || !tools.solc) {
     const missing = finding(
       "tools-missing",
@@ -337,7 +397,8 @@ export function rescoreReceipt(
     );
     if (!findings.some((item) => item.engine === missing.engine && item.rule === missing.rule)) findings.push(missing);
     next.findings = findings;
-    next.bugbounty_core = [...core, missing];
+    const current = Array.isArray(next.bugbounty_core) ? next.bugbounty_core as CoreFinding[] : core;
+    next.bugbounty_core = current.some((row) => row.rule === missing.rule) ? current : [...current, missing];
   }
   if (balanceWei > 0n) next.bugbounty_balance_wei = balanceWei.toString();
   if (provenDrain(receipt) || receiptKnownSafe(receipt)) return next;
@@ -762,7 +823,7 @@ async function analyzeLinkedCode(address: string, label: string): Promise<CoreFi
   const findings: CoreFinding[] = [];
   const linked = await sourcifySource(address);
   if (linked.source) {
-    findings.push(...analyzeCoreSource(linked.source, label));
+    findings.push(...analyzeCoreSource(linked.source, label, Object.keys(linked.files).length <= 1));
     if (Object.keys(linked.files).length > 1) findings.push(...runSlitherTree(linked.files, label));
   }
   const code = await runtimeBytecode(address);
@@ -788,7 +849,10 @@ export function decompileBytecode(bytecode: string): string {
       ["decompile", code, "--skip-resolving", "--include-sol", "-o", dir],
       { encoding: "utf8", timeout: 20_000, env: toolEnv() },
     );
-    if (ran.status !== 0) return "";
+    if (ran.status !== 0) {
+      lastToolError = `heimdall failed: ${(ran.stderr || ran.stdout || ran.error?.message || "").trim().slice(0, 180)}`;
+      return "";
+    }
     return readFileSync(path.join(dir, "decompiled.sol"), "utf8");
   } catch {
     return "";
@@ -806,14 +870,14 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
   if (address) {
     const verified = await sourcifySource(address);
     if (verified.source) {
-      findings.push(...analyzeCoreSource(verified.source, "verified"));
+      findings.push(...analyzeCoreSource(verified.source, "verified", Object.keys(verified.files).length <= 1));
       if (Object.keys(verified.files).length > 1) findings.push(...runSlitherTree(verified.files, "verified"));
     }
     const implementation = verified.implementation || await readProxyImplementation(address);
     if (implementation && implementation !== address) {
       const impl = await sourcifySource(implementation);
       if (impl.source) {
-        findings.push(...analyzeCoreSource(impl.source, "implementation"));
+        findings.push(...analyzeCoreSource(impl.source, "implementation", Object.keys(impl.files).length <= 1));
         if (Object.keys(impl.files).length > 1) findings.push(...runSlitherTree(impl.files, "implementation"));
       }
       const implCode = await runtimeBytecode(implementation);
@@ -836,7 +900,7 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
     if (clone && clone !== address && clone !== implementation) {
       const cloneSource = await sourcifySource(clone);
       if (cloneSource.source) {
-        findings.push(...analyzeCoreSource(cloneSource.source, "clone"));
+        findings.push(...analyzeCoreSource(cloneSource.source, "clone", Object.keys(cloneSource.files).length <= 1));
         if (Object.keys(cloneSource.files).length > 1) findings.push(...runSlitherTree(cloneSource.files, "clone"));
       }
       const cloneCode = await runtimeBytecode(clone);
@@ -894,6 +958,7 @@ export async function applyCoreScan(
   input: { fixture?: string; address?: string },
 ): Promise<unknown> {
   if (!receipt || typeof receipt !== "object") return receipt;
+  lastToolError = "";
   const core = await analyzeCoreTarget(input);
   const address = normalizeAddress(input.address);
   const balance = address ? await liveBalanceWei(address) : 0n;
