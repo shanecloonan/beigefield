@@ -29,6 +29,13 @@ describe("bug bounty core rescoring", () => {
     const leaky = "0x6080604052348015600e575f80fd5b50600436106026575f3560e01c80631817835814602a575b5f80fd5b60306032565b005b3373ffffffffffffffffffffffffffffffffffffffff166108fc4790811502906040515f60405180830381858888f193505050501580156074573d5f803e3d5ffd5b5056";
     const findings = bytecodeCoreFindings(leaky, ["poke()"]);
     assert.equal(findings.some((row) => row.rule === "bytecode-selfdestruct"), false);
+    assert.equal(corePromotes([{
+      engine: "bugbounty-core",
+      kind: "core-surface",
+      rule: "bytecode-selfdestruct",
+      label: "Bug Bounty Potential",
+      evidence: "opcode",
+    }]), false);
     const board = summarizeBlendRuns([
       {
         address: "0x1111111111111111111111111111111111111111",
@@ -110,6 +117,9 @@ describe("bug bounty core rescoring", () => {
       }
     `)?.rule, "unchecked-flash-callback");
     assert.equal(uncheckedFlashCallback(`
+      function uniswapV2Call(address sender, uint256 amount0, uint256 amount1, bytes calldata data) external {}
+    `), null);
+    assert.equal(uncheckedFlashCallback(`
       function uniswapV2Call(address sender, uint256 amount0, uint256 amount1, bytes calldata data) external {
         require(msg.sender == pair);
         token.transfer(sender, amount0);
@@ -130,9 +140,17 @@ describe("bug bounty core rescoring", () => {
     assert.equal(corePromotes(origin), true);
     assert.equal(uncheckedTokenCallback(`
       function tokensReceived(address, address, address, uint256, bytes calldata, bytes calldata) external {
-        collected += 1;
+        token.transfer(msg.sender, 1);
+      }
+    `), null);
+    assert.equal(uncheckedTokenCallback(`
+      function tokensReceived(address, address, address, uint256, bytes calldata, bytes calldata) external {
+        token.transfer(operator, 1);
       }
     `)?.rule, "unchecked-token-callback");
+    assert.equal(uncheckedTokenCallback(`
+      function tokensReceived(address, address, address, uint256, bytes calldata, bytes calldata) external pure {}
+    `), null);
     assert.equal(uncheckedTokenCallback(`
       function tokensReceived(address, address, address, uint256, bytes calldata, bytes calldata) external {
         require(msg.sender == token);

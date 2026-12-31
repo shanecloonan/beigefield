@@ -147,11 +147,11 @@ export function uncheckedFlashCallback(source: string): CoreFinding | null {
     const rest = source.slice(start);
     const next = rest.slice(1).search(/\n\s*function\s+/);
     const body = next < 0 ? rest : rest.slice(0, next + 1);
-    if (!/msg\.sender/.test(body)) {
+    if (!/msg\.sender/.test(body) && /(transfer|call\{|\.call\(|delegatecall|selfdestruct)/.test(body)) {
       return finding("unchecked-flash-callback", `${name} does not check msg.sender.`);
     }
   }
-  if (/function\s+Unresolved_10d1e85c\s*\(/.test(source) && !/msg\.sender/.test(source)) {
+  if (/function\s+Unresolved_10d1e85c\s*\(/.test(source) && !/msg\.sender/.test(source) && /(transfer|call\{|\.call\(|delegatecall)/.test(source)) {
     return finding("unchecked-flash-callback", "A flash callback does not check msg.sender.");
   }
   return null;
@@ -164,6 +164,7 @@ export function uncheckedTokenCallback(source: string): CoreFinding | null {
   const next = rest.slice(1).search(/\n\s*function\s+/);
   const body = next < 0 ? rest : rest.slice(0, next + 1);
   if (/msg\.sender/.test(body)) return null;
+  if (!/(transfer|call\{|\.call\(|delegatecall|selfdestruct)/.test(body)) return null;
   return finding("unchecked-token-callback", "tokensReceived does not check msg.sender.");
 }
 
@@ -206,7 +207,6 @@ export function corePromotes(findings: CoreFinding[]): boolean {
     || row.rule === "slither-reentrancy-eth"
     || row.rule === "slither-reentrancy-balance"
     || row.rule === "slither-tx-origin"
-    || row.rule === "bytecode-selfdestruct"
     || row.rule === "unprotected-upgrade-call"
     || row.rule === "open-initialize"
     || row.rule === "open-destroy"
@@ -481,7 +481,7 @@ async function rpcProbe(to: string, data: string): Promise<Probe> {
     jsonrpc: "2.0",
     id: 1,
     method: "eth_call",
-    params: [{ to, data }, "latest"],
+    params: [{ from: "0x00000000000000000000000000000000b0b0b0b0", to, data }, "latest"],
   });
   for (const rpc of ["https://ethereum.publicnode.com", "https://cloudflare-eth.com"]) {
     try {
@@ -544,7 +544,6 @@ async function openSurfaceFindings(address: string, bytecode: string, extraBytec
   const destroys: [string, string][] = [
     ["41c0e1b5", "0x41c0e1b5"],
     ["83197ef0", "0x83197ef0"],
-    ["43d726d6", "0x43d726d6"],
     ["cfc72007", `0xcfc72007${padAddress("0x0000000000000000000000000000000000000001")}`],
     ["00f55d9d", `0x00f55d9d${padAddress("0x0000000000000000000000000000000000000001")}`],
     ["cbf0b0c0", `0xcbf0b0c0${padAddress("0x0000000000000000000000000000000000000001")}`],
