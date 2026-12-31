@@ -231,6 +231,12 @@ export default function BugBountyApp() {
   const [scanStartedAt, setScanStartedAt] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [chain, setChain] = useState("ethereum");
+  const [phases, setPhases] = useState<{
+    phases: { id: string; name: string; detail: string }[];
+    fixtures: { fixture: string; findings: { phase: string; rule: string; severity: string; message: string }[] }[];
+  } | null>(null);
+  const [lookupAddress, setLookupAddress] = useState("");
+  const [lookup, setLookup] = useState<{ match: string | null; compiler: string | null; source_files: string[]; error?: string } | null>(null);
   const [live, setLive] = useState<{
     phase: string;
     status: string;
@@ -298,6 +304,27 @@ export default function BugBountyApp() {
     }
   }, []);
 
+  const loadPhases = useCallback(async () => {
+    const res = await fetch("/api/bugbounty/phases", { cache: "no-store" });
+    const body = await res.json();
+    if (body.ok) setPhases({ phases: body.phases || [], fixtures: body.fixtures || [] });
+  }, []);
+
+  const lookupSourcify = useCallback(async () => {
+    const res = await fetch("/api/bugbounty/phases", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ address: lookupAddress }),
+    });
+    const body = await res.json();
+    setLookup({
+      match: body.match ?? null,
+      compiler: body.compiler ?? null,
+      source_files: Array.isArray(body.source_files) ? body.source_files : [],
+      error: body.ok ? undefined : body.error || "Sourcify lookup failed.",
+    });
+  }, [lookupAddress]);
+
   const loadCatalog = useCallback(async () => {
     const res = await fetch("/api/bugbounty", { cache: "no-store" });
     const body = await res.json();
@@ -317,6 +344,7 @@ export default function BugBountyApp() {
       void loadBoard();
       void loadBounty();
       void loadRate();
+      void loadPhases();
     }, 0);
     const timer = window.setInterval(() => void loadLive(), 2500);
     const rateTimer = window.setInterval(() => void loadRate(), 5000);
@@ -332,7 +360,7 @@ export default function BugBountyApp() {
       window.clearInterval(clock);
       window.clearInterval(boardTimer);
     };
-  }, [loadCatalog, loadLive, loadBoard, loadBounty, loadRate]);
+  }, [loadCatalog, loadLive, loadBoard, loadBounty, loadRate, loadPhases]);
 
   useEffect(() => {
     if (!live?.current_address) {
@@ -441,6 +469,60 @@ export default function BugBountyApp() {
             </p>
           )}
           {bountyNotice && <p className="mt-2 text-xs text-brand-300">{bountyNotice}</p>}
+        </section>
+
+        <section className="mt-8 rounded-lg border border-brand-800 bg-brand-900/40 p-4" aria-labelledby="phases-heading">
+          <h2 id="phases-heading" className="text-[11px] tracking-[0.2em] uppercase text-gold/80 font-semibold">
+            Phases
+          </h2>
+          <InfoNote>
+            Extra checks for the Bug Bounty desk. They add notes only. Heat, verdict, and rank stay as the scanner stored them.
+            Solhint is Protofire’s Solidity linter. Sourcify is a single verified-source lookup.
+          </InfoNote>
+          <ul className="mt-3 space-y-2">
+            {(phases?.phases || []).map((phase) => (
+              <li key={phase.id} className="rounded-md border border-brand-800/80 px-3 py-2">
+                <p className="text-sm text-brand-50">{phase.name}</p>
+                <p className="mt-1 text-xs text-brand-400">{phase.detail}</p>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {(phases?.fixtures || []).map((fixture) => (
+              <div key={fixture.fixture} className="rounded-md border border-brand-800/80 px-3 py-2">
+                <p className="text-[11px] uppercase tracking-[0.14em] text-brand-300">{fixture.fixture} fixture</p>
+                <ul className="mt-2 space-y-1">
+                  {fixture.findings.map((finding) => (
+                    <li key={`${fixture.fixture}-${finding.phase}-${finding.rule}-${finding.message}`} className="text-xs text-brand-400">
+                      {finding.rule} · {finding.message}
+                    </li>
+                  ))}
+                  {fixture.findings.length === 0 && <li className="text-xs text-brand-500">No phase notes.</li>}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <label className="mt-4 block text-[11px] uppercase tracking-[0.14em] text-brand-300">
+            Sourcify lookup
+            <input
+              value={lookupAddress}
+              onChange={(event) => setLookupAddress(event.target.value)}
+              placeholder="0x…"
+              className="mt-2 block w-full rounded-md border border-brand-700 bg-brand-950 px-3 py-2 text-xs normal-case tracking-normal text-brand-100"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => void lookupSourcify()}
+            className="mt-3 rounded-md border border-brand-700 px-4 py-2 text-[11px] uppercase tracking-[0.14em] text-brand-300"
+          >
+            Look up
+          </button>
+          {lookup && (
+            <p className="mt-2 text-xs text-brand-400">
+              {lookup.error || `${lookup.match || "not verified"}${lookup.compiler ? ` · ${lookup.compiler}` : ""}${lookup.source_files.length ? ` · ${lookup.source_files.join(", ")}` : ""}`}
+            </p>
+          )}
         </section>
 
         <section className="mt-8 overflow-hidden rounded-lg border border-brand-800 bg-brand-900/40 p-4" aria-labelledby="board-heading">

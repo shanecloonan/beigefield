@@ -157,6 +157,8 @@ describe("bug bounty desk copy", () => {
     assert.match(app, /\/api\/bugbounty\/stats/);
     assert.match(app, /\/api\/bugbounty\/bounty/);
     assert.match(app, /\/api\/bugbounty\/rate/);
+    assert.match(app, /\/api\/bugbounty\/phases/);
+    assert.match(app, /Phases/);
     assert.match(app, /Bug Bounty Potential/);
     assert.equal(app.includes(">Blend<"), false);
     assert.match(blendApp, />Blend</);
@@ -169,6 +171,7 @@ describe("bug bounty desk copy", () => {
       "app/api/bugbounty/rate/route.ts",
       "app/api/bugbounty/bounty/route.ts",
       "app/api/bugbounty/random/route.ts",
+      "app/api/bugbounty/phases/route.ts",
     ]) {
       const source = read(route);
       assert.match(source, /X-Robots-Tag": "noindex, nofollow"/);
