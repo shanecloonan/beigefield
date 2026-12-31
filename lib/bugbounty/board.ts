@@ -1,11 +1,12 @@
 /**
  * Aggregate Bug Bounty desk stats and the heat leaderboard.
  * One finished scan per address. A blend decision outranks a later lane-a row.
- * Proven Yes sorts ahead of heat. Buckets stay the scanner's.
+ * Proven Yes sorts ahead of heat. A stored core surface can raise No to Maybe.
  */
 
 import { classifyOutcome, normalizeAddress } from "@/lib/bugbounty/lists";
 import { DEFAULT_CHAIN, normalizeChain } from "@/lib/bugbounty/chain-filters";
+import { corePromotes, type CoreFinding } from "@/lib/bugbounty/core";
 
 export { CHAIN_FILTERS, DEFAULT_CHAIN, normalizeChain } from "@/lib/bugbounty/chain-filters";
 
@@ -119,12 +120,69 @@ export function chainOf(row: BlendRunLike): string {
   return normalizeChain(row.chain);
 }
 
+function storedCoreFindings(row: BlendRunLike): CoreFinding[] {
+  const receipt = receiptOf(row);
+  const raw = receipt?.bugbounty_core;
+  const fromReceipt = Array.isArray(raw) ? raw : [];
+  const fromFindings = receiptFindings(row).filter((finding) => String(finding.kind || "") === "core-surface");
+  const rows = [...fromReceipt, ...fromFindings];
+  const out: CoreFinding[] = [];
+  for (const item of rows) {
+    if (!item || typeof item !== "object") continue;
+    const rule = String((item as { rule?: unknown }).rule || "").trim();
+    if (!rule) continue;
+    out.push({
+      engine: "bugbounty-core",
+      kind: "core-surface",
+      rule,
+      label: "Bug Bounty Potential",
+      evidence: String((item as { evidence?: unknown }).evidence || rule),
+    });
+  }
+  const breakdown = breakdownOfSafe(row);
+  const rules = Array.isArray(breakdown?.bugbounty_core) ? breakdown?.bugbounty_core : [];
+  for (const rule of rules) {
+    const text = String(rule || "").trim();
+    if (text) {
+      out.push({
+        engine: "bugbounty-core",
+        kind: "core-surface",
+        rule: text,
+        label: "Bug Bounty Potential",
+        evidence: text,
+      });
+    }
+  }
+  return out;
+}
+
+function breakdownOfSafe(row: BlendRunLike): Record<string, unknown> | null {
+  const raw = row.heat_breakdown;
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) return raw as Record<string, unknown>;
+  const receipt = receiptOf(row)?.heat_breakdown;
+  return receipt && typeof receipt === "object" ? (receipt as Record<string, unknown>) : null;
+}
+
+function storedCorePromote(row: BlendRunLike): boolean {
+  if (row.known_safe === true || breakdownOfSafe(row)?.known_safe === true) return false;
+  if (hasDrainProof(row)) return false;
+  if (corePromotes(storedCoreFindings(row))) return true;
+  const breakdown = breakdownOfSafe(row);
+  const funds = fundsOf(row);
+  if (funds == null || funds <= 0) return false;
+  const surface = Number(breakdown?.surface_evidence || 0) > 0
+    || breakdown?.bytecode_surface === true
+    || Number(breakdown?.unprotected_evidence || 0) > 0;
+  return surface;
+}
+
 export function heatOf(row: BlendRunLike): number {
   const values = [numberOrNull(row.blend_heat), numberOrNull(row.heat)].filter(
     (n): n is number => n != null,
   );
-  if (!values.length) return 0;
-  return Math.max(...values);
+  const stored = values.length ? Math.max(...values) : 0;
+  if (storedCorePromote(row) && stored < 2) return 2;
+  return stored;
 }
 
 export function fundsOf(row: BlendRunLike): number | null {
@@ -219,7 +277,10 @@ export function verdictOf(row: BlendRunLike): { bucket: string; verdict: BlendVe
     return { bucket: "drain-found", verdict: "yes", label: VERDICT_LABEL.yes };
   }
   if (raw === "maybe") return { bucket: "maybe", verdict: "maybe", label: VERDICT_LABEL.maybe };
-  if (raw === "no") return { bucket: "no", verdict: "no", label: VERDICT_LABEL.no };
+  if (raw === "no") {
+    if (storedCorePromote(row)) return { bucket: "maybe", verdict: "maybe", label: VERDICT_LABEL.maybe };
+    return { bucket: "no", verdict: "no", label: VERDICT_LABEL.no };
+  }
   const outcome = classifyOutcome({
     heat: heatOf(row),
     heat_breakdown: breakdownOf(row),

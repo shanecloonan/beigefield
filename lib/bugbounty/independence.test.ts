@@ -72,7 +72,7 @@ describe("bug bounty desk copy", () => {
     assert.match(read("app/bugbounty/bugbounty-app.tsx"), /bugbounty-scan-beam/);
   });
 
-  it("matches blend verdicts, ranking, spreadsheet parsing, grouping, and scan rate", () => {
+  it("matches blend verdicts, ranking, spreadsheet parsing, grouping, and scan rate when no core surface is stored", () => {
     const rows = [
       {
         address: "0x1111111111111111111111111111111111111111",
@@ -179,6 +179,9 @@ describe("bug bounty desk copy", () => {
     assert.match(read("app/api/bugbounty/random/route.ts"), /blendRandomEnabled/);
     assert.match(read("app/api/bugbounty/random/route.ts"), /ETH_SCANNER_BLEND_RANDOM/);
     assert.match(read("app/api/bugbounty/route.ts"), /runBlendCli/);
+    assert.match(read("app/api/bugbounty/route.ts"), /applyCoreScan/);
+    assert.equal(read("app/api/blend/route.ts").includes("applyCoreScan"), false);
+    assert.equal(read("lib/eth-scanner/blend-board.ts").includes("bugbounty-core"), false);
     assert.match(read("app/api/bugbounty/stats/route.ts"), /@\/lib\/bugbounty\/board/);
     assert.match(read("app/api/bugbounty/bounty/route.ts"), /@\/lib\/bugbounty\/bounty-queue/);
   });

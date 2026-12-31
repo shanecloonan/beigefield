@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { summarizeBlendRuns, verdictOf } from "./board";
+import { analyzeCoreSource, bytecodeCoreFindings, corePromotes, rescoreReceipt } from "./core";
+import { readFixture } from "./phases";
+
+describe("bug bounty core rescoring", () => {
+  it("raises a scanner No to Maybe when source or Slither shows a drain surface", () => {
+    const leaky = analyzeCoreSource(readFixture("leaky"), "leaky");
+    const safe = analyzeCoreSource(readFixture("safe"), "safe");
+    assert.equal(corePromotes(leaky), true);
+    assert.equal(corePromotes(safe), false);
+    const promoted = rescoreReceipt({ bucket: "no", heat: 0, findings: [] }, leaky);
+    assert.equal(promoted.bucket, "maybe");
+    assert.equal(promoted.heat, 2);
+    const quiet = rescoreReceipt({ bucket: "no", heat: 0, findings: [] }, safe);
+    assert.equal(quiet.bucket, "no");
+    assert.equal(quiet.heat, 0);
+    const proven = rescoreReceipt({
+      bucket: "drain-found",
+      heat: 3,
+      findings: [{ kind: "drain-proof", rule: "no_third_party_balance_drop" }],
+    }, leaky);
+    assert.equal(proven.bucket, "drain-found");
+    assert.equal(proven.heat, 3);
+  });
+
+  it("reads EVMole mutability and does not treat a pure dispatcher as a drain surface", () => {
+    const leaky = "0x6080604052348015600e575f80fd5b50600436106026575f3560e01c80631817835814602a575b5f80fd5b60306032565b005b3373ffffffffffffffffffffffffffffffffffffffff166108fc4790811502906040515f60405180830381858888f193505050501580156074573d5f803e3d5ffd5b5056";
+    const findings = bytecodeCoreFindings(leaky, ["poke()"]);
+    assert.equal(findings.some((row) => row.rule === "bytecode-selfdestruct"), false);
+    const board = summarizeBlendRuns([
+      {
+        address: "0x1111111111111111111111111111111111111111",
+        kind: "blend",
+        status: "done",
+        blend_bucket: "no",
+        heat: 0,
+        blend_heat: 0,
+        funds_usd: 500,
+        blend_receipt: {
+          bucket: "no",
+          heat: 0,
+          bugbounty_core: [{ rule: "unrestricted-balance-transfer", evidence: "A caller can transfer the contract balance." }],
+        },
+      },
+      {
+        address: "0x2222222222222222222222222222222222222222",
+        kind: "blend",
+        status: "done",
+        blend_bucket: "no",
+        heat: 0,
+        funds_usd: 10,
+      },
+    ]);
+    assert.equal(verdictOf({
+      blend_bucket: "no",
+      heat: 0,
+      blend_receipt: { bugbounty_core: [{ rule: "slither-arbitrary-send-eth" }] },
+    }).verdict, "maybe");
+    assert.equal(board.totals.maybe, 1);
+    assert.equal(board.totals.no, 1);
+    assert.equal(board.leaderboard[0].verdict, "maybe");
+    assert.equal(board.leaderboard[0].heat, 2);
+  });
+});
