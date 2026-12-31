@@ -278,6 +278,16 @@ function wordAddress(word: string): string {
   return address === "0x0000000000000000000000000000000000000000" ? "" : address;
 }
 
+export function cloneImplementation(bytecode: string): string {
+  const hex = String(bytecode || "").replace(/^0x/i, "").toLowerCase();
+  const marker = "363d3d373d3d3d363d73";
+  const at = hex.indexOf(marker);
+  if (at < 0 || at + marker.length + 40 > hex.length) return "";
+  const address = normalizeAddress(`0x${hex.slice(at + marker.length, at + marker.length + 40)}`);
+  const tail = hex.slice(at + marker.length + 40);
+  return tail.startsWith("5af43d82803e903d91602b57fd5bf3") ? address : "";
+}
+
 export async function readProxyImplementation(address: string): Promise<string> {
   const direct = wordAddress(await rpcCall("eth_getStorageAt", [address, IMPLEMENTATION_SLOT, "latest"]));
   if (direct) return direct;
@@ -356,6 +366,21 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
     }
     const code = await runtimeBytecode(address);
     findings.push(...bytecodeCoreFindings(code, await selectorNames(code)));
+    const clone = cloneImplementation(code);
+    if (clone && clone !== address && clone !== implementation) {
+      const cloneSource = await sourcifySource(clone);
+      if (cloneSource.source) findings.push(...analyzeCoreSource(cloneSource.source, "clone"));
+      const cloneCode = await runtimeBytecode(clone);
+      if (!cloneCode || cloneCode === "0x") {
+        findings.push(finding("proxy-implementation-missing", "The minimal proxy points at an address with no code."));
+      } else {
+        findings.push(...bytecodeCoreFindings(cloneCode, await selectorNames(cloneCode)));
+        if (!cloneSource.source) {
+          const decompiled = decompileBytecode(cloneCode);
+          if (decompiled) findings.push(...analyzeCoreSource(decompiled, "clone-decompiled"));
+        }
+      }
+    }
     if (!verified.source) {
       const decompiled = decompileBytecode(code);
       if (decompiled) findings.push(...analyzeCoreSource(decompiled, "decompiled"));

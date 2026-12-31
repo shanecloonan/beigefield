@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { summarizeBlendRuns, verdictOf } from "./board";
-import { analyzeCoreSource, bytecodeCoreFindings, corePromotes, rescoreReceipt } from "./core";
+import { analyzeCoreSource, bytecodeCoreFindings, cloneImplementation, corePromotes, rescoreReceipt } from "./core";
 import { readFixture } from "./phases";
 
 describe("bug bounty core rescoring", () => {
@@ -105,5 +105,8 @@ describe("bug bounty core rescoring", () => {
       label: "Bug Bounty Potential",
       evidence: "zero owner",
     }]), true);
+    const clone = "0x363d3d373d3d3d363d7311111111111111111111111111111111111111115af43d82803e903d91602b57fd5bf3";
+    assert.equal(cloneImplementation(clone), "0x1111111111111111111111111111111111111111");
+    assert.equal(cloneImplementation("0x6080604052"), "");
   });
 });
