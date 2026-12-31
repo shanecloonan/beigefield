@@ -63,4 +63,20 @@ describe("bug bounty core rescoring", () => {
     assert.equal(board.leaderboard[0].verdict, "maybe");
     assert.equal(board.leaderboard[0].heat, 2);
   });
+
+  it("treats a Heimdall-style decompile of an unrestricted transfer as a drain surface", () => {
+    const decompiled = `
+      function Unresolved_18178358() public payable {
+        (bool success, bytes memory ret0) = address(msg.sender).transfer(address(this).balance);
+      }
+    `;
+    const safe = `
+      function withdraw(uint256 arg0) public {
+        (bool success, bytes memory ret0) = address(msg.sender).transfer(arg0);
+      }
+      function balance() public view returns (uint256) { return address(this).balance; }
+    `;
+    assert.equal(corePromotes(analyzeCoreSource(decompiled, "decompiled")), true);
+    assert.equal(corePromotes(analyzeCoreSource(safe, "safe-decompiled")), false);
+  });
 });

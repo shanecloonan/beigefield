@@ -9,7 +9,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { contractInfo } from "evmole";
@@ -229,8 +229,8 @@ async function selectorNames(bytecode: string): Promise<string[]> {
   }
 }
 
-async function runtimeBytecode(address: string): Promise<string> {
-  const payload = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getCode", params: [address, "latest"] });
+async function rpcCall(method: string, params: unknown[]): Promise<string> {
+  const payload = JSON.stringify({ jsonrpc: "2.0", id: 1, method, params });
   for (const rpc of ["https://ethereum.publicnode.com", "https://cloudflare-eth.com"]) {
     try {
       const response = await fetch(rpc, {
@@ -241,13 +241,53 @@ async function runtimeBytecode(address: string): Promise<string> {
       });
       if (!response.ok) continue;
       const body = (await response.json()) as { result?: unknown };
-      const code = String(body.result || "");
-      if (code.startsWith("0x")) return code;
+      const result = String(body.result || "");
+      if (result.startsWith("0x")) return result;
     } catch {
       continue;
     }
   }
   return "";
+}
+
+async function runtimeBytecode(address: string): Promise<string> {
+  return rpcCall("eth_getCode", [address, "latest"]);
+}
+
+function addressFromWord(word: string): string {
+  const hex = word.replace(/^0x/i, "").padStart(64, "0");
+  return normalizeAddress(`0x${hex.slice(-40)}`);
+}
+
+const IMPLEMENTATION_SLOT = "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc";
+const BEACON_SLOT = "0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50";
+
+export async function readProxyImplementation(address: string): Promise<string> {
+  const direct = addressFromWord(await rpcCall("eth_getStorageAt", [address, IMPLEMENTATION_SLOT, "latest"]));
+  if (direct) return direct;
+  const beacon = addressFromWord(await rpcCall("eth_getStorageAt", [address, BEACON_SLOT, "latest"]));
+  if (!beacon) return "";
+  const called = await rpcCall("eth_call", [{ to: beacon, data: "0x5c60da1b" }, "latest"]);
+  return addressFromWord(called);
+}
+
+export function decompileBytecode(bytecode: string): string {
+  const code = String(bytecode || "");
+  if (!code.startsWith("0x") || code === "0x") return "";
+  const dir = mkdtempSync(path.join(tmpdir(), "bugbounty-heimdall-"));
+  try {
+    const ran = spawnSync(
+      "heimdall",
+      ["decompile", code, "--skip-resolving", "--include-sol", "-o", dir],
+      { encoding: "utf8", timeout: 20_000, env: { ...process.env, PATH: toolPath() } },
+    );
+    if (ran.status !== 0) return "";
+    return readFileSync(path.join(dir, "decompiled.sol"), "utf8");
+  } catch {
+    return "";
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 export async function analyzeCoreTarget(input: { fixture?: string; address?: string }): Promise<CoreReport> {
@@ -259,16 +299,32 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
   if (address) {
     const verified = await sourcifySource(address);
     if (verified.source) findings.push(...analyzeCoreSource(verified.source, "verified"));
-    if (verified.implementation) {
-      const impl = await sourcifySource(verified.implementation);
+    const implementation = verified.implementation || await readProxyImplementation(address);
+    if (implementation && implementation !== address) {
+      const impl = await sourcifySource(implementation);
       if (impl.source) findings.push(...analyzeCoreSource(impl.source, "implementation"));
-      const implCode = await runtimeBytecode(verified.implementation);
+      const implCode = await runtimeBytecode(implementation);
       findings.push(...bytecodeCoreFindings(implCode, await selectorNames(implCode)));
+      if (!impl.source) {
+        const decompiled = decompileBytecode(implCode);
+        if (decompiled) findings.push(...analyzeCoreSource(decompiled, "implementation-decompiled"));
+      }
     }
     const code = await runtimeBytecode(address);
     findings.push(...bytecodeCoreFindings(code, await selectorNames(code)));
+    if (!verified.source) {
+      const decompiled = decompileBytecode(code);
+      if (decompiled) findings.push(...analyzeCoreSource(decompiled, "decompiled"));
+    }
   }
-  return { findings, promote: corePromotes(findings) };
+  const seen = new Set<string>();
+  const unique = findings.filter((row) => {
+    const key = `${row.rule}:${row.evidence}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return { findings: unique, promote: corePromotes(unique) };
 }
 
 export async function applyCoreScan(
