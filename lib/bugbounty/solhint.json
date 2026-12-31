@@ -1,0 +1,12 @@
+{
+  "rules": {
+    "avoid-tx-origin": "error",
+    "avoid-suicide": "error",
+    "check-send-result": "error",
+    "reentrancy": "error",
+    "no-unchecked-calls": "error",
+    "avoid-low-level-calls": "warn",
+    "multiple-sends": "warn",
+    "avoid-call-value": "warn"
+  }
+}
