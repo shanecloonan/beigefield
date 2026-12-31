@@ -270,6 +270,7 @@ function addressFromWord(word: string): string {
 const IMPLEMENTATION_SLOT = "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc";
 const BEACON_SLOT = "0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50";
 const ZEPPELIN_SLOT = "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3";
+const UUPS_SLOT = "0xc5f16f0fcc639fa48a6947836d9850f504798523bf8c9a3a87d5876cf622bcf7";
 
 function wordAddress(word: string): string {
   const hex = word.replace(/^0x/i, "");
@@ -293,6 +294,8 @@ export async function readProxyImplementation(address: string): Promise<string> 
   if (direct) return direct;
   const zeppelin = wordAddress(await rpcCall("eth_getStorageAt", [address, ZEPPELIN_SLOT, "latest"]));
   if (zeppelin) return zeppelin;
+  const uups = wordAddress(await rpcCall("eth_getStorageAt", [address, UUPS_SLOT, "latest"]));
+  if (uups) return uups;
   const beacon = wordAddress(await rpcCall("eth_getStorageAt", [address, BEACON_SLOT, "latest"]));
   if (!beacon) return "";
   const called = await rpcCall("eth_call", [{ to: beacon, data: "0x5c60da1b" }, "latest"]);
@@ -319,6 +322,43 @@ async function uninitializedOwner(address: string, bytecode: string): Promise<bo
   } catch {
     return false;
   }
+}
+
+export function decodeAddressArray(data: string): string[] {
+  const hex = String(data || "").replace(/^0x/i, "");
+  if (hex.length < 128) return [];
+  const length = Number.parseInt(hex.slice(64, 128), 16);
+  if (!Number.isFinite(length) || length <= 0 || length > 48) return [];
+  const out: string[] = [];
+  for (let i = 0; i < length; i += 1) {
+    const word = hex.slice(128 + i * 64, 192 + i * 64);
+    if (word.length < 64) break;
+    const address = wordAddress(`0x${word}`);
+    if (address && !out.includes(address)) out.push(address);
+  }
+  return out;
+}
+
+async function readDiamondFacets(address: string): Promise<string[]> {
+  const raw = await rpcCall("eth_call", [{ to: address, data: "0x52ef6b2c" }, "latest"]);
+  return decodeAddressArray(raw).slice(0, 4);
+}
+
+async function analyzeLinkedCode(address: string, label: string): Promise<CoreFinding[]> {
+  const findings: CoreFinding[] = [];
+  const linked = await sourcifySource(address);
+  if (linked.source) findings.push(...analyzeCoreSource(linked.source, label));
+  const code = await runtimeBytecode(address);
+  if (!code || code === "0x") {
+    findings.push(finding("proxy-implementation-missing", `The ${label} address has no code.`));
+    return findings;
+  }
+  findings.push(...bytecodeCoreFindings(code, await selectorNames(code)));
+  if (!linked.source) {
+    const decompiled = decompileBytecode(code);
+    if (decompiled) findings.push(...analyzeCoreSource(decompiled, `${label}-decompiled`));
+  }
+  return findings;
 }
 
 export function decompileBytecode(bytecode: string): string {
@@ -387,6 +427,11 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
     }
     if (!implementation && await uninitializedOwner(address, code)) {
       findings.push(finding("uninitialized-owner", "owner() is the zero address and initialize() is present."));
+    }
+    const facets = await readDiamondFacets(address);
+    for (const facet of facets) {
+      if (facet === address) continue;
+      findings.push(...await analyzeLinkedCode(facet, "facet"));
     }
   }
   const seen = new Set<string>();

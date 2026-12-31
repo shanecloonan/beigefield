@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { summarizeBlendRuns, verdictOf } from "./board";
-import { analyzeCoreSource, bytecodeCoreFindings, cloneImplementation, corePromotes, rescoreReceipt } from "./core";
+import { analyzeCoreSource, bytecodeCoreFindings, cloneImplementation, corePromotes, decodeAddressArray, rescoreReceipt } from "./core";
 import { readFixture } from "./phases";
 
 describe("bug bounty core rescoring", () => {
@@ -108,5 +108,11 @@ describe("bug bounty core rescoring", () => {
     const clone = "0x363d3d373d3d3d363d7311111111111111111111111111111111111111115af43d82803e903d91602b57fd5bf3";
     assert.equal(cloneImplementation(clone), "0x1111111111111111111111111111111111111111");
     assert.equal(cloneImplementation("0x6080604052"), "");
+    const encoded = `0x${"0".repeat(62)}20${"0".repeat(63)}2${"0".repeat(24)}1111111111111111111111111111111111111111${"0".repeat(24)}2222222222222222222222222222222222222222`;
+    assert.deepEqual(decodeAddressArray(encoded), [
+      "0x1111111111111111111111111111111111111111",
+      "0x2222222222222222222222222222222222222222",
+    ]);
+    assert.deepEqual(decodeAddressArray("0x"), []);
   });
 });
