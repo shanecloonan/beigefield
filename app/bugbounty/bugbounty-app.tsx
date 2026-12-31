@@ -247,6 +247,13 @@ export default function BugBountyApp() {
     implementation?: string | null;
     price?: string | null;
     goplus?: string[];
+    privileges?: string[];
+    interfaces?: string[];
+    token?: string | null;
+    deployment?: string | null;
+    bytecode?: string | null;
+    protocol?: string | null;
+    hacks?: string[];
     source_findings?: { rule: string; message: string; swc?: string }[];
     error?: string;
   } | null>(null);
@@ -341,6 +348,13 @@ export default function BugBountyApp() {
       implementation: body.implementation ?? null,
       price: body.price ?? null,
       goplus: Array.isArray(body.goplus) ? body.goplus : [],
+      privileges: Array.isArray(body.privileges) ? body.privileges : [],
+      interfaces: Array.isArray(body.interfaces) ? body.interfaces : [],
+      token: body.token ?? null,
+      deployment: body.deployment ?? null,
+      bytecode: body.bytecode ?? null,
+      protocol: body.protocol ?? null,
+      hacks: Array.isArray(body.hacks) ? body.hacks : [],
       source_findings: Array.isArray(body.source_findings) ? body.source_findings : [],
       error: body.ok ? undefined : body.error || "Sourcify lookup failed.",
     });
@@ -502,6 +516,7 @@ export default function BugBountyApp() {
             SWC IDs come from the SmartContractSecurity registry. Selector names come from Sourcify 4byte.
             Project names come from ethereum-lists/contracts. Darklist warnings come from MyEtherWallet’s public list.
             A verified lookup also lints the Sourcify source, follows a resolved proxy implementation, and adds DefiLlama and GoPlus notes.
+            ABI privilege and interface notes, ethereum-lists/tokens, public runtime bytecode, Sourcify deployment data, and DefiLlama protocol and hack history are extra notes only.
           </InfoNote>
           <ul className="mt-3 space-y-2">
             {(phases?.phases || []).map((phase) => (
@@ -555,6 +570,13 @@ export default function BugBountyApp() {
                 lookup.implementation,
                 lookup.price,
                 lookup.goplus && lookup.goplus.length ? lookup.goplus.join(", ") : "",
+                lookup.privileges && lookup.privileges.length ? `privileges: ${lookup.privileges.join(", ")}` : "",
+                lookup.interfaces && lookup.interfaces.length ? lookup.interfaces.join(", ") : "",
+                lookup.token,
+                lookup.deployment,
+                lookup.bytecode,
+                lookup.protocol,
+                lookup.hacks && lookup.hacks.length ? `history: ${lookup.hacks.join("; ")}` : "",
               ].filter(Boolean).join(" · ")}
             </p>
           )}
