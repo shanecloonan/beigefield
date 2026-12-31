@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { summarizeBlendRuns, verdictOf } from "./board";
-import { analyzeCoreSource, bytecodeCoreFindings, cloneImplementation, corePromotes, decodeAddressArray, erc4626InflationFinding, rescoreReceipt } from "./core";
+import { analyzeCoreSource, bytecodeCoreFindings, cloneImplementation, corePromotes, decodeAddressArray, erc4626InflationFinding, rescoreReceipt, uncheckedFlashCallback } from "./core";
 import { readFixture } from "./phases";
 
 describe("bug bounty core rescoring", () => {
@@ -89,6 +89,32 @@ describe("bug bounty core rescoring", () => {
     `, "delegate");
     assert.equal(delegated.some((row) => row.rule === "slither-controlled-delegatecall"), true);
     assert.equal(corePromotes(delegated), true);
+    const reentrant = analyzeCoreSource(`
+      pragma solidity ^0.8.20;
+      contract R {
+        mapping(address => uint256) public bal;
+        function deposit() external payable { bal[msg.sender] += msg.value; }
+        function withdraw() external {
+          uint256 amount = bal[msg.sender];
+          (bool ok,) = msg.sender.call{value: amount}("");
+          require(ok);
+          bal[msg.sender] = 0;
+        }
+      }
+    `, "reentrant");
+    assert.equal(reentrant.some((row) => row.rule === "slither-reentrancy-eth"), true);
+    assert.equal(corePromotes(reentrant), true);
+    assert.equal(uncheckedFlashCallback(`
+      function uniswapV2Call(address sender, uint256 amount0, uint256 amount1, bytes calldata data) external {
+        token.transfer(sender, amount0);
+      }
+    `)?.rule, "unchecked-flash-callback");
+    assert.equal(uncheckedFlashCallback(`
+      function uniswapV2Call(address sender, uint256 amount0, uint256 amount1, bytes calldata data) external {
+        require(msg.sender == pair);
+        token.transfer(sender, amount0);
+      }
+    `), null);
   });
 
   it("raises heat when a drain surface sits on a contract that still holds ETH", () => {

@@ -37,6 +37,8 @@ const SLITHER_RULES = new Set([
   "unprotected-upgrade",
   "controlled-delegatecall",
   "delegatecall-loop",
+  "reentrancy-eth",
+  "reentrancy-balance",
 ]);
 
 function toolPath(): string {
@@ -127,8 +129,36 @@ export function bytecodeCoreFindings(bytecode: string, names: string[] = []): Co
   return out;
 }
 
+const FLASH_CALLBACKS = [
+  "uniswapV2Call",
+  "uniswapV3SwapCallback",
+  "uniswapV3FlashCallback",
+  "onFlashLoan",
+  "receiveFlashLoan",
+  "executeOperation",
+  "pancakeCall",
+];
+
+export function uncheckedFlashCallback(source: string): CoreFinding | null {
+  for (const name of FLASH_CALLBACKS) {
+    const start = source.search(new RegExp(`function\\s+${name}\\s*\\(`));
+    if (start < 0) continue;
+    const rest = source.slice(start);
+    const next = rest.slice(1).search(/\n\s*function\s+/);
+    const body = next < 0 ? rest : rest.slice(0, next + 1);
+    if (!/msg\.sender/.test(body)) {
+      return finding("unchecked-flash-callback", `${name} does not check msg.sender.`);
+    }
+  }
+  if (/function\s+Unresolved_10d1e85c\s*\(/.test(source) && !/msg\.sender/.test(source)) {
+    return finding("unchecked-flash-callback", "A flash callback does not check msg.sender.");
+  }
+  return null;
+}
+
 export function analyzeCoreSource(source: string, label: string): CoreFinding[] {
-  const rows = [...sourceCoreFindings(source), ...runSlitherCore(source, label)];
+  const callback = uncheckedFlashCallback(source);
+  const rows = [...sourceCoreFindings(source), ...runSlitherCore(source, label), ...(callback ? [callback] : [])];
   const seen = new Set<string>();
   return rows.filter((row) => {
     const key = `${row.rule}:${row.evidence}`;
@@ -147,9 +177,14 @@ export function corePromotes(findings: CoreFinding[]): boolean {
     || row.rule === "slither-unprotected-upgrade"
     || row.rule === "slither-controlled-delegatecall"
     || row.rule === "slither-delegatecall-loop"
+    || row.rule === "slither-reentrancy-eth"
+    || row.rule === "slither-reentrancy-balance"
     || row.rule === "bytecode-selfdestruct"
     || row.rule === "unprotected-upgrade-call"
     || row.rule === "open-initialize"
+    || row.rule === "open-destroy"
+    || row.rule === "open-flash-callback"
+    || row.rule === "unchecked-flash-callback"
     || row.rule === "proxy-implementation-missing"
     || row.rule === "uninitialized-owner"
     || row.rule === "uninitialized-implementation"
@@ -463,6 +498,47 @@ async function openPrivilegeFindings(address: string, bytecode: string, implemen
   return findings;
 }
 
+function padUint(value: bigint): string {
+  return value.toString(16).padStart(64, "0");
+}
+
+async function openSurfaceFindings(address: string, bytecode: string, extraBytecode = ""): Promise<CoreFinding[]> {
+  const selectors = selectorSet(bytecode);
+  for (const selector of selectorSet(extraBytecode)) selectors.add(selector);
+  const findings: CoreFinding[] = [];
+  const destroys: [string, string][] = [
+    ["41c0e1b5", "0x41c0e1b5"],
+    ["83197ef0", "0x83197ef0"],
+    ["43d726d6", "0x43d726d6"],
+    ["cfc72007", `0xcfc72007${padAddress("0x0000000000000000000000000000000000000001")}`],
+    ["00f55d9d", `0x00f55d9d${padAddress("0x0000000000000000000000000000000000000001")}`],
+    ["cbf0b0c0", `0xcbf0b0c0${padAddress("0x0000000000000000000000000000000000000001")}`],
+  ];
+  for (const [selector, data] of destroys) {
+    if (!selectors.has(selector)) continue;
+    if (await rpcProbe(address, data) === "ok") {
+      findings.push(finding("open-destroy", "A destroy call succeeded for an unprivileged caller."));
+      break;
+    }
+  }
+  const one = padAddress("0x0000000000000000000000000000000000000001");
+  const callbacks: [string, string][] = [
+    ["10d1e85c", `0x10d1e85c${one}${padUint(0n)}${padUint(0n)}${padUint(128n)}${padUint(0n)}`],
+    ["84800812", `0x84800812${one}${padUint(0n)}${padUint(0n)}${padUint(128n)}${padUint(0n)}`],
+    ["fa461e33", `0xfa461e33${padUint(0n)}${padUint(0n)}${padUint(96n)}${padUint(0n)}`],
+    ["e9cbafb0", `0xe9cbafb0${padUint(0n)}${padUint(0n)}${padUint(96n)}${padUint(0n)}`],
+    ["23e30c8b", `0x23e30c8b${one}${one}${padUint(0n)}${padUint(0n)}${padUint(160n)}${padUint(0n)}`],
+  ];
+  for (const [selector, data] of callbacks) {
+    if (!selectors.has(selector)) continue;
+    if (await rpcProbe(address, data) === "ok") {
+      findings.push(finding("open-flash-callback", "A flash-loan callback succeeded for an unprivileged caller."));
+      break;
+    }
+  }
+  return findings;
+}
+
 async function uninitializedOwner(address: string, bytecode: string): Promise<boolean> {
   const selectors = selectorSet(bytecode);
   if (!selectors.has("8129fc1c") || !selectors.has("8da5cb5b")) return false;
@@ -595,6 +671,10 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
     ));
     if (implementation && implementation !== address && implCode && implCode !== "0x") {
       findings.push(...await openPrivilegeFindings(implementation, implCode, ""));
+    }
+    findings.push(...await openSurfaceFindings(address, code, implCode));
+    if (implementation && implementation !== address && implCode && implCode !== "0x") {
+      findings.push(...await openSurfaceFindings(implementation, implCode));
     }
     const facets = await readDiamondFacets(address);
     for (const facet of facets) {
