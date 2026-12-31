@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { summarizeBlendRuns, verdictOf } from "./board";
-import { analyzeCoreSource, bytecodeCoreFindings, cloneImplementation, corePromotes, decodeAddressArray, erc4626InflationFinding, rescoreReceipt, uncheckedFlashCallback, uncheckedTokenCallback } from "./core";
+import { analyzeCoreSource, bytecodeCoreFindings, cloneImplementation, corePromotes, decodeAddressArray, erc4626InflationFinding, rescoreReceipt, uncheckedEcrecover, uncheckedFlashCallback, uncheckedTokenCallback } from "./core";
 import { readFixture } from "./phases";
 
 describe("bug bounty core rescoring", () => {
@@ -151,6 +151,26 @@ describe("bug bounty core rescoring", () => {
       rule: "open-mint",
       label: "Bug Bounty Potential",
       evidence: "mint",
+    }]), true);
+    assert.equal(uncheckedEcrecover(`
+      function redeem(bytes32 hash, uint8 v, bytes32 r, bytes32 s) external {
+        address signer = ecrecover(hash, v, r, s);
+        require(signer == owner);
+      }
+    `)?.rule, "unchecked-ecrecover");
+    assert.equal(uncheckedEcrecover(`
+      function redeem(bytes32 hash, uint8 v, bytes32 r, bytes32 s) external {
+        address signer = ecrecover(hash, v, r, s);
+        require(signer != address(0));
+        require(signer == owner);
+      }
+    `), null);
+    assert.equal(corePromotes([{
+      engine: "bugbounty-core",
+      kind: "core-surface",
+      rule: "open-rescue",
+      label: "Bug Bounty Potential",
+      evidence: "sweep",
     }]), true);
   });
 

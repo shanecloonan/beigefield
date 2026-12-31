@@ -167,14 +167,23 @@ export function uncheckedTokenCallback(source: string): CoreFinding | null {
   return finding("unchecked-token-callback", "tokensReceived does not check msg.sender.");
 }
 
+export function uncheckedEcrecover(source: string): CoreFinding | null {
+  if (!/\becrecover\s*\(/.test(source)) return null;
+  if (/ECDSA\.(recover|tryRecover)\s*\(/.test(source)) return null;
+  if (/!=\s*address\s*\(\s*0\s*\)/.test(source) || /address\s*\(\s*0\s*\)\s*!=/.test(source)) return null;
+  return finding("unchecked-ecrecover", "ecrecover is used without rejecting the zero address.");
+}
+
 export function analyzeCoreSource(source: string, label: string): CoreFinding[] {
   const callback = uncheckedFlashCallback(source);
   const tokenCallback = uncheckedTokenCallback(source);
+  const recover = uncheckedEcrecover(source);
   const rows = [
     ...sourceCoreFindings(source),
     ...runSlitherCore(source, label),
     ...(callback ? [callback] : []),
     ...(tokenCallback ? [tokenCallback] : []),
+    ...(recover ? [recover] : []),
   ];
   const seen = new Set<string>();
   return rows.filter((row) => {
@@ -207,6 +216,10 @@ export function corePromotes(findings: CoreFinding[]): boolean {
     || row.rule === "unchecked-token-callback"
     || row.rule === "open-ownership"
     || row.rule === "open-mint"
+    || row.rule === "open-rescue"
+    || row.rule === "open-role"
+    || row.rule === "open-upgrade-path"
+    || row.rule === "unchecked-ecrecover"
     || row.rule === "proxy-implementation-missing"
     || row.rule === "uninitialized-owner"
     || row.rule === "uninitialized-implementation"
@@ -579,6 +592,35 @@ async function openSurfaceFindings(address: string, bytecode: string, extraBytec
     const data = `0x0023de29${one}${one}${one}${padUint(0n)}${padUint(192n)}${padUint(224n)}${padUint(0n)}${padUint(0n)}`;
     if (await rpcProbe(address, data) === "ok") {
       findings.push(finding("open-token-callback", "tokensReceived() succeeded for an unprivileged caller."));
+    }
+  }
+  const rescues: [string, string][] = [
+    ["e086e5ec", "0xe086e5ec"],
+    ["a0ef91df", "0xa0ef91df"],
+    ["35faa416", "0x35faa416"],
+    ["01681a62", `0x01681a62${one}`],
+    ["20800a00", "0x20800a00"],
+    ["00ae3bf8", `0x00ae3bf8${one}`],
+  ];
+  for (const [selector, data] of rescues) {
+    if (!selectors.has(selector)) continue;
+    if (await rpcProbe(address, data) === "ok") {
+      findings.push(finding("open-rescue", "A rescue or sweep call succeeded for an unprivileged caller."));
+      break;
+    }
+  }
+  if (selectors.has("2f2ff15d") && await rpcProbe(address, `0x2f2ff15d${padUint(0n)}${one}`) === "ok") {
+    findings.push(finding("open-role", "grantRole() succeeded for an unprivileged caller."));
+  }
+  const upgrades: [string, string][] = [
+    ["d784d426", `0xd784d426${one}`],
+    ["2f11fdc3", `0x2f11fdc3${one}`],
+  ];
+  for (const [selector, data] of upgrades) {
+    if (!selectors.has(selector)) continue;
+    if (await rpcProbe(address, data) === "ok") {
+      findings.push(finding("open-upgrade-path", "An implementation change succeeded for an unprivileged caller."));
+      break;
     }
   }
   return findings;
