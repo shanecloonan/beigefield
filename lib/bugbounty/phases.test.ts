@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { summarizeBlendRuns } from "./board";
-import { checksumAddress, readFixture, runFixturePhases, selectorOf, sourceSignals } from "./phases";
+import { analyzeSource, checksumAddress, joinSources, readFixture, runFixturePhases, selectorOf, sourceSignals } from "./phases";
 
 describe("bug bounty phases", () => {
   it("flags the leaky fixture and leaves the safe fixture quiet", () => {
@@ -12,6 +12,8 @@ describe("bug bounty phases", () => {
     assert.equal(runFixturePhases("leaky").findings.find((row) => row.rule === "unrestricted-balance-transfer")?.swc, "SWC-105");
     assert.equal(checksumAddress("0x1f98431c8ad98523631ae4a59f267346ea31f984"), "0x1F98431c8aD98523631AE4a59f267346ea31F984");
     assert.equal(selectorOf("transfer(address,uint256)"), "0xa9059cbb");
+    const joined = joinSources({ "Leaky.sol": { content: readFixture("leaky") } });
+    assert.ok(analyzeSource(joined, "joined").some((row) => row.rule === "unrestricted-balance-transfer" && row.swc === "SWC-105"));
   });
 
   it("runs Solhint without changing a stored verdict", () => {
