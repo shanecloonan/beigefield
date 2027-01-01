@@ -1,8 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const INPUT_JSON = "/workspace/bugbounty-test-run/contracts.json";
-const PROGRESS_JSON = "/workspace/bugbounty-test-run/progress.json";
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const INPUT_JSON =
+  process.env.BUGBOUNTY_BENCH_INPUT ||
+  path.join(__dirname, "set1-contracts.json");
+const PROGRESS_JSON =
+  process.env.BUGBOUNTY_BENCH_PROGRESS ||
+  "/tmp/bugbounty-bench-progress.json";
 const ENDPOINT = "https://beigefield.vercel.app/api/bugbounty";
 const CONCURRENCY = 3;
 const TIMEOUT_MS = 310_000;

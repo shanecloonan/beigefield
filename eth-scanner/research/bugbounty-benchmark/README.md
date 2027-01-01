@@ -5,7 +5,7 @@ Known-bug Ethereum mainnet contracts used to measure `/bugbounty` (`POST /api/bu
 - `sets/set1.*`: 100 contracts (56 expected promote-to-Maybe, 41 stay-No, 3 no-code).
 - `sets/set2.*`: 100 different contracts (41 expected Maybe, 56 stay-No, 3 no-code), including 10 blue-chip controls.
 - `results/set1-runN.*`, `results/set2-runN.*`: each production run with per-contract verdict, heat, findings and diffs.
-- `runner/run.mjs`: the scan script (concurrency 3, with retries). Its input and progress paths are hardcoded to `/workspace/bugbounty-test-run/`, so edit `INPUT_JSON` and `PROGRESS_JSON` before running. `runner/set1-contracts.json` is the set 1 input.
+- `runner/run.mjs`: the scan script (concurrency 3, with retries). Defaults to `runner/set1-contracts.json` and `/tmp/bugbounty-bench-progress.json`. Override with `BUGBOUNTY_BENCH_INPUT` and `BUGBOUNTY_BENCH_PROGRESS`.
 
 ## Timeline (production)
 
