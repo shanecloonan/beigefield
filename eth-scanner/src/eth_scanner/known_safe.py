@@ -88,6 +88,14 @@ SAFE_ADDRESSES = frozenset({
     "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640",
     # Uniswap V3 USDC-WETH 0.30%
     "0x8ad599c3a0ff1de082011efddc58f1908eb6e6d8",
+    # Compound cETH
+    "0x4ddc2d193948926d02f9b1fe9e1daa0718270ed5",
+    # Compound cDAI
+    "0x5d3a536e4d6dbd6114cc1ead35777bab948e3643",
+    # Safe 1.3.0 singleton
+    "0xd9db270c1b5e3bd161e8c8503c55ceabee709552",
+    # 1inch Aggregation Router V5
+    "0x1111111254eeb25477b68fb85ed929f73a960582",
 })
 
 _OZ_IMPORT = re.compile(
