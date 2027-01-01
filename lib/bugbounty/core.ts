@@ -69,15 +69,41 @@ function analysisRoot(): string {
   return path.join(process.cwd(), "eth-scanner", ".analysis");
 }
 
+function toolHome(): string {
+  return path.join(tmpdir(), "bugbounty-home");
+}
+
+function ensureToolHome(): string {
+  const home = toolHome();
+  for (const dir of [
+    home,
+    path.join(home, ".config"),
+    path.join(home, ".cache"),
+    path.join(home, ".local", "share"),
+    path.join(home, ".solc-select"),
+    path.join(home, ".bifrost"),
+  ]) {
+    mkdirSync(dir, { recursive: true });
+  }
+  return home;
+}
+
 function toolEnv(): NodeJS.ProcessEnv {
   const bundled = existsSync(path.join(runtimeBin(), "slither"));
   const lib = path.join(analysisRoot(), "lib");
-  return {
+  const home = ensureToolHome();
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
+    HOME: home,
+    XDG_CONFIG_HOME: path.join(home, ".config"),
+    XDG_CACHE_HOME: path.join(home, ".cache"),
+    XDG_DATA_HOME: path.join(home, ".local", "share"),
     PATH: toolPath(),
     ...(bundled ? { PYTHONNOUSERSITE: "1" } : {}),
     ...(existsSync(lib) ? { LD_LIBRARY_PATH: [lib, process.env.LD_LIBRARY_PATH || ""].filter(Boolean).join(":") } : {}),
   };
+  delete env.VIRTUAL_ENV;
+  return env;
 }
 
 export function compilerVersionFor(source: string): string {
@@ -101,17 +127,45 @@ export function compilerVersionFor(source: string): string {
   return "0.8.20";
 }
 
-let cachedToolStatus: { slither: boolean; heimdall: boolean; solc: boolean } | null = null;
+type ToolName = "slither" | "heimdall" | "solc";
+type ToolRunStatus = "ok" | "error" | "skip";
+export type ToolRun = { tool: ToolName | string; status: ToolRunStatus; message: string };
+
+const cachedToolOk: Partial<Record<ToolName, boolean>> = {};
+let toolRuns: ToolRun[] = [];
+
+function sleepMs(ms: number) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function clip(text: string, n = 180): string {
+  return text.replace(/\s+/g, " ").trim().slice(0, n);
+}
+
+function recordTool(tool: string, status: ToolRunStatus, message: string) {
+  toolRuns.push({ tool, status, message: clip(message) });
+}
+
+function checkTool(name: ToolName): boolean {
+  if (cachedToolOk[name]) return true;
+  const resolved = resolveTool(name);
+  let last = "";
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const ran = spawnSync(resolved, ["--version"], { encoding: "utf8", timeout: 8_000, env: toolEnv() });
+    if (ran.status === 0) {
+      cachedToolOk[name] = true;
+      recordTool(name, "ok", `${name} --version succeeded on attempt ${attempt}`);
+      return true;
+    }
+    last = clip(ran.stderr || ran.stdout || ran.error?.message || `exit ${ran.status}`);
+    if (attempt < 3) sleepMs(150 * attempt);
+  }
+  recordTool(name, "error", `${name} --version failed after 3 attempts: ${last}`);
+  return false;
+}
 
 export function analysisToolStatus(): { slither: boolean; heimdall: boolean; solc: boolean } {
-  if (cachedToolStatus) return cachedToolStatus;
-  const present = (name: string) => {
-    const resolved = resolveTool(name);
-    const ran = spawnSync(resolved, ["--version"], { encoding: "utf8", timeout: 8_000, env: toolEnv() });
-    return ran.status === 0;
-  };
-  cachedToolStatus = { slither: present("slither"), heimdall: present("heimdall"), solc: present("solc") };
-  return cachedToolStatus;
+  return { slither: checkTool("slither"), heimdall: checkTool("heimdall"), solc: checkTool("solc") };
 }
 
 function receiptKnownSafe(receipt: Record<string, unknown>): boolean {
@@ -136,7 +190,6 @@ export function sourceCoreFindings(source: string): CoreFinding[] {
     .map((row) => finding(row.rule, row.message));
 }
 
-let lastToolError = "";
 
 function slitherFindings(target: string, cwd: string, source: string): CoreFinding[] {
   const version = compilerVersionFor(source);
@@ -150,13 +203,13 @@ function slitherFindings(target: string, cwd: string, source: string): CoreFindi
     { encoding: "utf8", timeout: 60_000, cwd, env, maxBuffer: 20_000_000 },
   );
   if (ran.error || ran.status === null) {
-    lastToolError = `slither failed to start: ${ran.error?.message || "no status"}`;
+    recordTool("slither", "error", `slither failed to start: ${ran.error?.message || "no status"}`);
     return [];
   }
   const text = (ran.stdout || "").trim();
   const start = text.indexOf("{");
   if (start < 0) {
-    lastToolError = `slither produced no JSON for solc ${version}: ${(ran.stderr || ran.stdout || "").trim().slice(0, 180)}`;
+    recordTool("slither", "error", `slither produced no JSON for solc ${version}: ${(ran.stderr || ran.stdout || "").trim().slice(0, 180)}`);
     return [];
   }
   try {
@@ -166,9 +219,10 @@ function slitherFindings(target: string, cwd: string, source: string): CoreFindi
       results?: { detectors?: { check?: string; impact?: string; description?: string }[] };
     };
     if (body.success === false) {
-      lastToolError = `slither failed for solc ${version}: ${String(body.error || "compile failed").slice(0, 180)}`;
+      recordTool("slither", "error", `slither failed for solc ${version}: ${String(body.error || "compile failed").slice(0, 180)}`);
       return [];
     }
+    recordTool("slither", "ok", `slither finished for solc ${version}`);
     const rows = body.results?.detectors || [];
     const out: CoreFinding[] = [];
     for (const row of rows) {
@@ -179,7 +233,8 @@ function slitherFindings(target: string, cwd: string, source: string): CoreFindi
       out.push(finding(`slither-${rule}`, String(row.description || rule).split("\n")[0] || rule));
     }
     return out;
-  } catch {
+  } catch (err) {
+    recordTool("slither", "error", `slither JSON parse failed: ${err instanceof Error ? err.message : String(err)}`);
     return [];
   }
 }
@@ -191,7 +246,8 @@ export function runSlitherCore(source: string, label: string): CoreFinding[] {
   try {
     writeFileSync(file, source);
     return slitherFindings(file, dir, source);
-  } catch {
+  } catch (err) {
+    recordTool("slither", "error", `slither failed: ${err instanceof Error ? err.message : String(err)}`);
     return [];
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -217,7 +273,8 @@ export function runSlitherTree(files: Record<string, string>, label: string): Co
       }
     }
     return slitherFindings(entry || ".", dir, entries.map(([, content]) => content).join("\n"));
-  } catch {
+  } catch (err) {
+    recordTool("slither", "error", `slither failed: ${err instanceof Error ? err.message : String(err)}`);
     return [];
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -373,17 +430,32 @@ function provenDrain(receipt: Record<string, unknown>): boolean {
   return receiptFindings(receipt).some((row) => String(row.kind || "") === "drain-proof");
 }
 
+const BUGBOUNTY_KNOWN_SAFE = new Set([
+  "0x4ddc2d193948926d02f9b1fe9e1daa0718270ed5", // Compound cETH
+  "0x5d3a536e4d6dbd6114cc1ead35777bab948e3643", // Compound cDAI
+  "0xd9db270c1b5e3bd161e8c8503c55ceabee709552", // Safe 1.3.0 singleton
+  "0x1111111254eeb25477b68fb85ed929f73a960582", // 1inch Aggregation Router V5
+]);
+
 export function rescoreReceipt(
   receipt: Record<string, unknown>,
   core: CoreFinding[],
   balanceWei = 0n,
+  address = "",
 ): Record<string, unknown> {
   const findings = [...receiptFindings(receipt)];
   for (const row of core) {
     if (!findings.some((item) => item.engine === row.engine && item.rule === row.rule)) findings.push(row);
   }
   const tools = analysisToolStatus();
-  const next: Record<string, unknown> = { ...receipt, findings, bugbounty_core: core, bugbounty_tools: tools };
+  const next: Record<string, unknown> = {
+    ...receipt,
+    findings,
+    bugbounty_core: core,
+    bugbounty_tools: tools,
+    bugbounty_tool_runs: toolRuns,
+  };
+  const lastToolError = [...toolRuns].reverse().find((row) => row.status === "error")?.message || "";
   if (lastToolError) {
     const failed = finding("tool-error", lastToolError);
     if (!findings.some((item) => item.engine === failed.engine && item.rule === failed.rule)) findings.push(failed);
@@ -401,7 +473,20 @@ export function rescoreReceipt(
     next.bugbounty_core = current.some((row) => row.rule === missing.rule) ? current : [...current, missing];
   }
   if (balanceWei > 0n) next.bugbounty_balance_wei = balanceWei.toString();
-  if (provenDrain(receipt) || receiptKnownSafe(receipt)) return next;
+  const curated = BUGBOUNTY_KNOWN_SAFE.has(address.toLowerCase());
+  if (curated) {
+    next.known_safe = true;
+    const breakdown = next.heat_breakdown && typeof next.heat_breakdown === "object"
+      ? { ...(next.heat_breakdown as Record<string, unknown>) }
+      : {};
+    breakdown.known_safe = true;
+    const reasons = Array.isArray(breakdown.known_safe_reasons) ? [...breakdown.known_safe_reasons as unknown[]] : [];
+    const reason = `curated-address:${address.toLowerCase()}`;
+    if (!reasons.includes(reason)) reasons.push(reason);
+    breakdown.known_safe_reasons = reasons;
+    next.heat_breakdown = breakdown;
+  }
+  if (provenDrain(receipt) || receiptKnownSafe(receipt) || curated) return next;
   if (!corePromotes(core)) return next;
   const bucket = String(receipt.bucket || "").toLowerCase();
   const heat = Number(receipt.heat || 0);
@@ -841,7 +926,10 @@ async function analyzeLinkedCode(address: string, label: string): Promise<CoreFi
 
 export function decompileBytecode(bytecode: string): string {
   const code = String(bytecode || "");
-  if (!code.startsWith("0x") || code === "0x") return "";
+  if (!code.startsWith("0x") || code === "0x") {
+    recordTool("heimdall", "skip", "no bytecode to decompile");
+    return "";
+  }
   const dir = mkdtempSync(path.join(tmpdir(), "bugbounty-heimdall-"));
   try {
     const ran = spawnSync(
@@ -850,11 +938,14 @@ export function decompileBytecode(bytecode: string): string {
       { encoding: "utf8", timeout: 20_000, env: toolEnv() },
     );
     if (ran.status !== 0) {
-      lastToolError = `heimdall failed: ${(ran.stderr || ran.stdout || ran.error?.message || "").trim().slice(0, 180)}`;
+      recordTool("heimdall", "error", `heimdall failed: ${(ran.stderr || ran.stdout || ran.error?.message || "").trim().slice(0, 180)}`);
       return "";
     }
-    return readFileSync(path.join(dir, "decompiled.sol"), "utf8");
-  } catch {
+    const text = readFileSync(path.join(dir, "decompiled.sol"), "utf8");
+    recordTool("heimdall", text.trim() ? "ok" : "error", text.trim() ? "heimdall decompiled bytecode" : "heimdall wrote empty decompiled.sol");
+    return text;
+  } catch (err) {
+    recordTool("heimdall", "error", `heimdall failed: ${err instanceof Error ? err.message : String(err)}`);
     return "";
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -958,9 +1049,18 @@ export async function applyCoreScan(
   input: { fixture?: string; address?: string },
 ): Promise<unknown> {
   if (!receipt || typeof receipt !== "object") return receipt;
-  lastToolError = "";
+  toolRuns = [];
   const core = await analyzeCoreTarget(input);
+  if (!toolRuns.some((row) => row.tool === "slither" && !row.message.includes("--version"))) {
+    recordTool("slither", "skip", "slither analysis was not invoked");
+  }
+  if (!toolRuns.some((row) => row.tool === "heimdall" && !row.message.includes("--version"))) {
+    recordTool("heimdall", "skip", "heimdall decompile was not invoked");
+  }
+  if (!toolRuns.some((row) => row.tool === "solc" && !row.message.includes("--version"))) {
+    recordTool("solc", "skip", "solc is invoked through Slither; no separate solc run");
+  }
   const address = normalizeAddress(input.address);
   const balance = address ? await liveBalanceWei(address) : 0n;
-  return rescoreReceipt(receipt as Record<string, unknown>, core.findings, balance);
+  return rescoreReceipt(receipt as Record<string, unknown>, core.findings, balance, address || "");
 }

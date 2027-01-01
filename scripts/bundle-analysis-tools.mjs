@@ -9,6 +9,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import {
   chmodSync,
   existsSync,
@@ -106,12 +107,37 @@ export async function ensureAnalysisTools() {
   const check = spawnSync(slither, ["--version"], { encoding: "utf8" });
   if (check.status !== 0) throw new Error(`bundled slither failed: ${(check.stderr || check.stdout || "").trim().slice(0, 240)}`);
 
+  const solcDir = path.join(ANALYSIS, "solc");
+  mkdirSync(solcDir, { recursive: true });
+  for (const [version, digest] of Object.entries(SOLC_VERSIONS)) {
+    const dest = path.join(solcDir, `solc-${version}`);
+    const packed = `${dest}.gz`;
+    if (!existsSync(dest) || sha256(dest) !== digest) {
+      await download(`https://github.com/ethereum/solidity/releases/download/v${version}/solc-static-linux`, dest, digest);
+    }
+    writeFileSync(packed, gzipSync(readFileSync(dest), { level: 9 }));
+    const { unlinkSync } = await import("node:fs");
+    unlinkSync(dest);
+  }
+
   const solc = path.join(BIN, "solc");
   const pins = Object.entries(SOLC_VERSIONS).map(([version, digest]) => `${version}:${digest}`).join(" ");
   writeFileSync(
     solc,
     `#!/bin/sh
+DIR=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
+ANALYSIS=$(CDPATH= cd -- "$DIR/.." && pwd)
 VERSION=\${SOLC_VERSION:-0.8.20}
+PACKED="$ANALYSIS/solc/solc-$VERSION.gz"
+CACHE="/tmp/bugbounty-solc/solc-$VERSION"
+if [ ! -x "$CACHE" ] && [ -f "$PACKED" ]; then
+  mkdir -p /tmp/bugbounty-solc
+  gzip -dc "$PACKED" > "$CACHE" || exit 1
+  chmod 755 "$CACHE"
+fi
+if [ -x "$CACHE" ] && [ -f "$PACKED" ]; then
+  exec "$CACHE" "$@"
+fi
 CACHE="/tmp/bugbounty-solc/solc-$VERSION"
 if [ ! -x "$CACHE" ]; then
   mkdir -p /tmp/bugbounty-solc
