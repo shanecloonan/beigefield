@@ -311,5 +311,19 @@ describe("bug bounty core rescoring", () => {
       label: "Bug Bounty Potential",
       evidence: "initialize",
     }]), true);
+    assert.equal(corePromotes([{
+      engine: "bugbounty-core",
+      kind: "core-surface",
+      rule: "bytecode-unlocked-call-store",
+      label: "Bug Bounty Potential",
+      evidence: "unlocked call then store",
+    }]), true);
+    assert.equal(corePromotes([{
+      engine: "bugbounty-core",
+      kind: "core-surface",
+      rule: "bytecode-guarded-origin-call-store",
+      label: "Bug Bounty Potential",
+      evidence: "guarded origin call then store",
+    }]), true);
   });
 });

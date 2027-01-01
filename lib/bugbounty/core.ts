@@ -6,6 +6,7 @@
  *
  * Slither: https://github.com/crytic/slither
  * EVMole: https://github.com/cdump/evmole
+ * Bytecode surface analysis walks EVMole CFGs and does not recompile Heimdall output.
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -15,6 +16,7 @@ import { gunzipSync } from "node:zlib";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { contractInfo } from "evmole";
+import { bytecodeSurfaceFindings } from "@/lib/bugbounty/bytecode-surface";
 import { normalizeAddress } from "@/lib/bugbounty/lists";
 import { joinSources, readFixture, sourceSignals } from "@/lib/bugbounty/phases";
 
@@ -370,6 +372,9 @@ export function bytecodeCoreFindings(bytecode: string, names: string[] = []): Co
   } catch {
     return out;
   }
+  for (const hit of bytecodeSurfaceFindings(code)) {
+    out.push(finding(hit.rule, hit.evidence));
+  }
   return out;
 }
 
@@ -472,7 +477,9 @@ export function corePromotes(findings: CoreFinding[]): boolean {
     || row.rule === "uninitialized-owner"
     || row.rule === "uninitialized-implementation"
     || row.rule === "erc4626-donated-empty"
-    || row.rule === "erc4626-zero-share-deposit",
+    || row.rule === "erc4626-zero-share-deposit"
+    || row.rule === "bytecode-unlocked-call-store"
+    || row.rule === "bytecode-guarded-origin-call-store",
   );
 }
 
