@@ -15,11 +15,29 @@ export type BytecodeSurfaceHit = {
 
 const VALUE_CALLS = new Set(["CALL", "CALLCODE"]);
 const ROUTER_ARGS = /(^|,)bytes(,|$)/;
+const TOKEN_SELECTORS = ["a9059cbb", "23b872dd"];
+const ERC20_SELECTORS = ["a9059cbb", "23b872dd", "70a08231", "18160ddd"];
+const TOKEN_CALL_LOOKBACK = 48;
+const MAX_CUSTODY_STORES = 20;
 
 type PathState = {
   id: number;
   called: boolean;
   loaded: boolean;
+  storedBefore: boolean;
+  sha3: boolean;
+};
+
+type FunctionWalk = {
+  callThenStore: boolean;
+  loadBeforeCall: boolean;
+  origin: boolean;
+  interactionBeforeEffects: boolean;
+  sha3BeforeCall: boolean;
+  tokenCall: boolean;
+  callCount: number;
+  staticCallCount: number;
+  storeCount: number;
 };
 
 function asContract(bytecode: string): Contract | null {
@@ -49,6 +67,11 @@ function mutexSlots(storage: StorageRecord[] | undefined): StorageRecord[] {
   });
 }
 
+function erc20Like(functions: Contract["functions"] | undefined): boolean {
+  const selectors = new Set((functions || []).map((fn) => String(fn.selector || "").toLowerCase()));
+  return ERC20_SELECTORS.every((selector) => selectors.has(selector));
+}
+
 function staticSuccessors(block: Block): number[] {
   if (block.type === "Jump") return [block.data.to];
   if (block.type === "Jumpi") return [block.data.true_to, block.data.false_to];
@@ -71,11 +94,15 @@ function opcodeIndex(info: Contract): Map<number, string[]> {
     for (const [offset, text] of disassembled) {
       if (offset < block.start) continue;
       if (offset > block.end) break;
-      ops.push(String(text || "").split(" ")[0] || "");
+      ops.push(String(text || ""));
     }
     byBlock.set(block.id, ops);
   }
   return byBlock;
+}
+
+function opcodeName(text: string): string {
+  return String(text || "").split(" ")[0] || "";
 }
 
 function addStaticRegion(entryId: number, byId: Map<number, Block>, reach: Set<number>) {
@@ -126,43 +153,99 @@ function successors(block: Block, reach: Set<number>): number[] {
   return next;
 }
 
+function regionInstructions(reach: Set<number>, opsByBlock: Map<number, string[]>): string[] {
+  const ops: string[] = [];
+  for (const id of reach) ops.push(...(opsByBlock.get(id) || []));
+  return ops;
+}
+
+function tokenCallNearby(ops: string[]): boolean {
+  for (let i = 0; i < ops.length; i += 1) {
+    if (!VALUE_CALLS.has(opcodeName(ops[i] || ""))) continue;
+    const window = ops.slice(Math.max(0, i - TOKEN_CALL_LOOKBACK), i).join(" ").toLowerCase();
+    if (TOKEN_SELECTORS.some((selector) => window.includes(selector))) return true;
+  }
+  return false;
+}
+
 function analyzeFunction(
   entryId: number,
   byId: Map<number, Block>,
   opsByBlock: Map<number, string[]>,
-): { callThenStore: boolean; loadBeforeCall: boolean; origin: boolean } {
+): FunctionWalk {
   const reach = functionRegion(entryId, byId);
+  const regionOps = regionInstructions(reach, opsByBlock);
   let callThenStore = false;
   let loadBeforeCall = false;
   let origin = false;
-  const stack: PathState[] = [{ id: entryId, called: false, loaded: false }];
+  let interactionBeforeEffects = false;
+  let sha3BeforeCall = false;
+  let callCount = 0;
+  let staticCallCount = 0;
+  let storeCount = 0;
+  for (const raw of regionOps) {
+    const op = opcodeName(raw);
+    if (VALUE_CALLS.has(op)) callCount += 1;
+    if (op === "STATICCALL") staticCallCount += 1;
+    if (op === "SSTORE") storeCount += 1;
+  }
+  const stack: PathState[] = [{ id: entryId, called: false, loaded: false, storedBefore: false, sha3: false }];
   const seen = new Set<string>();
   let steps = 0;
   while (stack.length > 0 && steps < 20_000) {
     steps += 1;
     const current = stack.pop();
     if (!current) break;
-    const key = `${current.id}:${current.called ? 1 : 0}${current.loaded ? 1 : 0}`;
+    const key = `${current.id}:${current.called ? 1 : 0}${current.loaded ? 1 : 0}${current.storedBefore ? 1 : 0}${current.sha3 ? 1 : 0}`;
     if (seen.has(key)) continue;
     seen.add(key);
     const block = byId.get(current.id);
     if (!block || !reach.has(block.id)) continue;
     let called = current.called;
     let loaded = current.loaded;
-    for (const op of opsByBlock.get(block.id) || []) {
+    let storedBefore = current.storedBefore;
+    let sha3 = current.sha3;
+    for (const raw of opsByBlock.get(block.id) || []) {
+      const op = opcodeName(raw);
       if (op === "ORIGIN") origin = true;
-      if (op === "SLOAD") loaded = true;
+      if (op === "SHA3" || op === "KECCAK256") sha3 = true;
+      if (op === "SLOAD" && !called) loaded = true;
       if (VALUE_CALLS.has(op)) {
-        called = true;
         if (loaded) loadBeforeCall = true;
+        if (loaded && !storedBefore) interactionBeforeEffects = true;
+        if (sha3) sha3BeforeCall = true;
+        called = true;
       }
-      if (op === "SSTORE" && called) callThenStore = true;
+      if (op === "SSTORE") {
+        if (called) callThenStore = true;
+        else storedBefore = true;
+      }
     }
     for (const next of successors(block, reach)) {
-      stack.push({ id: next, called, loaded });
+      stack.push({ id: next, called, loaded, storedBefore, sha3 });
     }
   }
-  return { callThenStore, loadBeforeCall, origin };
+  return {
+    callThenStore,
+    loadBeforeCall,
+    origin,
+    interactionBeforeEffects,
+    sha3BeforeCall,
+    tokenCall: tokenCallNearby(regionOps),
+    callCount,
+    staticCallCount,
+    storeCount,
+  };
+}
+
+function unlockedCustodyPath(observed: FunctionWalk): boolean {
+  return observed.callThenStore
+    && observed.loadBeforeCall
+    && observed.interactionBeforeEffects
+    && observed.sha3BeforeCall
+    && observed.tokenCall
+    && observed.callCount >= observed.staticCallCount
+    && observed.storeCount <= MAX_CUSTODY_STORES;
 }
 
 export function bytecodeSurfaceFindings(bytecode: string): BytecodeSurfaceHit[] {
@@ -174,6 +257,7 @@ export function bytecodeSurfaceFindings(bytecode: string): BytecodeSurfaceHit[] 
   const byId = new Map(blocks.map((block) => [block.id, block]));
   const opsByBlock = opcodeIndex(info);
   const mutex = mutexSlots(info.storage);
+  const skipUnlockedToken = erc20Like(info.functions);
   const unlocked: string[] = [];
   const guardedOrigin: string[] = [];
   for (const fn of info.functions || []) {
@@ -184,14 +268,14 @@ export function bytecodeSurfaceFindings(bytecode: string): BytecodeSurfaceHit[] 
     if (!observed.callThenStore || !observed.loadBeforeCall) continue;
     const selector = `0x${fn.selector}`;
     const router = ROUTER_ARGS.test(fn.arguments || "");
-    if (mutex.length === 0 && !router) unlocked.push(selector);
+    if (mutex.length === 0 && !router && !skipUnlockedToken && unlockedCustodyPath(observed)) unlocked.push(selector);
     if (mutex.length > 0 && observed.origin) guardedOrigin.push(selector);
   }
   const out: BytecodeSurfaceHit[] = [];
   if (unlocked.length > 0) {
     out.push({
       rule: "bytecode-unlocked-call-store",
-      evidence: `Mutable function ${unlocked.slice(0, 8).join(", ")} loads storage, makes an external CALL, then writes storage, and the contract has no shared reentrancy mutex.`,
+      evidence: `Mutable function ${unlocked.slice(0, 8).join(", ")} loads mapping storage, makes an ERC-20 CALL before updating custody, then writes storage, and the contract has no shared reentrancy mutex.`,
     });
   }
   if (guardedOrigin.length > 0) {
