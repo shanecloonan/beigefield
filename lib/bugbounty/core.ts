@@ -7,8 +7,9 @@
  * Slither: https://github.com/crytic/slither
  * EVMole: https://github.com/cdump/evmole
  * Bytecode surface analysis walks EVMole CFGs and does not recompile Heimdall output.
- * The unlocked CALL-then-store rule now requires a mapping load, an ERC-20 CALL
- * before the custody write, and no shared mutex.
+ * The unlocked CALL-then-store rule requires an ERC-20 CALL before the custody
+ * write, a mapping hash or a nearby token selector, a bounded store count, and
+ * no shared mutex.
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";

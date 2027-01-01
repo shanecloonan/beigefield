@@ -17,7 +17,9 @@ const VALUE_CALLS = new Set(["CALL", "CALLCODE"]);
 const ROUTER_ARGS = /(^|,)bytes(,|$)/;
 const TOKEN_SELECTORS = ["a9059cbb", "23b872dd"];
 const ERC20_SELECTORS = ["a9059cbb", "23b872dd", "70a08231", "18160ddd"];
-const TOKEN_CALL_LOOKBACK = 48;
+const TOKEN_CALL_LOOKBACK = 200;
+const TOKEN_CALL_NEAR = 48;
+const MIN_CUSTODY_STORES = 2;
 const MAX_CUSTODY_STORES = 20;
 
 type PathState = {
@@ -35,6 +37,7 @@ type FunctionWalk = {
   interactionBeforeEffects: boolean;
   sha3BeforeCall: boolean;
   tokenCall: boolean;
+  tokenCallNear: boolean;
   callCount: number;
   staticCallCount: number;
   storeCount: number;
@@ -159,10 +162,10 @@ function regionInstructions(reach: Set<number>, opsByBlock: Map<number, string[]
   return ops;
 }
 
-function tokenCallNearby(ops: string[]): boolean {
+function tokenCallNearby(ops: string[], lookback: number): boolean {
   for (let i = 0; i < ops.length; i += 1) {
     if (!VALUE_CALLS.has(opcodeName(ops[i] || ""))) continue;
-    const window = ops.slice(Math.max(0, i - TOKEN_CALL_LOOKBACK), i).join(" ").toLowerCase();
+    const window = ops.slice(Math.max(0, i - lookback), i).join(" ").toLowerCase();
     if (TOKEN_SELECTORS.some((selector) => window.includes(selector))) return true;
   }
   return false;
@@ -231,7 +234,8 @@ function analyzeFunction(
     origin,
     interactionBeforeEffects,
     sha3BeforeCall,
-    tokenCall: tokenCallNearby(regionOps),
+    tokenCall: tokenCallNearby(regionOps, TOKEN_CALL_LOOKBACK),
+    tokenCallNear: tokenCallNearby(regionOps, TOKEN_CALL_NEAR),
     callCount,
     staticCallCount,
     storeCount,
@@ -242,9 +246,10 @@ function unlockedCustodyPath(observed: FunctionWalk): boolean {
   return observed.callThenStore
     && observed.loadBeforeCall
     && observed.interactionBeforeEffects
-    && observed.sha3BeforeCall
+    && (observed.sha3BeforeCall || observed.tokenCallNear)
     && observed.tokenCall
     && observed.callCount >= observed.staticCallCount
+    && observed.storeCount >= MIN_CUSTODY_STORES
     && observed.storeCount <= MAX_CUSTODY_STORES;
 }
 
@@ -275,7 +280,7 @@ export function bytecodeSurfaceFindings(bytecode: string): BytecodeSurfaceHit[] 
   if (unlocked.length > 0) {
     out.push({
       rule: "bytecode-unlocked-call-store",
-      evidence: `Mutable function ${unlocked.slice(0, 8).join(", ")} loads mapping storage, makes an ERC-20 CALL before updating custody, then writes storage, and the contract has no shared reentrancy mutex.`,
+      evidence: `Mutable function ${unlocked.slice(0, 8).join(", ")} loads storage, makes an ERC-20 CALL before updating custody, then writes storage, and the contract has no shared reentrancy mutex.`,
     });
   }
   if (guardedOrigin.length > 0) {

@@ -22,6 +22,16 @@ describe("bug bounty bytecode surface", () => {
     assert.equal(corePromotes(findings), true);
   });
 
+  it("keeps Game promoting and recovers set 2 unlocked CALL-then-store detections", () => {
+    const recovered = ["game", "superrare", "brahtopg", "map_impl"];
+    for (const name of recovered) {
+      const hits = bytecodeSurfaceFindings(fixture(name));
+      assert.equal(hits.some((row) => row.rule === "bytecode-unlocked-call-store"), true, name);
+      const findings = bytecodeCoreFindings(fixture(name));
+      assert.equal(corePromotes(findings), true, name);
+    }
+  });
+
   it("promotes the Rari Capital ETH pool from a guarded ORIGIN CALL-then-store path", () => {
     const hits = bytecodeSurfaceFindings(fixture("rari"));
     assert.equal(hits.some((row) => row.rule === "bytecode-guarded-origin-call-store"), true);
