@@ -130,12 +130,14 @@ ANALYSIS=$(CDPATH= cd -- "$DIR/.." && pwd)
 VERSION=\${SOLC_VERSION:-0.8.20}
 PACKED="$ANALYSIS/solc/solc-$VERSION.gz"
 CACHE="/tmp/bugbounty-solc/solc-$VERSION"
-if [ ! -x "$CACHE" ] && [ -f "$PACKED" ]; then
-  mkdir -p /tmp/bugbounty-solc
-  gzip -dc "$PACKED" > "$CACHE" || exit 1
-  chmod 755 "$CACHE"
+if [ -x "$CACHE" ]; then
+  exec "$CACHE" "$@"
 fi
-if [ -x "$CACHE" ] && [ -f "$PACKED" ]; then
+if [ -f "$PACKED" ] && command -v node >/dev/null 2>&1; then
+  mkdir -p /tmp/bugbounty-solc
+  node -e 'const fs=require("fs");const z=require("zlib");const packed=process.argv[1];const cache=process.argv[2];if(fs.existsSync(cache)&&fs.statSync(cache).size>0){fs.chmodSync(cache,0o755);process.exit(0)}const tmp=cache+"."+process.pid+"."+Date.now()+".tmp";fs.writeFileSync(tmp,z.gunzipSync(fs.readFileSync(packed)));fs.chmodSync(tmp,0o755);fs.renameSync(tmp,cache);' "$PACKED" "$CACHE" || exit 1
+fi
+if [ -x "$CACHE" ]; then
   exec "$CACHE" "$@"
 fi
 CACHE="/tmp/bugbounty-solc/solc-$VERSION"

@@ -8,8 +8,10 @@
  * EVMole: https://github.com/cdump/evmole
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { contractInfo } from "evmole";
@@ -132,7 +134,41 @@ type ToolRunStatus = "ok" | "error" | "skip";
 export type ToolRun = { tool: ToolName | string; status: ToolRunStatus; message: string };
 
 const cachedToolOk: Partial<Record<ToolName, boolean>> = {};
-let toolRuns: ToolRun[] = [];
+const toolRunStore = new AsyncLocalStorage<ToolRun[]>();
+const fallbackToolRuns: ToolRun[] = [];
+
+function currentToolRuns(): ToolRun[] {
+  return toolRunStore.getStore() ?? fallbackToolRuns;
+}
+
+function unpackBundledCompilers(): void {
+  const packedDir = path.join(analysisRoot(), "solc");
+  if (!existsSync(packedDir)) return;
+  const cacheDir = path.join(tmpdir(), "bugbounty-solc");
+  mkdirSync(cacheDir, { recursive: true });
+  for (const name of readdirSync(packedDir)) {
+    if (!name.startsWith("solc-") || !name.endsWith(".gz")) continue;
+    const version = name.slice("solc-".length, -3);
+    const cache = path.join(cacheDir, `solc-${version}`);
+    try {
+      if (existsSync(cache) && statSync(cache).size > 0) {
+        chmodSync(cache, 0o755);
+        continue;
+      }
+    } catch {
+      // Replace a missing or unreadable cache entry.
+    }
+    const tmp = `${cache}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`;
+    try {
+      writeFileSync(tmp, gunzipSync(readFileSync(path.join(packedDir, name))));
+      chmodSync(tmp, 0o755);
+      renameSync(tmp, cache);
+    } catch (err) {
+      rmSync(tmp, { force: true });
+      recordTool("solc", "error", `failed to unpack solc ${version}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+}
 
 function sleepMs(ms: number) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -143,10 +179,11 @@ function clip(text: string, n = 180): string {
 }
 
 function recordTool(tool: string, status: ToolRunStatus, message: string) {
-  toolRuns.push({ tool, status, message: clip(message) });
+  currentToolRuns().push({ tool, status, message: clip(message) });
 }
 
 function checkTool(name: ToolName): boolean {
+  if (name === "solc") unpackBundledCompilers();
   if (cachedToolOk[name]) return true;
   const resolved = resolveTool(name);
   let last = "";
@@ -193,6 +230,7 @@ export function sourceCoreFindings(source: string): CoreFinding[] {
 
 function slitherFindings(target: string, cwd: string, source: string): CoreFinding[] {
   const version = compilerVersionFor(source);
+  unpackBundledCompilers();
   const env = {
     ...toolEnv(),
     SOLC_VERSION: version,
@@ -453,9 +491,9 @@ export function rescoreReceipt(
     findings,
     bugbounty_core: core,
     bugbounty_tools: tools,
-    bugbounty_tool_runs: toolRuns,
+    bugbounty_tool_runs: [...currentToolRuns()],
   };
-  const lastToolError = [...toolRuns].reverse().find((row) => row.status === "error")?.message || "";
+  const lastToolError = [...currentToolRuns()].reverse().find((row) => row.status === "error")?.message || "";
   if (lastToolError) {
     const failed = finding("tool-error", lastToolError);
     if (!findings.some((item) => item.engine === failed.engine && item.rule === failed.rule)) findings.push(failed);
@@ -1049,18 +1087,21 @@ export async function applyCoreScan(
   input: { fixture?: string; address?: string },
 ): Promise<unknown> {
   if (!receipt || typeof receipt !== "object") return receipt;
-  toolRuns = [];
-  const core = await analyzeCoreTarget(input);
-  if (!toolRuns.some((row) => row.tool === "slither" && !row.message.includes("--version"))) {
-    recordTool("slither", "skip", "slither analysis was not invoked");
-  }
-  if (!toolRuns.some((row) => row.tool === "heimdall" && !row.message.includes("--version"))) {
-    recordTool("heimdall", "skip", "heimdall decompile was not invoked");
-  }
-  if (!toolRuns.some((row) => row.tool === "solc" && !row.message.includes("--version"))) {
-    recordTool("solc", "skip", "solc is invoked through Slither; no separate solc run");
-  }
-  const address = normalizeAddress(input.address);
-  const balance = address ? await liveBalanceWei(address) : 0n;
-  return rescoreReceipt(receipt as Record<string, unknown>, core.findings, balance, address || "");
+  return toolRunStore.run([], async () => {
+    unpackBundledCompilers();
+    const core = await analyzeCoreTarget(input);
+    const runs = currentToolRuns();
+    if (!runs.some((row) => row.tool === "slither" && !row.message.includes("--version"))) {
+      recordTool("slither", "skip", "slither analysis was not invoked");
+    }
+    if (!runs.some((row) => row.tool === "heimdall" && !row.message.includes("--version"))) {
+      recordTool("heimdall", "skip", "heimdall decompile was not invoked");
+    }
+    if (!runs.some((row) => row.tool === "solc" && !row.message.includes("--version"))) {
+      recordTool("solc", "skip", "solc is invoked through Slither; no separate solc run");
+    }
+    const address = normalizeAddress(input.address);
+    const balance = address ? await liveBalanceWei(address) : 0n;
+    return rescoreReceipt(receipt as Record<string, unknown>, core.findings, balance, address || "");
+  });
 }
