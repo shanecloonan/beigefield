@@ -56,4 +56,19 @@ describe("bug bounty bytecode surface", () => {
     assert.equal(held.some((row) => row.rule === "bytecode-unlocked-call-store"), false);
     assert.equal(held.some((row) => row.rule === "bytecode-guarded-origin-call-store"), false);
   });
+
+  it("does not raise unlocked-call-store on set 2 stay-No false positives", () => {
+    const quiet = [
+      "uwu_impl",
+      "veth",
+      "truebit_impl",
+      "snood_impl",
+      "x100",
+      "xbridge",
+      "greedpit",
+    ];
+    for (const name of quiet) {
+      assert.equal(rulesOf(name).includes("bytecode-unlocked-call-store"), false, name);
+    }
+  });
 });
