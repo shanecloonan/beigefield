@@ -228,6 +228,22 @@ export function sourceCoreFindings(source: string): CoreFinding[] {
 }
 
 
+function compileErrorText(target: string, cwd: string, version: string): string {
+  const ran = spawnSync(
+    resolveTool("solc"),
+    [target, "--bin"],
+    { encoding: "utf8", timeout: 30_000, cwd, env: { ...toolEnv(), SOLC_VERSION: version }, maxBuffer: 20_000_000 },
+  );
+  const text = `${ran.stderr || ""}\n${ran.stdout || ""}`.replace(/\u0000/g, "");
+  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const useful = lines.filter((line) => /error|exception|failed/i.test(line));
+  const picked = (useful.length ? useful : lines).slice(0, 3);
+  if (picked.length === 0) {
+    return ran.error?.message || `solc exit ${ran.status ?? "none"}`;
+  }
+  return picked.join(" | ");
+}
+
 function slitherFindings(target: string, cwd: string, source: string): CoreFinding[] {
   const version = compilerVersionFor(source);
   unpackBundledCompilers();
@@ -247,7 +263,9 @@ function slitherFindings(target: string, cwd: string, source: string): CoreFindi
   const text = (ran.stdout || "").trim();
   const start = text.indexOf("{");
   if (start < 0) {
-    recordTool("slither", "error", `slither produced no JSON for solc ${version}: ${(ran.stderr || ran.stdout || "").trim().slice(0, 180)}`);
+    const output = `${ran.stderr || ""}\n${ran.stdout || ""}`.replace(/\u0000/g, "").trim();
+    const detail = output || compileErrorText(target, cwd, version);
+    recordTool("slither", "error", `slither produced no JSON for solc ${version}: exit ${ran.status}; ${detail}`);
     return [];
   }
   try {
@@ -257,7 +275,9 @@ function slitherFindings(target: string, cwd: string, source: string): CoreFindi
       results?: { detectors?: { check?: string; impact?: string; description?: string }[] };
     };
     if (body.success === false) {
-      recordTool("slither", "error", `slither failed for solc ${version}: ${String(body.error || "compile failed").slice(0, 180)}`);
+      const reported = String(body.error || "").replace(/\u0000/g, "").trim();
+      const detail = reported || compileErrorText(target, cwd, version);
+      recordTool("slither", "error", `slither failed for solc ${version}: exit ${ran.status}; ${detail}`);
       return [];
     }
     recordTool("slither", "ok", `slither finished for solc ${version}`);
@@ -957,9 +977,48 @@ async function analyzeLinkedCode(address: string, label: string): Promise<CoreFi
   findings.push(...bytecodeCoreFindings(code, await selectorNames(code)));
   if (!linked.source) {
     const decompiled = decompileBytecode(code);
-    if (decompiled) findings.push(...analyzeCoreSource(decompiled, `${label}-decompiled`));
+    if (decompiled) findings.push(...analyzeDecompiledSource(decompiled, `${label}-decompiled`));
   }
   return findings;
+}
+
+export function cleanDecompiledSource(source: string): string {
+  return String(source || "").replace(/\u0000/g, "");
+}
+
+function decompiledCompileError(source: string, label: string): string {
+  const version = compilerVersionFor(source);
+  unpackBundledCompilers();
+  const dir = mkdtempSync(path.join(tmpdir(), "bugbounty-decompile-solc-"));
+  const file = path.join(dir, `${label.replace(/[^A-Za-z0-9_-]/g, "_") || "decompiled"}.sol`);
+  try {
+    writeFileSync(file, source);
+    const ran = spawnSync(
+      resolveTool("solc"),
+      [file, "--bin"],
+      { encoding: "utf8", timeout: 30_000, cwd: dir, env: { ...toolEnv(), SOLC_VERSION: version }, maxBuffer: 20_000_000 },
+    );
+    if (ran.status === 0) return "";
+    const detail = compileErrorText(file, dir, version);
+    return `solc ${version} failed to compile decompiled source: exit ${ran.status ?? "none"}; ${detail}`;
+  } catch (err) {
+    return `solc failed to compile decompiled source: ${err instanceof Error ? err.message : String(err)}`;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+export function analyzeDecompiledSource(source: string, label: string): CoreFinding[] {
+  const cleaned = cleanDecompiledSource(source);
+  if (!cleaned.trim()) return [];
+  const compileError = decompiledCompileError(cleaned, label);
+  if (compileError) {
+    recordTool("solc", "error", compileError);
+    recordTool("slither", "skip", `slither skipped on decompiled source: ${compileError}`);
+    return analyzeCoreSource(cleaned, label, false);
+  }
+  recordTool("solc", "ok", `solc compiled decompiled source with ${compilerVersionFor(cleaned)}`);
+  return analyzeCoreSource(cleaned, label, true);
 }
 
 export function decompileBytecode(bytecode: string): string {
@@ -979,7 +1038,7 @@ export function decompileBytecode(bytecode: string): string {
       recordTool("heimdall", "error", `heimdall failed: ${(ran.stderr || ran.stdout || ran.error?.message || "").trim().slice(0, 180)}`);
       return "";
     }
-    const text = readFileSync(path.join(dir, "decompiled.sol"), "utf8");
+    const text = cleanDecompiledSource(readFileSync(path.join(dir, "decompiled.sol"), "utf8"));
     recordTool("heimdall", text.trim() ? "ok" : "error", text.trim() ? "heimdall decompiled bytecode" : "heimdall wrote empty decompiled.sol");
     return text;
   } catch (err) {
@@ -1016,7 +1075,7 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
         findings.push(...bytecodeCoreFindings(implCode, await selectorNames(implCode)));
         if (!impl.source) {
           const decompiled = decompileBytecode(implCode);
-          if (decompiled) findings.push(...analyzeCoreSource(decompiled, "implementation-decompiled"));
+          if (decompiled) findings.push(...analyzeDecompiledSource(decompiled, "implementation-decompiled"));
         }
         if (await uninitializedImplementation(implementation, implCode)) {
           findings.push(finding("uninitialized-implementation", "The implementation still looks open to initialize()."));
@@ -1039,13 +1098,13 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
         findings.push(...bytecodeCoreFindings(cloneCode, await selectorNames(cloneCode)));
         if (!cloneSource.source) {
           const decompiled = decompileBytecode(cloneCode);
-          if (decompiled) findings.push(...analyzeCoreSource(decompiled, "clone-decompiled"));
+          if (decompiled) findings.push(...analyzeDecompiledSource(decompiled, "clone-decompiled"));
         }
       }
     }
     if (!verified.source) {
       const decompiled = decompileBytecode(code);
-      if (decompiled) findings.push(...analyzeCoreSource(decompiled, "decompiled"));
+      if (decompiled) findings.push(...analyzeDecompiledSource(decompiled, "decompiled"));
     }
     if (!implementation && await uninitializedOwner(address, code)) {
       findings.push(finding("uninitialized-owner", "owner() is the zero address and initialize() is present."));
