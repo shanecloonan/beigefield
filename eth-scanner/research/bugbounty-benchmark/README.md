@@ -18,5 +18,10 @@ Known-bug Ethereum mainnet contracts used to measure `/bugbounty` (`POST /api/bu
 | 5 | 2c76ce5 (#270) | 18/56 | 5 | 4/41 | 11 |
 | 6 | a1f9cb3 (#271) | 29/56 | 9 | 9/41 | 19 |
 | 7 | 1ec8e35 (#272) | 29/56 | 9 | 9/41 | 19 |
+| 8 | 9901a0e (#273) | N/A | N/A | 22/41 | 27 |
+| 9 | 55dc10c (#274) | N/A | N/A | 11/41 | 20 |
+| 10 | edf0486 (#275) | N/A | N/A | 14/41 | 20 |
 
-Set 2 FPs are mostly contracts that really were exploited, through economic bugs not expected from a surface scan. All blue-chip controls stay No as of run 7.
+Set 2 FPs are mostly contracts that really were exploited, through economic bugs not expected from a surface scan. All blue-chip controls stay No as of run 10.
+
+Timeline runs 8–10 are set 2 runs 5–7 (`results/set2-run5.*` through `set2-run7.*`). Set 1 was not rerun for those three. Set 2 run 7 is the middle-gate unlock recovery: SuperRare, BrahTOPG, and MAP returned to Maybe, with the same 20 false positives as set 2 run 6.
