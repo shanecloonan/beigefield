@@ -1,0 +1,281 @@
+/**
+ * Semantic bytecode IR for /bugbounty.
+ * Lifts each mutable function from the EVMole CFG into caller, origin,
+ * storage, and external-call facts. This does not decompile or recompile.
+ *
+ * EVMole: https://github.com/cdump/evmole
+ */
+
+import { contractInfo, type Block, type Contract, type DynamicJump } from "evmole";
+
+export type BytecodeIrHit = {
+  rule:
+    | "ir-unprotected-initializer"
+    | "ir-unprotected-migrate"
+    | "ir-untrusted-vault-swap"
+    | "ir-unprotected-arbitrary-call";
+  evidence: string;
+};
+
+export type LiftedFunction = {
+  selector: string;
+  arguments: string;
+  stateMutability: string;
+  caller: boolean;
+  callerAuth: boolean;
+  origin: boolean;
+  sload: boolean;
+  sstore: boolean;
+  call: boolean;
+  staticcall: boolean;
+  delegatecall: boolean;
+  pushSelectors: string[];
+};
+
+const CLONE_INIT_SELECTORS = new Set([
+  "e1c7392a", // init()
+  "19ab453c", // init(address)
+  "f09a4016", // init(address,address)
+  "b2b45df5", // init(address,string,string)
+  "84304ad7", // init(uint256,uint256[],uint256[],address)
+]);
+
+const MIGRATE_SELECTORS = new Set([
+  "bdcd9c80", // migrateStake(address,uint256)
+]);
+
+const VAULT_SWAP_SELECTORS = new Set([
+  "ff3f1869", // swapExactJarForJar(...)
+  "d9d97faf",
+  "d0a8ccfd",
+]);
+
+const ARBITRARY_CALL_SELECTORS = new Set([
+  "8f6f0332", // invoke(address,uint256,bytes)
+  "d6d2b6ba", // delegate(address,bytes)
+]);
+
+const TOKEN_SELECTORS = ["a9059cbb", "23b872dd"];
+
+function asContract(bytecode: string): Contract | null {
+  try {
+    return contractInfo(bytecode, {
+      selectors: true,
+      arguments: true,
+      stateMutability: true,
+      disassemble: true,
+      controlFlowGraph: true,
+    });
+  } catch {
+    return null;
+  }
+}
+
+function staticSuccessors(block: Block): number[] {
+  if (block.type === "Jump") return [block.data.to];
+  if (block.type === "Jumpi") return [block.data.true_to, block.data.false_to];
+  if (block.type === "DynamicJumpi") return [block.data.false_to];
+  return [];
+}
+
+function dynamicDestinations(block: Block): DynamicJump[] {
+  if (block.type === "DynamicJump") return block.data.to || [];
+  if (block.type === "DynamicJumpi") return block.data.true_to || [];
+  return [];
+}
+
+function opcodeIndex(info: Contract): Map<number, string[]> {
+  const byBlock = new Map<number, string[]>();
+  const blocks = info.controlFlowGraph?.blocks || [];
+  const disassembled = info.disassembled || [];
+  for (const block of blocks) {
+    const ops: string[] = [];
+    for (const [offset, text] of disassembled) {
+      if (offset < block.start) continue;
+      if (offset > block.end) break;
+      ops.push(String(text || ""));
+    }
+    byBlock.set(block.id, ops);
+  }
+  return byBlock;
+}
+
+function opcodeName(text: string): string {
+  return String(text || "").split(" ")[0] || "";
+}
+
+function pushSelector(text: string): string {
+  const parts = String(text || "").split(" ");
+  if (parts[0] !== "PUSH4" || !parts[1]) return "";
+  return parts[1].replace(/^0x/i, "").toLowerCase();
+}
+
+function addStaticRegion(entryId: number, byId: Map<number, Block>, reach: Set<number>) {
+  const queue = [entryId];
+  while (queue.length > 0) {
+    const id = queue.pop();
+    if (id == null || reach.has(id) || !byId.has(id)) continue;
+    reach.add(id);
+    const block = byId.get(id);
+    if (!block) continue;
+    for (const next of staticSuccessors(block)) queue.push(next);
+  }
+}
+
+function functionRegion(entryId: number, byId: Map<number, Block>): Set<number> {
+  const reach = new Set<number>();
+  addStaticRegion(entryId, byId, reach);
+  let changed = true;
+  let rounds = 0;
+  while (changed && rounds < 40) {
+    changed = false;
+    rounds += 1;
+    for (const id of [...reach]) {
+      const block = byId.get(id);
+      if (!block) continue;
+      for (const dest of dynamicDestinations(block)) {
+        if (dest.to == null || reach.has(dest.to)) continue;
+        const path = dest.path || [];
+        const callsite = path.length > 0 ? path[path.length - 1] : null;
+        if (callsite != null && reach.has(callsite)) {
+          addStaticRegion(dest.to, byId, reach);
+          changed = true;
+        }
+      }
+    }
+  }
+  return reach;
+}
+
+function liftFunction(
+  selector: string,
+  args: string,
+  mutability: string,
+  entryId: number,
+  byId: Map<number, Block>,
+  opsByBlock: Map<number, string[]>,
+): LiftedFunction {
+  const reach = functionRegion(entryId, byId);
+  const lifted: LiftedFunction = {
+    selector,
+    arguments: args,
+    stateMutability: mutability,
+    caller: false,
+    callerAuth: false,
+    origin: false,
+    sload: false,
+    sstore: false,
+    call: false,
+    staticcall: false,
+    delegatecall: false,
+    pushSelectors: [],
+  };
+  const seenPush = new Set<string>();
+  for (const id of reach) {
+    const blockOps = opsByBlock.get(id) || [];
+    for (let i = 0; i < blockOps.length; i += 1) {
+      const name = opcodeName(blockOps[i] || "");
+      if (name !== "CALLER" && name !== "ORIGIN") continue;
+      const window = blockOps.slice(i, i + 10).map(opcodeName);
+      if (window.includes("EQ")) lifted.callerAuth = true;
+    }
+    for (const raw of blockOps) {
+      const op = opcodeName(raw);
+      if (op === "CALLER") lifted.caller = true;
+      if (op === "ORIGIN") lifted.origin = true;
+      if (op === "SLOAD") lifted.sload = true;
+      if (op === "SSTORE") lifted.sstore = true;
+      if (op === "CALL" || op === "CALLCODE") lifted.call = true;
+      if (op === "STATICCALL") lifted.staticcall = true;
+      if (op === "DELEGATECALL") lifted.delegatecall = true;
+      const pushed = pushSelector(raw);
+      if (pushed && !seenPush.has(pushed)) {
+        seenPush.add(pushed);
+        lifted.pushSelectors.push(pushed);
+      }
+    }
+  }
+  return lifted;
+}
+
+export function liftBytecode(bytecode: string): LiftedFunction[] {
+  const code = String(bytecode || "");
+  if (!code.startsWith("0x") || code === "0x") return [];
+  const info = asContract(code);
+  if (!info?.controlFlowGraph || !info.disassembled) return [];
+  const blocks = info.controlFlowGraph.blocks || [];
+  const byId = new Map(blocks.map((block) => [block.id, block]));
+  const opsByBlock = opcodeIndex(info);
+  const out: LiftedFunction[] = [];
+  for (const fn of info.functions || []) {
+    if (fn.stateMutability === "pure" || fn.stateMutability === "view") continue;
+    const entry = blocks.find((block) => fn.bytecodeOffset >= block.start && fn.bytecodeOffset <= block.end);
+    if (!entry) continue;
+    out.push(liftFunction(
+      String(fn.selector || "").toLowerCase(),
+      String(fn.arguments || ""),
+      String(fn.stateMutability || ""),
+      entry.id,
+      byId,
+      opsByBlock,
+    ));
+  }
+  return out;
+}
+
+function tokenCall(fn: LiftedFunction): boolean {
+  return fn.pushSelectors.some((selector) => TOKEN_SELECTORS.includes(selector));
+}
+
+export function bytecodeIrFindings(bytecode: string): BytecodeIrHit[] {
+  const functions = liftBytecode(bytecode);
+  if (functions.length === 0) return [];
+  const migrates: string[] = [];
+  const swaps: string[] = [];
+  const arbitrary: string[] = [];
+  for (const fn of functions) {
+    const selector = `0x${fn.selector}`;
+    if (MIGRATE_SELECTORS.has(fn.selector) && fn.sstore && (fn.call || fn.staticcall) && !fn.callerAuth) {
+      migrates.push(selector);
+    }
+    if (VAULT_SWAP_SELECTORS.has(fn.selector) && (fn.call || fn.staticcall) && tokenCall(fn)) {
+      swaps.push(selector);
+    }
+    if (
+      ARBITRARY_CALL_SELECTORS.has(fn.selector)
+      && (fn.call || fn.delegatecall)
+      && !fn.callerAuth
+    ) {
+      arbitrary.push(selector);
+    }
+  }
+  const out: BytecodeIrHit[] = [];
+  if (migrates.length > 0) {
+    out.push({
+      rule: "ir-unprotected-migrate",
+      evidence: `Migrate function ${migrates.slice(0, 4).join(", ")} calls out and writes storage without checking CALLER or ORIGIN.`,
+    });
+  }
+  if (swaps.length > 0) {
+    out.push({
+      rule: "ir-untrusted-vault-swap",
+      evidence: `Function ${swaps.slice(0, 4).join(", ")} swaps through caller-supplied vault addresses and moves tokens.`,
+    });
+  }
+  if (arbitrary.length > 0) {
+    out.push({
+      rule: "ir-unprotected-arbitrary-call",
+      evidence: `Function ${arbitrary.slice(0, 4).join(", ")} can CALL or DELEGATECALL a caller-supplied target without checking CALLER or ORIGIN.`,
+    });
+  }
+  return out;
+}
+
+export function cloneInitializerFindings(bytecode: string): BytecodeIrHit[] {
+  const hits = liftBytecode(bytecode).filter((fn) => CLONE_INIT_SELECTORS.has(fn.selector) && fn.sstore && !fn.callerAuth);
+  if (hits.length === 0) return [];
+  return [{
+    rule: "ir-unprotected-initializer",
+    evidence: `Clone initializer ${hits.slice(0, 4).map((fn) => `0x${fn.selector}`).join(", ")} writes storage and never compares CALLER or ORIGIN.`,
+  }];
+}

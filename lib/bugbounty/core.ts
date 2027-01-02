@@ -10,6 +10,9 @@
  * The unlocked CALL-then-store rule requires an ERC-20 CALL before the custody
  * write, a mapping hash or a nearby token selector, a bounded store count, and
  * no shared mutex.
+ * Bytecode IR, source semantics, and read-only eth_call checks sit on the same
+ * path. Proxy, clone, and diamond logic is resolved before those checks run.
+ * A Yes still requires a proven drain.
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -19,7 +22,10 @@ import { gunzipSync } from "node:zlib";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { contractInfo } from "evmole";
+import { bytecodeIrFindings, cloneInitializerFindings } from "@/lib/bugbounty/bytecode-ir";
 import { bytecodeSurfaceFindings } from "@/lib/bugbounty/bytecode-surface";
+import { executionFindings } from "@/lib/bugbounty/execute";
+import { sourceSemanticFindings } from "@/lib/bugbounty/semantics";
 import { normalizeAddress } from "@/lib/bugbounty/lists";
 import { joinSources, readFixture, sourceSignals } from "@/lib/bugbounty/phases";
 
@@ -378,6 +384,9 @@ export function bytecodeCoreFindings(bytecode: string, names: string[] = []): Co
   for (const hit of bytecodeSurfaceFindings(code)) {
     out.push(finding(hit.rule, hit.evidence));
   }
+  for (const hit of bytecodeIrFindings(code)) {
+    out.push(finding(hit.rule, hit.evidence));
+  }
   return out;
 }
 
@@ -437,6 +446,7 @@ export function analyzeCoreSource(source: string, label: string, slither = true)
   const recover = uncheckedEcrecover(source);
   const rows = [
     ...sourceCoreFindings(source),
+    ...sourceSemanticFindings(source).map((hit) => finding(hit.rule, hit.evidence)),
     ...(slither ? runSlitherCore(source, label) : []),
     ...(callback ? [callback] : []),
     ...(tokenCallback ? [tokenCallback] : []),
@@ -482,7 +492,17 @@ export function corePromotes(findings: CoreFinding[]): boolean {
     || row.rule === "erc4626-donated-empty"
     || row.rule === "erc4626-zero-share-deposit"
     || row.rule === "bytecode-unlocked-call-store"
-    || row.rule === "bytecode-guarded-origin-call-store",
+    || row.rule === "bytecode-guarded-origin-call-store"
+    || row.rule === "source-unprotected-initializer"
+    || row.rule === "source-unprotected-migrate"
+    || row.rule === "source-owner-callback-auth"
+    || row.rule === "source-untrusted-vault-swap"
+    || row.rule === "ir-unprotected-initializer"
+    || row.rule === "ir-unprotected-migrate"
+    || row.rule === "ir-untrusted-vault-swap"
+    || row.rule === "ir-unprotected-arbitrary-call"
+    || row.rule === "exec-open-initialize"
+    || row.rule === "exec-open-migrate",
   );
 }
 
@@ -969,7 +989,7 @@ export function decodeAddressArray(data: string): string[] {
 
 async function readDiamondFacets(address: string): Promise<string[]> {
   const raw = await rpcCall("eth_call", [{ to: address, data: "0x52ef6b2c" }, "latest"]);
-  return decodeAddressArray(raw).slice(0, 4);
+  return decodeAddressArray(raw).slice(0, 12);
 }
 
 async function analyzeLinkedCode(address: string, label: string): Promise<CoreFinding[]> {
@@ -1095,17 +1115,21 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
     const code = await runtimeBytecode(address);
     findings.push(...bytecodeCoreFindings(code, await selectorNames(code)));
     const clone = cloneImplementation(code);
+    let cloneCode = "";
     if (clone && clone !== address && clone !== implementation) {
       const cloneSource = await sourcifySource(clone);
       if (cloneSource.source) {
         findings.push(...analyzeCoreSource(cloneSource.source, "clone", Object.keys(cloneSource.files).length <= 1));
         if (Object.keys(cloneSource.files).length > 1) findings.push(...runSlitherTree(cloneSource.files, "clone"));
       }
-      const cloneCode = await runtimeBytecode(clone);
+      cloneCode = await runtimeBytecode(clone);
       if (!cloneCode || cloneCode === "0x") {
         findings.push(finding("proxy-implementation-missing", "The minimal proxy points at an address with no code."));
       } else {
         findings.push(...bytecodeCoreFindings(cloneCode, await selectorNames(cloneCode)));
+        for (const hit of cloneInitializerFindings(cloneCode)) {
+          findings.push(finding(hit.rule, hit.evidence));
+        }
         if (!cloneSource.source) {
           const decompiled = decompileBytecode(cloneCode);
           if (decompiled) findings.push(...analyzeDecompiledSource(decompiled, "clone-decompiled"));
@@ -1116,24 +1140,34 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
       const decompiled = decompileBytecode(code);
       if (decompiled) findings.push(...analyzeDecompiledSource(decompiled, "decompiled"));
     }
-    if (!implementation && await uninitializedOwner(address, code)) {
+    const implCode = implementation && implementation !== address ? await runtimeBytecode(implementation) : "";
+    const logicCode = (implCode && implCode !== "0x" ? implCode : "") || (cloneCode && cloneCode !== "0x" ? cloneCode : "");
+    if (!implementation && !clone && await uninitializedOwner(address, code)) {
       findings.push(finding("uninitialized-owner", "owner() is the zero address and initialize() is present."));
     }
-    const implCode = implementation && implementation !== address ? await runtimeBytecode(implementation) : "";
-    const vault = await erc4626Inflation(address, code, implCode);
+    if (clone && logicCode && await uninitializedOwner(address, logicCode)) {
+      findings.push(finding("uninitialized-owner", "The clone owner() is the zero address and initialize() is present."));
+    }
+    const vault = await erc4626Inflation(address, code, logicCode);
     if (vault) findings.push(vault);
     findings.push(...await openPrivilegeFindings(
       address,
       code,
       implementation && implementation !== address ? implementation : "",
-      implCode,
+      logicCode,
     ));
     if (implementation && implementation !== address && implCode && implCode !== "0x") {
       findings.push(...await openPrivilegeFindings(implementation, implCode, ""));
     }
-    findings.push(...await openSurfaceFindings(address, code, implCode));
+    findings.push(...await openSurfaceFindings(address, code, logicCode));
     if (implementation && implementation !== address && implCode && implCode !== "0x") {
       findings.push(...await openSurfaceFindings(implementation, implCode));
+    }
+    if (clone && logicCode && logicCode !== "0x") {
+      findings.push(...await openSurfaceFindings(clone, logicCode));
+    }
+    for (const hit of await executionFindings(address, code, logicCode)) {
+      findings.push(finding(hit.rule, hit.evidence));
     }
     const facets = await readDiamondFacets(address);
     for (const facet of facets) {
