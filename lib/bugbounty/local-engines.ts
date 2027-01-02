@@ -128,7 +128,8 @@ export function panoramixDrainFindings(text: string): CoreFinding[] {
   const out: CoreFinding[] = [];
   if (
     /address\s*\(\s*msg\.sender\s*\)\.transfer\s*\(\s*address\s*\(\s*this\s*\)\.balance\s*\)/.test(source)
-    || /msg\.sender\.transfer\s*\(\s*(address\s*\(\s*this\s*\)\.)?balance/.test(source)
+    || (/msg\.sender\.transfer\s*\(\s*(address\s*\(\s*this\s*\)\.)?balance/.test(source)
+      && !/call\s*\{\s*value\s*:\s*address\s*\(\s*this\s*\)\s*\.balance\s*\}/.test(source))
   ) {
     out.push(finding("unrestricted-balance-transfer", "Panoramix shows a caller can transfer the contract balance."));
   }
