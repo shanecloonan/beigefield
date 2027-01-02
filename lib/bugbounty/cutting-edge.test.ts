@@ -280,6 +280,21 @@ describe("bug bounty semantic and execution surfaces", () => {
     `);
     assert.equal(pln[0]?.rule, "source-dead-transfer-pair-burn");
     assert.deepEqual(guardedBurn, []);
+    const replay = sourceSemanticFindings(`
+      function claim(bytes memory _signature) external {
+        signatureClaimed[_signature] = true;
+        tokenClaimed[contractAddr][tokenId] = true;
+      }
+    `);
+    const checkedReplay = sourceSemanticFindings(`
+      function claim(bytes memory _signature) external {
+        require(!signatureClaimed[_signature]);
+        signatureClaimed[_signature] = true;
+        tokenClaimed[contractAddr][tokenId] = true;
+      }
+    `);
+    assert.equal(replay[0]?.rule, "source-signature-claim-replay");
+    assert.deepEqual(checkedReplay, []);
   });
 
   it("flags broken economic invariants and ignores healthy vault math", () => {

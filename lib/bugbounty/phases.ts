@@ -169,6 +169,40 @@ export function readFixture(fixture: "leaky" | "safe"): string {
 }
 
 /** Source notes Solhint does not reliably raise on these fixtures. */
+function unrestrictedBalanceTransfer(source: string): boolean {
+  const text = String(source || "");
+  const re = /function\s+[A-Za-z_][A-Za-z0-9_]*\s*\(/g;
+  let match: RegExpExecArray | null;
+  let sawFunction = false;
+  while ((match = re.exec(text))) {
+    const rest = text.slice(match.index);
+    const brace = rest.indexOf("{");
+    const semi = rest.indexOf(";");
+    if (brace < 0 || (semi >= 0 && semi < brace)) continue;
+    sawFunction = true;
+    const header = rest.slice(0, brace);
+    let depth = 0;
+    let end = brace;
+    for (let i = brace; i < rest.length; i += 1) {
+      if (rest[i] === "{") depth += 1;
+      if (rest[i] === "}") {
+        depth -= 1;
+        if (depth === 0) {
+          end = i;
+          break;
+        }
+      }
+    }
+    const body = rest.slice(brace, end + 1);
+    if (!/transfer\s*\(\s*address\s*\(\s*this\s*\)\s*\.balance\s*\)/.test(body)) continue;
+    if (/\bonlyOwner\b/.test(header)) continue;
+    if (/call\s*\{\s*value\s*:\s*address\s*\(\s*this\s*\)\s*\.balance\s*\}/.test(body)) continue;
+    return true;
+  }
+  if (sawFunction) return false;
+  return /transfer\s*\(\s*address\s*\(\s*this\s*\)\s*\.balance\s*\)/.test(text) && /msg\.sender/.test(text);
+}
+
 export function sourceSignals(source: string): PhaseFinding[] {
   const findings: PhaseFinding[] = [];
   if (/tx\.origin/.test(source)) {
@@ -187,7 +221,7 @@ export function sourceSignals(source: string): PhaseFinding[] {
       message: "Source can selfdestruct.",
     });
   }
-  if (/transfer\s*\(\s*address\s*\(\s*this\s*\)\s*\.balance\s*\)/.test(source) && /msg\.sender/.test(source)) {
+  if (unrestrictedBalanceTransfer(source)) {
     findings.push({
       phase: "source-signals",
       rule: "unrestricted-balance-transfer",

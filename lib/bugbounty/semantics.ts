@@ -21,7 +21,8 @@ export type SemanticHit = {
     | "source-untrusted-router-call"
     | "source-duplicate-staking-collect"
     | "source-reward-mint-before-update"
-    | "source-dead-transfer-pair-burn";
+    | "source-dead-transfer-pair-burn"
+    | "source-signature-claim-replay";
   evidence: string;
 };
 
@@ -247,6 +248,22 @@ export function sourceSemanticFindings(source: string): SemanticHit[] {
       rule: "source-dead-transfer-pair-burn",
       evidence: "A transfer to the dead address burns tokens out of the pair and syncs reserves, including when the transferred amount is zero.",
     });
+  }
+  for (const fn of functionBodies(text)) {
+    if (
+      /^claim$/i.test(fn.name)
+      && /signatureClaimed\s*\[\s*_signature\s*\]\s*=\s*true/.test(fn.body)
+      && /tokenClaimed\s*\[[^\]]+\]\s*\[[^\]]+\]\s*=\s*true/.test(fn.body)
+      && !/require\s*\(\s*!\s*signatureClaimed/.test(fn.body)
+      && !/require\s*\(\s*!\s*tokenClaimed/.test(fn.body)
+      && !/signatureClaimed\s*\[[^\]]+\]\s*==\s*false/.test(fn.body)
+      && !/tokenClaimed\s*\[[^\]]+\]\s*\[[^\]]+\]\s*==\s*false/.test(fn.body)
+    ) {
+      out.push({
+        rule: "source-signature-claim-replay",
+        evidence: "claim() records the signature and token as used, and never rejects a signature or token that was already claimed.",
+      });
+    }
   }
   const seen = new Set<string>();
   return out.filter((row) => {

@@ -523,6 +523,7 @@ export function corePromotes(findings: CoreFinding[]): boolean {
     || row.rule === "source-duplicate-staking-collect"
     || row.rule === "source-reward-mint-before-update"
     || row.rule === "source-dead-transfer-pair-burn"
+    || row.rule === "source-signature-claim-replay"
     || row.rule === "oracle-vault-share-feed"
     || row.rule === "exec-open-initialize"
     || row.rule === "exec-open-migrate"

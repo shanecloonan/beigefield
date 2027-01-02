@@ -19,6 +19,8 @@ describe("bug bounty phases", () => {
     const safe = sourceSignals(readFixture("safe"));
     assert.ok(leaky.some((row) => row.rule === "unrestricted-balance-transfer"));
     assert.equal(safe.some((row) => row.rule === "unrestricted-balance-transfer"), false);
+    assert.equal(sourceSignals("function withdraw() external onlyOwner { payable(msg.sender).transfer(address(this).balance); }").some((row) => row.rule === "unrestricted-balance-transfer"), false);
+    assert.equal(sourceSignals("function sell() external { target.call{value: address(this).balance}(data); msg.sender.transfer(address(this).balance); }").some((row) => row.rule === "unrestricted-balance-transfer"), false);
     assert.equal(runFixturePhases("leaky").findings.find((row) => row.rule === "unrestricted-balance-transfer")?.swc, "SWC-105");
     assert.equal(checksumAddress("0x1f98431c8ad98523631ae4a59f267346ea31f984"), "0x1F98431c8aD98523631AE4a59f267346ea31F984");
     assert.equal(selectorOf("transfer(address,uint256)"), "0xa9059cbb");
