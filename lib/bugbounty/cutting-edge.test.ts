@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { describe, it } from "node:test";
+import { bytecodeIrFindings, cloneInitializerFindings } from "./bytecode-ir";
+import { bytecodeCoreFindings, corePromotes } from "./core";
+import { emptyMarketFinding, shareAccountingFinding, unbackedAssetsFinding } from "./execute";
+import { sourceSemanticFindings } from "./semantics";
+
+function fixture(name: string): string {
+  return readFileSync(new URL(`./fixtures/bytecode/${name}.hex`, import.meta.url), "utf8").trim();
+}
+
+describe("bug bounty semantic and execution surfaces", () => {
+  it("recovers clone initializers, TempleDAO migrate, and Pickle vault swaps", () => {
+    assert.equal(cloneInitializerFindings(fixture("mph_impl")).some((row) => row.rule === "ir-unprotected-initializer"), true);
+    assert.equal(cloneInitializerFindings(fixture("daomaker_impl")).some((row) => row.rule === "ir-unprotected-initializer"), true);
+    assert.equal(bytecodeIrFindings(fixture("temple")).some((row) => row.rule === "ir-unprotected-migrate"), true);
+    assert.equal(bytecodeIrFindings(fixture("pickle")).some((row) => row.rule === "ir-untrusted-vault-swap"), true);
+    assert.equal(corePromotes(bytecodeCoreFindings(fixture("temple"))), true);
+    assert.equal(corePromotes(bytecodeCoreFindings(fixture("pickle"))), true);
+  });
+
+  it("reads unprotected source shapes without flagging the safe vault", () => {
+    const mph = sourceSemanticFindings(`
+      function init(address newOwner, string calldata tokenName, string calldata tokenSymbol) external {
+        _transferOwnership(newOwner);
+      }
+    `);
+    const temple = sourceSemanticFindings(`
+      function migrateStake(address oldStaking, uint256 amount) external {
+        StaxLPStaking(oldStaking).migrateWithdraw(msg.sender, amount);
+        _applyStake(msg.sender, amount);
+      }
+    `);
+    const visor = sourceSemanticFindings(`
+      function deposit(uint256 visrDeposit, address from, address to) external {
+        require(IVisor(from).owner() == msg.sender);
+        IVisor(from).delegatedTransferERC20(address(visr), address(this), visrDeposit);
+      }
+    `);
+    const pickle = sourceSemanticFindings(`
+      function swapExactJarForJar(address _fromJar, address _toJar, uint256 _fromJarAmount, uint256 _toJarMinAmount, address[] memory _targets, uint256[] memory _data) public {
+        address _fromJarToken = IJar(_fromJar).token();
+        IJar(_fromJar).withdraw(_fromJarAmount);
+      }
+    `);
+    const safe = sourceSemanticFindings(`
+      function withdraw(uint256 amount) external {
+        require(claim[msg.sender] >= amount, "exceeds deposit");
+        claim[msg.sender] -= amount;
+      }
+      function initialize(address owner_) external initializer {
+        _transferOwnership(owner_);
+      }
+      function init(bytes calldata data) public {
+        require(address(collateral) == address(0), "already initialized");
+        _transferOwnership(msg.sender);
+      }
+      function migrate() external {
+        token.transferFrom(msg.sender, address(this), 1);
+        balance[msg.sender] += 1;
+      }
+    `);
+    assert.equal(mph[0]?.rule, "source-unprotected-initializer");
+    assert.equal(temple[0]?.rule, "source-unprotected-migrate");
+    assert.equal(visor[0]?.rule, "source-owner-callback-auth");
+    assert.equal(pickle[0]?.rule, "source-untrusted-vault-swap");
+    assert.deepEqual(safe, []);
+  });
+
+  it("keeps known-safe controls quiet on the new bytecode IR rules", () => {
+    const controls = ["usdc", "usdc_impl", "safe", "oneinch", "ceth", "cdai", "cdai_impl", "weth", "dai", "link", "univ2", "univ3"];
+    for (const name of controls) {
+      assert.deepEqual(bytecodeIrFindings(fixture(name)), [], name);
+    }
+    assert.deepEqual(bytecodeIrFindings(fixture("uwu_impl")), []);
+    assert.deepEqual(cloneInitializerFindings(fixture("univ2")), []);
+  });
+
+  it("flags broken economic invariants and ignores healthy vault math", () => {
+    assert.equal(emptyMarketFinding({ supply: 0n, cash: 5n })?.rule, "econ-empty-market-cash");
+    assert.equal(emptyMarketFinding({ supply: 10n, cash: 5n }), null);
+    assert.equal(shareAccountingFinding({ supply: 10n, assets: 100n, converted: 100n }), null);
+    assert.equal(shareAccountingFinding({ supply: 10n, assets: 100n, converted: 130n })?.rule, "econ-share-accounting-gap");
+    assert.equal(unbackedAssetsFinding({ assets: 100n, balance: 100n }), null);
+    assert.equal(unbackedAssetsFinding({ assets: 100n, balance: 10n })?.rule, "econ-unbacked-assets");
+    assert.equal(corePromotes([{
+      engine: "bugbounty-core",
+      kind: "core-surface",
+      rule: "exec-open-initialize",
+      label: "Bug Bounty Potential",
+      evidence: "init",
+    }]), true);
+    assert.equal(corePromotes([{
+      engine: "bugbounty-core",
+      kind: "core-surface",
+      rule: "econ-unbacked-assets",
+      label: "Bug Bounty Potential",
+      evidence: "gap",
+    }]), false);
+  });
+});

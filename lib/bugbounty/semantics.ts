@@ -1,0 +1,112 @@
+/**
+ * Source-level semantic checks for /bugbounty.
+ * These look at authorization and custody shape. They do not compile or
+ * execute the contract, and they do not replace Slither.
+ */
+
+export type SemanticHit = {
+  rule:
+    | "source-unprotected-initializer"
+    | "source-unprotected-migrate"
+    | "source-owner-callback-auth"
+    | "source-untrusted-vault-swap";
+  evidence: string;
+};
+
+function functionBodies(source: string): { name: string; header: string; body: string }[] {
+  const out: { name: string; header: string; body: string }[] = [];
+  const re = /function\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(source))) {
+    const name = match[1] || "";
+    const rest = source.slice(match.index);
+    const brace = rest.indexOf("{");
+    const semi = rest.indexOf(";");
+    if (brace < 0 || (semi >= 0 && semi < brace)) continue;
+    const header = rest.slice(0, brace);
+    let depth = 0;
+    let end = brace;
+    for (let i = brace; i < rest.length; i += 1) {
+      const ch = rest[i];
+      if (ch === "{") depth += 1;
+      if (ch === "}") {
+        depth -= 1;
+        if (depth === 0) {
+          end = i;
+          break;
+        }
+      }
+    }
+    out.push({ name, header, body: rest.slice(brace, end + 1) });
+  }
+  return out;
+}
+
+function guarded(header: string, body: string): boolean {
+  const text = `${header}\n${body}`;
+  return /\bonlyOwner\b/.test(text)
+    || /\bonlyRole\b/.test(text)
+    || /\binitializer\b/.test(header)
+    || /require\s*\([^;]*(msg\.sender|_msgSender\(\)|tx\.origin)/.test(body)
+    || /(msg\.sender|_msgSender\(\)|tx\.origin)\s*==/.test(body)
+    || /==\s*(msg\.sender|_msgSender\(\)|tx\.origin)/.test(body);
+}
+
+export function sourceSemanticFindings(source: string): SemanticHit[] {
+  const text = String(source || "");
+  if (!text.trim()) return [];
+  const out: SemanticHit[] = [];
+  for (const fn of functionBodies(text)) {
+    if (
+      /^(init|initialize)$/i.test(fn.name)
+      && !guarded(fn.header, fn.body)
+      && !/already initialized|initializer|initialized/.test(fn.body)
+      && /(owner|_owner|transferOwnership|_transferOwnership)/.test(fn.body)
+    ) {
+      out.push({
+        rule: "source-unprotected-initializer",
+        evidence: `${fn.name}() sets ownership and does not check the caller.`,
+      });
+    }
+    if (
+      /^migrate/i.test(fn.name)
+      && !guarded(fn.header, fn.body)
+      && !/transferFrom\s*\(\s*msg\.sender/.test(fn.body)
+      && /\.\w+\s*\(/.test(fn.body)
+      && /(stake|balance|withdraw)/i.test(fn.body)
+    ) {
+      out.push({
+        rule: "source-unprotected-migrate",
+        evidence: `${fn.name}() moves stake or balances and does not check the caller.`,
+      });
+    }
+    if (
+      /\.owner\s*\(\s*\)/.test(fn.body)
+      && /msg\.sender/.test(fn.body)
+      && /(transferFrom|delegatedTransfer|safeTransfer)/.test(fn.body)
+      && /(deposit|withdraw|mint|burn)/i.test(fn.name)
+    ) {
+      out.push({
+        rule: "source-owner-callback-auth",
+        evidence: `${fn.name}() trusts an external owner() callback before moving tokens.`,
+      });
+    }
+    if (
+      /swapExactJarForJar/.test(fn.name)
+      && /IJar\s*\(\s*_fromJar\s*\)/.test(fn.body)
+      && !/jars\s*\[/.test(fn.body)
+    ) {
+      out.push({
+        rule: "source-untrusted-vault-swap",
+        evidence: `${fn.name}() withdraws from a caller-supplied jar without checking the jars mapping.`,
+      });
+    }
+  }
+  const seen = new Set<string>();
+  return out.filter((row) => {
+    const key = `${row.rule}:${row.evidence}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
