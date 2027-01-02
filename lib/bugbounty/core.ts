@@ -502,6 +502,7 @@ export function corePromotes(findings: CoreFinding[]): boolean {
     || row.rule === "source-untrusted-vault-swap"
     || row.rule === "source-untrusted-external-call"
     || row.rule === "source-unprotected-reinitialize"
+    || row.rule === "source-untrusted-solver-callback"
     || row.rule === "ir-unprotected-initializer"
     || row.rule === "ir-unprotected-migrate"
     || row.rule === "ir-untrusted-vault-swap"

@@ -72,6 +72,11 @@ describe("bug bounty semantic and execution surfaces", () => {
         require(success);
       }
     `);
+    const etherfi = sourceSemanticFindings(`
+      function solve(address solver) external nonReentrant {
+        IAtomicSolver(solver).finishSolve(runData, msg.sender, offer, want, assetsToOffer, assetsForWant);
+      }
+    `);
     const mure = sourceSemanticFindings(`
       function reinitialize(address signer) external reinitializer(2) {
         $.signer = signer;
@@ -107,6 +112,7 @@ describe("bug bounty semantic and execution surfaces", () => {
     assert.equal(cow[0]?.rule, "source-untrusted-external-call");
     assert.equal(swapper[0]?.rule, "source-untrusted-external-call");
     assert.equal(revertUtils[0]?.rule, "source-untrusted-external-call");
+    assert.equal(etherfi[0]?.rule, "source-untrusted-solver-callback");
     assert.equal(mure[0]?.rule, "source-unprotected-reinitialize");
     assert.equal(dep[0]?.rule, "source-unprotected-initializer");
     assert.deepEqual(safe, []);

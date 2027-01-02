@@ -11,7 +11,8 @@ export type SemanticHit = {
     | "source-owner-callback-auth"
     | "source-untrusted-vault-swap"
     | "source-untrusted-external-call"
-    | "source-unprotected-reinitialize";
+    | "source-unprotected-reinitialize"
+    | "source-untrusted-solver-callback";
   evidence: string;
 };
 
@@ -116,6 +117,12 @@ export function sourceSemanticFindings(source: string): SemanticHit[] {
       out.push({
         rule: "source-untrusted-external-call",
         evidence: `${fn.name}() calls a caller-supplied target and does not check the caller.`,
+      });
+    }
+    if (/IAtomicSolver\s*\(\s*solver\s*\)\s*\.\s*finishSolve\s*\(/.test(fn.body)) {
+      out.push({
+        rule: "source-untrusted-solver-callback",
+        evidence: `${fn.name}() calls finishSolve on a caller-supplied solver.`,
       });
     }
     if (
