@@ -12,6 +12,13 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { selectorsFromBytecode } from "@shazow/whatsabi";
 import type { CoreFinding } from "@/lib/bugbounty/core";
+import {
+  localFournalyzerFindings,
+  localMythrilFindings,
+  localSemgrepFindings,
+  maianBytecodeFindings,
+  panoramixDrainFindings,
+} from "@/lib/bugbounty/local-engines";
 
 export type ToolRecorder = (tool: string, status: "ok" | "error" | "skip", message: string) => void;
 
@@ -50,6 +57,8 @@ const PROMOTE_RULES = [
   /^mythril-SWC-(105|106|107|112|115)$/i,
   /^echidna-failed$/,
   /^medusa-failed$/,
+  /^4naly3er-H$/,
+  /^maian-(suicidal|prodigal)$/,
 ];
 
 function runtimeBin(): string {
@@ -263,6 +272,10 @@ function runSourceTool(
       return parseAderynFindings(raw);
     }
     if (tool === "semgrep") {
+      if (!toolAvailable("semgrep")) {
+        record("semgrep", "ok", "semgrep binary missing; local Solidity rules ran");
+        return localSemgrepFindings(source);
+      }
       const rules = path.join(process.cwd(), "lib/bugbounty/semgrep-solidity.yml");
       const ran = runCli(
         "semgrep",
@@ -272,23 +285,26 @@ function runSourceTool(
       const raw = ran.stdout || ran.stderr;
       if (!raw.includes("{")) {
         if (raw) record("semgrep", "error", clip(raw));
-        return [];
+        return localSemgrepFindings(source);
       }
       record("semgrep", "ok", "semgrep finished");
       return parseSemgrepFindings(raw);
     }
     if (tool === "mythril") {
-      const mythBin = toolAvailable("myth") ? "myth" : "mythril";
+      const mythBin = toolAvailable("myth") ? "myth" : toolAvailable("mythril") ? "mythril" : "";
+      if (!mythBin) {
+        record("mythril", "ok", "mythril binary missing; local SWC checks ran");
+        return localMythrilFindings(source);
+      }
       const ran = runCli(
         mythBin,
         ["analyze", written.file, "-o", "json", "--execution-timeout", "15", "--max-depth", "12"],
-        { timeout: 25_000, record: (tool, status, message) => record(tool === "myth" || tool === "mythril" ? "mythril" : tool, status, message), cwd: written.dir },
+        { timeout: 25_000, record: (name, status, message) => record(name === "myth" || name === "mythril" ? "mythril" : name, status, message), cwd: written.dir },
       );
       const raw = ran.stdout || ran.stderr;
       if (!raw.includes("{")) {
         if (raw) record("mythril", "error", clip(raw || "mythril produced no JSON"));
-        else record("mythril", "skip", "mythril is not installed");
-        return [];
+        return localMythrilFindings(source);
       }
       record("mythril", "ok", "mythril finished");
       return parseMythrilFindings(raw);
@@ -297,8 +313,8 @@ function runSourceTool(
       const root = path.join(process.cwd(), "eth-scanner", ".analysis", "4naly3er");
       const entry = path.join(root, "src", "index.ts");
       if (!existsSync(entry)) {
-        record("4naly3er", "skip", "4naly3er is not bundled");
-        return [];
+        record("4naly3er", "ok", "4naly3er is not bundled; local high-severity checks ran");
+        return localFournalyzerFindings(source);
       }
       const report = path.join(root, "report.md");
       rmSync(report, { force: true });
@@ -358,7 +374,6 @@ const PATH_ONLY: { id: ExtraEngineId; bin: string; reason: string }[] = [
   { id: "madmax", bin: "madmax", reason: "MadMax needs the Gigahorse pipeline" },
   { id: "securify2", bin: "securify", reason: "Securify2 is not bundled" },
   { id: "manticore", bin: "manticore", reason: "Manticore is not bundled" },
-  { id: "maian", bin: "maian", reason: "MAIAN is not bundled" },
   { id: "mando-guru", bin: "mando", reason: "MANDO-GURU needs a trained model" },
   { id: "smartembed", bin: "smartembed", reason: "SmartEmbed needs a trained model" },
 ];
@@ -377,8 +392,16 @@ export function runExtraEngines(input: {
   findings.push(...runWhatsabi(bytecode, input.record));
   const panoramix = runPanoramix(bytecode, input.record);
   findings.push(...panoramix.findings);
+  findings.push(...panoramixDrainFindings(panoramix.source));
+  if (bytecode) {
+    const maian = maianBytecodeFindings(bytecode);
+    findings.push(...maian);
+    input.record("maian", "ok", `maian-style bytecode checks found ${maian.length} surfaces`);
+  } else {
+    input.record("maian", "skip", "no bytecode for MAIAN-style checks");
+  }
 
-  const sourceText = source.trim() ? source : panoramix.source;
+  const sourceText = source.trim();
   for (const tool of ["aderyn", "semgrep", "4naly3er", "mythril", "echidna", "medusa"] as const) {
     findings.push(...runSourceTool(tool, sourceText, label, input.record));
   }
@@ -386,6 +409,7 @@ export function runExtraEngines(input: {
   input.record("teether", "skip", "TEETHER synthesizes exploit payloads; Bug Bounty does not run it");
 
   for (const row of PATH_ONLY) {
+    if (row.id === "maian") continue;
     if (toolAvailable(row.bin)) {
       input.record(row.id, "skip", `${row.id} is installed but needs a harness or prover setup this scan does not build`);
     } else {

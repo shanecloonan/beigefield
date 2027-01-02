@@ -12,6 +12,7 @@ import {
   parseSemgrepFindings,
   runExtraEngines,
 } from "./extra-engines";
+import { localSemgrepFindings, maianBytecodeFindings, panoramixDrainFindings } from "./local-engines";
 
 describe("bug bounty extra engines", () => {
   it("parses analyzer output and only promotes drain-class rules", () => {
@@ -31,7 +32,11 @@ describe("bug bounty extra engines", () => {
     assert.equal(extraEnginePromotes("mythril-SWC-107"), true);
     assert.equal(extraEnginePromotes("whatsabi-selectors"), false);
     assert.equal(extraEnginePromotes("panoramix-decompiled"), false);
-    assert.equal(extraEnginePromotes("4naly3er-H"), false);
+    assert.equal(extraEnginePromotes("4naly3er-H"), true);
+    assert.equal(localSemgrepFindings("contract C { function f() external { require(tx.origin == msg.sender); } }").some((row) => row.rule === "semgrep-bugbounty-tx-origin"), true);
+    assert.equal(panoramixDrainFindings("def leak():\n    address(msg.sender).transfer(address(this).balance)").some((row) => row.rule === "unrestricted-balance-transfer"), true);
+    const weth = readFileSync(path.join(process.cwd(), "lib/bugbounty/fixtures/bytecode/weth.hex"), "utf8").trim();
+    assert.equal(maianBytecodeFindings(weth).some((row) => row.rule === "maian-suicidal"), false);
   });
 
   it("records every extra engine and recovers WETH selectors with WhatsABI", () => {
