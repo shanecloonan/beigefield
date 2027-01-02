@@ -44,6 +44,24 @@ describe("bug bounty semantic and execution surfaces", () => {
         IJar(_fromJar).withdraw(_fromJarAmount);
       }
     `);
+    const lifi = sourceSemanticFindings(`
+      function swap(SwapData calldata swapData) internal {
+        (bool success,) = swapData.callTo.call{value: swapData.callValue}(swapData.callData);
+        require(success);
+      }
+    `);
+    const cow = sourceSemanticFindings(`
+      function envelope(Data[] calldata interactions) public payable {
+        for (uint256 i = 0; i < interactions.length; i++) {
+          interaction.target.call{value: interaction.value}(interaction.callData);
+        }
+      }
+    `);
+    const dep = sourceSemanticFindings(`
+      function initialize(address underlying_) public {
+        admin = payable(msg.sender);
+      }
+    `);
     const safe = sourceSemanticFindings(`
       function withdraw(uint256 amount) external {
         require(claim[msg.sender] >= amount, "exceeds deposit");
@@ -65,6 +83,9 @@ describe("bug bounty semantic and execution surfaces", () => {
     assert.equal(temple[0]?.rule, "source-unprotected-migrate");
     assert.equal(visor[0]?.rule, "source-owner-callback-auth");
     assert.equal(pickle[0]?.rule, "source-untrusted-vault-swap");
+    assert.equal(lifi[0]?.rule, "source-untrusted-external-call");
+    assert.equal(cow[0]?.rule, "source-untrusted-external-call");
+    assert.equal(dep[0]?.rule, "source-unprotected-initializer");
     assert.deepEqual(safe, []);
   });
 

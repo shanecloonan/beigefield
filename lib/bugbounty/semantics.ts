@@ -9,7 +9,8 @@ export type SemanticHit = {
     | "source-unprotected-initializer"
     | "source-unprotected-migrate"
     | "source-owner-callback-auth"
-    | "source-untrusted-vault-swap";
+    | "source-untrusted-vault-swap"
+    | "source-untrusted-external-call";
   evidence: string;
 };
 
@@ -61,7 +62,8 @@ export function sourceSemanticFindings(source: string): SemanticHit[] {
       /^(init|initialize)$/i.test(fn.name)
       && !guarded(fn.header, fn.body)
       && !/already initialized|initializer|initialized/.test(fn.body)
-      && /(owner|_owner|transferOwnership|_transferOwnership)/.test(fn.body)
+      && /(owner|_owner|admin|transferOwnership|_transferOwnership)/.test(fn.body)
+      && /(=\s*(payable\s*\(\s*)?msg\.sender|transferOwnership|_transferOwnership|_owner\s*=)/.test(fn.body)
     ) {
       out.push({
         rule: "source-unprotected-initializer",
@@ -89,6 +91,15 @@ export function sourceSemanticFindings(source: string): SemanticHit[] {
       out.push({
         rule: "source-owner-callback-auth",
         evidence: `${fn.name}() trusts an external owner() callback before moving tokens.`,
+      });
+    }
+    if (
+      !guarded(fn.header, fn.body)
+      && (/\bcallTo\s*\.\s*call\s*(\{|\()/.test(fn.body) || /interaction\.target\.call\s*\{/.test(fn.body))
+    ) {
+      out.push({
+        rule: "source-untrusted-external-call",
+        evidence: `${fn.name}() calls a caller-supplied target and does not check the caller.`,
       });
     }
     if (

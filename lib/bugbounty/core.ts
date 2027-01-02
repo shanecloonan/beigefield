@@ -500,6 +500,7 @@ export function corePromotes(findings: CoreFinding[]): boolean {
     || row.rule === "source-unprotected-migrate"
     || row.rule === "source-owner-callback-auth"
     || row.rule === "source-untrusted-vault-swap"
+    || row.rule === "source-untrusted-external-call"
     || row.rule === "ir-unprotected-initializer"
     || row.rule === "ir-unprotected-migrate"
     || row.rule === "ir-untrusted-vault-swap"
