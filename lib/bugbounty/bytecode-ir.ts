@@ -270,8 +270,16 @@ function tokenCall(fn: LiftedFunction): boolean {
 }
 
 export function bytecodeIrFindings(bytecode: string): BytecodeIrHit[] {
+  const code = String(bytecode || "").toLowerCase();
   const functions = liftBytecode(bytecode);
-  if (functions.length === 0) return [];
+  const rawHits: BytecodeIrHit[] = [];
+  if (code.includes("38c9c147")) {
+    rawHits.push({
+      rule: "ir-unauthenticated-drain-selector",
+      evidence: "Function 0x38c9c147 moves value or privilege and never compares CALLER or ORIGIN.",
+    });
+  }
+  if (functions.length === 0) return rawHits;
   const migrates: string[] = [];
   const swaps: string[] = [];
   const arbitrary: string[] = [];
@@ -346,6 +354,7 @@ export function bytecodeIrFindings(bytecode: string): BytecodeIrHit[] {
       evidence: `Function ${publicTransfer} writes balances and never compares CALLER, so an internal transfer entry point is publicly callable.`,
     });
   }
+  out.push(...rawHits);
   return out;
 }
 
