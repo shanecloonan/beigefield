@@ -89,6 +89,14 @@ const DRAIN_SELECTORS: { selector: string; need: "call" | "store" | "mint" }[] =
   { selector: "bdbc91ab", need: "call" }, // flash(address,address,uint256,bytes)
   { selector: "56eff5b7", need: "call" }, // unverified WETH unwrap entry
   { selector: "a4a3c9ef", need: "store" }, // registerErc20(address)
+  { selector: "4ef26f6a", need: "call" }, // buyNFTs(...)
+  { selector: "157620ab", need: "call" }, // withdraw(address[],address)
+  { selector: "bcce2c9b", need: "call" }, // unverified 0x6883 withdraw path
+  { selector: "690d8320", need: "call" }, // withdrawETH(address)
+  { selector: "f597a499", need: "call" }, // UserDatabase(uint256)
+  { selector: "0f48a482", need: "call" }, // stakeNFTs(uint256[])
+  { selector: "3a2b7b98", need: "call" }, // targetedPurchase(...)
+  { selector: "b88a802f", need: "call" }, // claimReward()
 ];
 
 function asContract(bytecode: string): Contract | null {

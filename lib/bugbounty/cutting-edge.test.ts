@@ -22,7 +22,7 @@ describe("bug bounty semantic and execution surfaces", () => {
     assert.equal(bytecodeIrFindings(fixture("inumi")).some((row) => row.rule === "ir-unprotected-privileged-setter"), true);
     assert.equal(bytecodeIrFindings(fixture("soulmate")).some((row) => row.rule === "ir-unprotected-privileged-setter"), true);
     assert.equal(corePromotes(bytecodeCoreFindings(fixture("noon"))), true);
-    for (const name of ["usdtstake", "depusdt_impl", "rubixi", "filx_impl", "uerii", "yodl", "unibot", "rubic", "seneca_impl", "gfox", "eggx", "depay", "unv16d0", "pyramid", "peapods", "a89f", "reddio_facet"]) {
+    for (const name of ["usdtstake", "depusdt_impl", "rubixi", "filx_impl", "uerii", "yodl", "unibot", "rubic", "seneca_impl", "gfox", "eggx", "depay", "unv16d0", "pyramid", "peapods", "a89f", "reddio_facet", "jay", "unv6883", "doubler", "rugged"]) {
       assert.equal(bytecodeIrFindings(fixture(name)).some((row) => row.rule === "ir-unauthenticated-drain-selector"), true, name);
     }
   });
