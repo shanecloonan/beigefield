@@ -15,7 +15,8 @@ export type BytecodeIrHit = {
     | "ir-untrusted-vault-swap"
     | "ir-unprotected-arbitrary-call"
     | "ir-public-internal-transfer"
-    | "ir-unprotected-privileged-setter";
+    | "ir-unprotected-privileged-setter"
+    | "ir-unauthenticated-drain-selector";
   evidence: string;
 };
 
@@ -70,6 +71,19 @@ const PRIVILEGED_SETTERS = new Set([
   "9050a5f1", // remOwner(address)
   "e5c6b646", // setAddressUSDT(address)
 ]);
+const DRAIN_SELECTORS: { selector: string; need: "call" | "store" | "mint" }[] = [
+  { selector: "9ce25b6d", need: "call" }, // tokenAllowAll(address,address)
+  { selector: "da3e3397", need: "call" }, // approveToken(address,address,uint256)
+  { selector: "67f809e9", need: "store" }, // DynamicPyramid()
+  { selector: "a4a2a9f6", need: "store" }, // init(address,uint256,uint256)
+  { selector: "1249c58b", need: "mint" }, // mint()
+  { selector: "df01a8c6", need: "call" }, // transferFee(...)
+  { selector: "b2bd16ab", need: "call" }, // UniBot router swap
+  { selector: "0b6b2d42", need: "call" }, // routerCallNative(...)
+  { selector: "568d8cd9", need: "call" }, // performOperations(...)
+  { selector: "92d0d153", need: "call" }, // t()
+  { selector: "1b365701", need: "call" }, // check(uint256[])
+];
 
 function asContract(bytecode: string): Contract | null {
   try {
@@ -249,6 +263,7 @@ export function bytecodeIrFindings(bytecode: string): BytecodeIrHit[] {
   const arbitrary: string[] = [];
   let publicTransfer = "";
   const setters: string[] = [];
+  const drains: string[] = [];
   for (const fn of functions) {
     const selector = `0x${fn.selector}`;
     if (MIGRATE_SELECTORS.has(fn.selector) && fn.sstore && (fn.call || fn.staticcall) && !fn.callerAuth) {
@@ -269,6 +284,15 @@ export function bytecodeIrFindings(bytecode: string): BytecodeIrHit[] {
     }
     if (PRIVILEGED_SETTERS.has(fn.selector) && fn.sstore && !fn.callerAuth) {
       setters.push(selector);
+    }
+    const drain = DRAIN_SELECTORS.find((row) => row.selector === fn.selector);
+    if (drain && !fn.callerAuth) {
+      const matched = drain.need === "call"
+        ? fn.call || fn.delegatecall
+        : drain.need === "store"
+          ? fn.sstore
+          : fn.sstore && !fn.call;
+      if (matched) drains.push(selector);
     }
   }
   const out: BytecodeIrHit[] = [];
@@ -294,6 +318,12 @@ export function bytecodeIrFindings(bytecode: string): BytecodeIrHit[] {
     out.push({
       rule: "ir-unprotected-privileged-setter",
       evidence: `Privileged setter ${setters.slice(0, 4).join(", ")} writes storage and never compares CALLER or ORIGIN.`,
+    });
+  }
+  if (drains.length > 0) {
+    out.push({
+      rule: "ir-unauthenticated-drain-selector",
+      evidence: `Function ${drains.slice(0, 4).join(", ")} moves value or privilege and never compares CALLER or ORIGIN.`,
     });
   }
   if (publicTransfer) {

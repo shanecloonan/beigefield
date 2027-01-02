@@ -22,6 +22,9 @@ describe("bug bounty semantic and execution surfaces", () => {
     assert.equal(bytecodeIrFindings(fixture("inumi")).some((row) => row.rule === "ir-unprotected-privileged-setter"), true);
     assert.equal(bytecodeIrFindings(fixture("soulmate")).some((row) => row.rule === "ir-unprotected-privileged-setter"), true);
     assert.equal(corePromotes(bytecodeCoreFindings(fixture("noon"))), true);
+    for (const name of ["usdtstake", "depusdt_impl", "rubixi", "filx_impl", "uerii", "yodl", "unibot", "rubic", "seneca_impl", "gfox", "eggx"]) {
+      assert.equal(bytecodeIrFindings(fixture(name)).some((row) => row.rule === "ir-unauthenticated-drain-selector"), true, name);
+    }
   });
 
   it("reads unprotected source shapes without flagging the safe vault", () => {
@@ -79,6 +82,23 @@ describe("bug bounty semantic and execution surfaces", () => {
         IAtomicSolver(solver).finishSolve(runData, msg.sender, offer, want, assetsToOffer, assetsForWant);
       }
     `);
+    const yodl = sourceSemanticFindings(`
+      function transferFee(uint256 amount, uint256 feeBps, address token, address from, address to) public returns (uint256) {
+        TransferHelper.safeTransferFrom(token, from, to, fee);
+      }
+    `);
+    const uerii = sourceSemanticFindings(`
+      function mint() public returns (bool) {
+        _mint(msg.sender, 100000000000000000);
+        return true;
+      }
+    `);
+    const filx = sourceSemanticFindings(`
+      function init(IERC20 initToken, uint256 initPeriods, uint256 initInterval) public {
+        token = initToken;
+        owner = _msgSender();
+      }
+    `);
     const mure = sourceSemanticFindings(`
       function reinitialize(address signer) external reinitializer(2) {
         $.signer = signer;
@@ -117,6 +137,9 @@ describe("bug bounty semantic and execution surfaces", () => {
     assert.equal(etherfi[0]?.rule, "source-untrusted-solver-callback");
     assert.equal(mure[0]?.rule, "source-unprotected-reinitialize");
     assert.equal(dep[0]?.rule, "source-unprotected-initializer");
+    assert.equal(yodl[0]?.rule, "source-unauthenticated-drain");
+    assert.equal(uerii[0]?.rule, "source-unauthenticated-drain");
+    assert.equal(filx[0]?.rule, "source-unprotected-initializer");
     assert.deepEqual(safe, []);
   });
 

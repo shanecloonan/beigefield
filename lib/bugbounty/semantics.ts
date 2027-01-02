@@ -12,7 +12,8 @@ export type SemanticHit = {
     | "source-untrusted-vault-swap"
     | "source-untrusted-external-call"
     | "source-unprotected-reinitialize"
-    | "source-untrusted-solver-callback";
+    | "source-untrusted-solver-callback"
+    | "source-unauthenticated-drain";
   evidence: string;
 };
 
@@ -65,7 +66,7 @@ export function sourceSemanticFindings(source: string): SemanticHit[] {
       && !guarded(fn.header, fn.body)
       && !/already initialized|initializer|initialized/.test(fn.body)
       && /(owner|_owner|admin|transferOwnership|_transferOwnership)/.test(fn.body)
-      && /(=\s*(payable\s*\(\s*)?msg\.sender|transferOwnership|_transferOwnership|_owner\s*=)/.test(fn.body)
+      && /(=\s*(payable\s*\(\s*)?(msg\.sender|_msgSender\(\))|transferOwnership|_transferOwnership|_owner\s*=)/.test(fn.body)
     ) {
       out.push({
         rule: "source-unprotected-initializer",
@@ -133,6 +134,22 @@ export function sourceSemanticFindings(source: string): SemanticHit[] {
       out.push({
         rule: "source-untrusted-vault-swap",
         evidence: `${fn.name}() withdraws from a caller-supplied jar without checking the jars mapping.`,
+      });
+    }
+    if (
+      !guarded(fn.header, fn.body)
+      && (
+        (/^tokenAllowAll$/i.test(fn.name) && /safeApprove\s*\(/.test(fn.body))
+        || (/^approveToken$/i.test(fn.name) && /safeApprove\s*\(/.test(fn.body))
+        || (/^mint$/i.test(fn.name) && /_mint\s*\(\s*msg\.sender/.test(fn.body) && !/\b(address|uint256)\b/.test(fn.header))
+        || (/^transferFee$/i.test(fn.name) && /safeTransferFrom\s*\([^)]*\bfrom\b/.test(fn.body) && !/from\s*==\s*msg\.sender|msg\.sender\s*==\s*from/.test(fn.body))
+        || (/^performOperations$/i.test(fn.name) && /OPERATION_CALL/.test(fn.body) && /_call\s*\(/.test(fn.body))
+        || (/^routerCallNative$/i.test(fn.name) && /functionCallWithValue\s*\(\s*_params\.router\s*,\s*_data/.test(fn.body))
+      )
+    ) {
+      out.push({
+        rule: "source-unauthenticated-drain",
+        evidence: `${fn.name}() lets the caller move tokens or trigger an external call without checking the caller.`,
       });
     }
   }
