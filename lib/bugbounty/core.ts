@@ -498,7 +498,6 @@ export function corePromotes(findings: CoreFinding[]): boolean {
     || row.rule === "erc4626-donated-empty"
     || row.rule === "erc4626-zero-share-deposit"
     || row.rule === "bytecode-unlocked-call-store"
-    || row.rule === "bytecode-guarded-origin-call-store"
     || row.rule === "source-unprotected-initializer"
     || row.rule === "source-unprotected-migrate"
     || row.rule === "source-owner-callback-auth"

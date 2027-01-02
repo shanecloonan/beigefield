@@ -337,6 +337,6 @@ describe("bug bounty core rescoring", () => {
       rule: "bytecode-guarded-origin-call-store",
       label: "Bug Bounty Potential",
       evidence: "guarded origin call then store",
-    }]), true);
+    }]), false);
   });
 });
