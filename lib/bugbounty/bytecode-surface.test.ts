@@ -32,13 +32,13 @@ describe("bug bounty bytecode surface", () => {
     }
   });
 
-  it("promotes the Rari Capital ETH pool from a guarded ORIGIN CALL-then-store path", () => {
+  it("records the Rari guarded ORIGIN CALL-then-store path without promoting on bytecode alone", () => {
     const hits = bytecodeSurfaceFindings(fixture("rari"));
     assert.equal(hits.some((row) => row.rule === "bytecode-guarded-origin-call-store"), true);
     assert.match(hits.find((row) => row.rule === "bytecode-guarded-origin-call-store")?.evidence || "", /0x2118c75c|0xd29a0025/);
     const findings = bytecodeCoreFindings(fixture("rari"));
     assert.equal(findings.some((row) => row.rule === "bytecode-guarded-origin-call-store"), true);
-    assert.equal(corePromotes(findings), true);
+    assert.equal(corePromotes(findings), false);
   });
 
   it("does not raise the known-safe controls", () => {
