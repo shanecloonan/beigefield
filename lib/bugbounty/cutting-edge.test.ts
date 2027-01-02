@@ -19,6 +19,8 @@ describe("bug bounty semantic and execution surfaces", () => {
     assert.equal(corePromotes(bytecodeCoreFindings(fixture("temple"))), true);
     assert.equal(corePromotes(bytecodeCoreFindings(fixture("pickle"))), true);
     assert.equal(bytecodeIrFindings(fixture("noon")).some((row) => row.rule === "ir-public-internal-transfer"), true);
+    assert.equal(bytecodeIrFindings(fixture("inumi")).some((row) => row.rule === "ir-unprotected-privileged-setter"), true);
+    assert.equal(bytecodeIrFindings(fixture("soulmate")).some((row) => row.rule === "ir-unprotected-privileged-setter"), true);
     assert.equal(corePromotes(bytecodeCoreFindings(fixture("noon"))), true);
   });
 

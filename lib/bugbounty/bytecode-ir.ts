@@ -14,7 +14,8 @@ export type BytecodeIrHit = {
     | "ir-unprotected-migrate"
     | "ir-untrusted-vault-swap"
     | "ir-unprotected-arbitrary-call"
-    | "ir-public-internal-transfer";
+    | "ir-public-internal-transfer"
+    | "ir-unprotected-privileged-setter";
   evidence: string;
 };
 
@@ -57,6 +58,18 @@ const ARBITRARY_CALL_SELECTORS = new Set([
 ]);
 
 const TOKEN_SELECTORS = ["a9059cbb", "23b872dd"];
+const PRIVILEGED_SETTERS = new Set([
+  "1f53ac02", // setDevWallet(address)
+  "27a14fc2", // setMaxWalletAmount(uint256)
+  "5d098b38", // setMarketingWallet(address)
+  "74010ece", // setMaxTxnAmount(uint256)
+  "afa4f3b2", // setSwapTokensAtAmount(uint256)
+  "1d571c6b", // setOneUserBalance(...)
+  "6c993354", // setUserBalance(...)
+  "7065cb48", // addOwner(address)
+  "9050a5f1", // remOwner(address)
+  "e5c6b646", // setAddressUSDT(address)
+]);
 
 function asContract(bytecode: string): Contract | null {
   try {
@@ -235,6 +248,7 @@ export function bytecodeIrFindings(bytecode: string): BytecodeIrHit[] {
   const swaps: string[] = [];
   const arbitrary: string[] = [];
   let publicTransfer = "";
+  const setters: string[] = [];
   for (const fn of functions) {
     const selector = `0x${fn.selector}`;
     if (MIGRATE_SELECTORS.has(fn.selector) && fn.sstore && (fn.call || fn.staticcall) && !fn.callerAuth) {
@@ -252,6 +266,9 @@ export function bytecodeIrFindings(bytecode: string): BytecodeIrHit[] {
     }
     if (fn.selector === "30e0789e" && fn.sstore && !fn.callerAuth) {
       publicTransfer = selector;
+    }
+    if (PRIVILEGED_SETTERS.has(fn.selector) && fn.sstore && !fn.callerAuth) {
+      setters.push(selector);
     }
   }
   const out: BytecodeIrHit[] = [];
@@ -271,6 +288,12 @@ export function bytecodeIrFindings(bytecode: string): BytecodeIrHit[] {
     out.push({
       rule: "ir-unprotected-arbitrary-call",
       evidence: `Function ${arbitrary.slice(0, 4).join(", ")} can CALL or DELEGATECALL a caller-supplied target without checking CALLER or ORIGIN.`,
+    });
+  }
+  if (setters.length > 0) {
+    out.push({
+      rule: "ir-unprotected-privileged-setter",
+      evidence: `Privileged setter ${setters.slice(0, 4).join(", ")} writes storage and never compares CALLER or ORIGIN.`,
     });
   }
   if (publicTransfer) {
