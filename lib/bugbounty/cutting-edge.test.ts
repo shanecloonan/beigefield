@@ -169,6 +169,22 @@ describe("bug bounty semantic and execution surfaces", () => {
     `);
     assert.equal(earning[0]?.rule, "source-withdraw-before-burn");
     assert.equal(penpie[0]?.rule, "source-unlisted-market-harvest");
+    const lever = sourceSemanticFindings(`
+      function withdraw(uint256 _amount) public {
+        IBalancer(balancer).flashLoan(address(this), tokens, amounts, userData);
+        uint256 to_send = address(this).balance;
+        msg.sender.call.value(to_send)("");
+        TokenInterfaceERC20(ef_token).destroyTokens(msg.sender, _amount);
+      }
+    `);
+    const resupply = sourceSemanticFindings(`
+      function borrow(uint256 amount) external {
+        uint256 rate = IOracle(oracle).getPrices(address(collateral));
+        uint256 shares = IERC4626(address(collateral)).deposit(amount, address(this));
+      }
+    `);
+    assert.equal(lever.some((row) => row.rule === "source-balance-payout"), true);
+    assert.equal(resupply.some((row) => row.rule === "source-vault-share-oracle"), true);
     assert.deepEqual(burnedFirst, []);
     assert.deepEqual(safe, []);
   });

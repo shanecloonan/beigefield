@@ -507,6 +507,8 @@ export function corePromotes(findings: CoreFinding[]): boolean {
     || row.rule === "source-unauthenticated-drain"
     || row.rule === "source-withdraw-before-burn"
     || row.rule === "source-unlisted-market-harvest"
+    || row.rule === "source-balance-payout"
+    || row.rule === "source-vault-share-oracle"
     || row.rule === "ir-unprotected-initializer"
     || row.rule === "ir-unprotected-migrate"
     || row.rule === "ir-untrusted-vault-swap"

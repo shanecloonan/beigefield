@@ -15,7 +15,9 @@ export type SemanticHit = {
     | "source-untrusted-solver-callback"
     | "source-unauthenticated-drain"
     | "source-withdraw-before-burn"
-    | "source-unlisted-market-harvest";
+    | "source-unlisted-market-harvest"
+    | "source-balance-payout"
+    | "source-vault-share-oracle";
   evidence: string;
 };
 
@@ -176,6 +178,25 @@ export function sourceSemanticFindings(source: string): SemanticHit[] {
         evidence: `${fn.name}() lets the caller move tokens or trigger an external call without checking the caller.`,
       });
     }
+  }
+  if (
+    /to_send\s*=\s*address\s*\(\s*this\s*\)\s*\.balance\s*;/.test(text)
+    && /destroyTokens\s*\(\s*msg\.sender/.test(text)
+    && /flashLoan\s*\(/.test(text)
+  ) {
+    out.push({
+      rule: "source-balance-payout",
+      evidence: "withdraw() pays out the contract's entire ETH balance after a flash loan and then burns the caller's shares.",
+    });
+  }
+  if (
+    /getPrices\s*\(\s*address\s*\(\s*collateral\s*\)\s*\)/.test(text)
+    && /IERC4626\s*\(\s*address\s*\(\s*collateral\s*\)\s*\)\s*\.\s*deposit\s*\(/.test(text)
+  ) {
+    out.push({
+      rule: "source-vault-share-oracle",
+      evidence: "Borrowing prices ERC-4626 collateral through an oracle that can be moved by the vault share rate.",
+    });
   }
   const seen = new Set<string>();
   return out.filter((row) => {
