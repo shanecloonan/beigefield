@@ -84,6 +84,11 @@ const DRAIN_SELECTORS: { selector: string; need: "call" | "store" | "mint" }[] =
   { selector: "92d0d153", need: "call" }, // t()
   { selector: "1b365701", need: "call" }, // check(uint256[])
   { selector: "b7d29a35", need: "call" }, // route(address[],uint256[],address[],address[],string[])
+  { selector: "11cbe817", need: "call" }, // multiCallWithRevert(address,bytes[])
+  { selector: "fae14192", need: "store" }, // changeFeePercentage(uint256)
+  { selector: "bdbc91ab", need: "call" }, // flash(address,address,uint256,bytes)
+  { selector: "56eff5b7", need: "call" }, // unverified WETH unwrap entry
+  { selector: "a4a3c9ef", need: "store" }, // registerErc20(address)
 ];
 
 function asContract(bytecode: string): Contract | null {
