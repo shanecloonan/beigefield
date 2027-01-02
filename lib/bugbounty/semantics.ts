@@ -95,7 +95,12 @@ export function sourceSemanticFindings(source: string): SemanticHit[] {
     }
     if (
       !guarded(fn.header, fn.body)
-      && (/\bcallTo\s*\.\s*call\s*(\{|\()/.test(fn.body) || /interaction\.target\.call\s*\{/.test(fn.body))
+      && (
+        /\bcallTo\s*\.\s*call\s*(\{|\()/.test(fn.body)
+        || /interaction\.target\.call\s*\{/.test(fn.body)
+        || /zeroXExchangeProxy\.call\s*\(/.test(fn.body)
+        || (/abi\.decode\(\s*swapData\s*,\s*\(\s*address\s*,\s*address\s*,\s*bytes/.test(fn.body) && /swapRouter\.call\s*\(/.test(fn.body))
+      )
     ) {
       out.push({
         rule: "source-untrusted-external-call",

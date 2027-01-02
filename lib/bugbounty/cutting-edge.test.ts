@@ -57,6 +57,19 @@ describe("bug bounty semantic and execution surfaces", () => {
         }
       }
     `);
+    const swapper = sourceSemanticFindings(`
+      function swap(bytes calldata swapData) public {
+        (bool success, ) = zeroXExchangeProxy.call(swapData);
+        require(success);
+      }
+    `);
+    const revertUtils = sourceSemanticFindings(`
+      function _swap(bytes memory swapData) internal {
+        (address swapRouter, address allowanceTarget, bytes memory data) = abi.decode(swapData, (address, address, bytes));
+        (bool success,) = swapRouter.call(data);
+        require(success);
+      }
+    `);
     const dep = sourceSemanticFindings(`
       function initialize(address underlying_) public {
         admin = payable(msg.sender);
@@ -85,6 +98,8 @@ describe("bug bounty semantic and execution surfaces", () => {
     assert.equal(pickle[0]?.rule, "source-untrusted-vault-swap");
     assert.equal(lifi[0]?.rule, "source-untrusted-external-call");
     assert.equal(cow[0]?.rule, "source-untrusted-external-call");
+    assert.equal(swapper[0]?.rule, "source-untrusted-external-call");
+    assert.equal(revertUtils[0]?.rule, "source-untrusted-external-call");
     assert.equal(dep[0]?.rule, "source-unprotected-initializer");
     assert.deepEqual(safe, []);
   });
