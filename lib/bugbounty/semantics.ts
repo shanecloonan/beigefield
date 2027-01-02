@@ -20,7 +20,8 @@ export type SemanticHit = {
     | "source-vault-share-oracle"
     | "source-untrusted-router-call"
     | "source-duplicate-staking-collect"
-    | "source-reward-mint-before-update";
+    | "source-reward-mint-before-update"
+    | "source-dead-transfer-pair-burn";
   evidence: string;
 };
 
@@ -234,6 +235,18 @@ export function sourceSemanticFindings(source: string): SemanticHit[] {
         });
       }
     }
+  }
+  if (
+    /recipient\s*==\s*address\s*\(\s*0xdead\s*\)/.test(text)
+    && /liqBurnAt\s*\(/.test(text)
+    && /_basicTransfer\s*\(\s*uniswapV2Pair\s*,\s*deadAddress/.test(text)
+    && /pair\.sync\s*\(/.test(text)
+    && !/amount\s*>\s*0/.test(text)
+  ) {
+    out.push({
+      rule: "source-dead-transfer-pair-burn",
+      evidence: "A transfer to the dead address burns tokens out of the pair and syncs reserves, including when the transferred amount is zero.",
+    });
   }
   const seen = new Set<string>();
   return out.filter((row) => {

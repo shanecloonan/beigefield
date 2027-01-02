@@ -257,6 +257,29 @@ describe("bug bounty semantic and execution surfaces", () => {
     `);
     assert.equal(unicly[0]?.rule, "source-reward-mint-before-update");
     assert.deepEqual(updatedFirst, []);
+    const pln = sourceSemanticFindings(`
+      function _transfer(address sender, address recipient, uint256 amount) private returns (bool) {
+        if (isExcludedFromFee[sender] || isExcludedFromFee[recipient]) {
+          if (recipient == address(0xdead)) liqBurnAt();
+        }
+      }
+      function liqBurnAt() internal returns (bool) {
+        _basicTransfer(uniswapV2Pair, deadAddress, amountToBurn);
+        pair.sync();
+      }
+    `);
+    const guardedBurn = sourceSemanticFindings(`
+      function _transfer(address sender, address recipient, uint256 amount) private returns (bool) {
+        require(amount > 0);
+        if (recipient == address(0xdead)) liqBurnAt();
+      }
+      function liqBurnAt() internal returns (bool) {
+        _basicTransfer(uniswapV2Pair, deadAddress, amountToBurn);
+        pair.sync();
+      }
+    `);
+    assert.equal(pln[0]?.rule, "source-dead-transfer-pair-burn");
+    assert.deepEqual(guardedBurn, []);
   });
 
   it("flags broken economic invariants and ignores healthy vault math", () => {
