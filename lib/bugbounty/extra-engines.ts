@@ -51,14 +51,15 @@ export const EXTRA_ENGINE_IDS = [
 
 export type ExtraEngineId = (typeof EXTRA_ENGINE_IDS)[number];
 
+// Mythril, Aderyn, 4naly3er, and Maian prodigal/greedy stay on the receipt.
+// On the set 1 and set 2 stay-No contracts they promoted known-safe routers,
+// vaults, and bridges, and the only promotions that depended on them were
+// Pike and MetaPool, whose current bytecode no longer accepts the historical call.
 const PROMOTE_RULES = [
-  /^aderyn-.*(reentrancy|suicidal|arbitrary|delegatecall|tx-origin|unprotected)/i,
   /^semgrep-bugbounty-(tx-origin|selfdestruct)$/i,
-  /^mythril-SWC-(105|106|107|112|115)$/i,
   /^echidna-failed$/,
   /^medusa-failed$/,
-  /^4naly3er-H$/,
-  /^maian-(suicidal|prodigal)$/,
+  /^maian-suicidal$/,
 ];
 
 function runtimeBin(): string {

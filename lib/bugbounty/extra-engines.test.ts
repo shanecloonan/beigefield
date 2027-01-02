@@ -28,11 +28,15 @@ describe("bug bounty extra engines", () => {
     assert.equal(parseFournalyzerReport("## H-1 Unprotected withdraw\n").length, 1);
     assert.equal(parseEchidnaFindings("echidna_balance: failed!\n").length, 1);
     assert.equal(parseMedusaFindings("[FAILED] Property Test: Vault.ok()\n").length, 1);
-    assert.equal(extraEnginePromotes("aderyn-reentrancy"), true);
-    assert.equal(extraEnginePromotes("mythril-SWC-107"), true);
+    assert.equal(extraEnginePromotes("aderyn-reentrancy"), false);
+    assert.equal(extraEnginePromotes("mythril-SWC-107"), false);
+    assert.equal(extraEnginePromotes("mythril-SWC-105"), false);
+    assert.equal(extraEnginePromotes("semgrep-bugbounty-tx-origin"), true);
     assert.equal(extraEnginePromotes("whatsabi-selectors"), false);
     assert.equal(extraEnginePromotes("panoramix-decompiled"), false);
-    assert.equal(extraEnginePromotes("4naly3er-H"), true);
+    assert.equal(extraEnginePromotes("4naly3er-H"), false);
+    assert.equal(extraEnginePromotes("maian-prodigal"), false);
+    assert.equal(extraEnginePromotes("maian-suicidal"), true);
     assert.equal(localSemgrepFindings("contract C { function f() external { require(tx.origin == msg.sender); } }").some((row) => row.rule === "semgrep-bugbounty-tx-origin"), true);
     assert.equal(panoramixDrainFindings("def leak():\n    address(msg.sender).transfer(address(this).balance)").some((row) => row.rule === "unrestricted-balance-transfer"), true);
     const weth = readFileSync(path.join(process.cwd(), "lib/bugbounty/fixtures/bytecode/weth.hex"), "utf8").trim();
