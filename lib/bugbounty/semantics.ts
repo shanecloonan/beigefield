@@ -19,7 +19,8 @@ export type SemanticHit = {
     | "source-balance-payout"
     | "source-vault-share-oracle"
     | "source-untrusted-router-call"
-    | "source-duplicate-staking-collect";
+    | "source-duplicate-staking-collect"
+    | "source-reward-mint-before-update";
   evidence: string;
 };
 
@@ -222,6 +223,16 @@ export function sourceSemanticFindings(source: string): SemanticHit[] {
         rule: "source-duplicate-staking-collect",
         evidence: "collectInterest() calls collectUBIInterest on each supplied staking contract and does not reject a repeated contract.",
       });
+    }
+    if (/^deposit$/i.test(fn.name) && !/nonReentrant/.test(fn.body)) {
+      const mint = fn.body.search(/_mint\s*\([^;]*\bdata\b/);
+      const update = fn.body.search(/user\.amount\s*=/);
+      if (mint >= 0 && update > mint) {
+        out.push({
+          rule: "source-reward-mint-before-update",
+          evidence: "deposit() mints a callback token before updating the caller's balance, so the reward can be claimed again.",
+        });
+      }
     }
   }
   const seen = new Set<string>();

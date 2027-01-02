@@ -238,6 +238,25 @@ describe("bug bounty semantic and execution surfaces", () => {
     assert.equal(router[0]?.rule, "source-untrusted-router-call");
     assert.deepEqual(checked, []);
     assert.equal(collect[0]?.rule, "source-duplicate-staking-collect");
+    const unicly = sourceSemanticFindings(`
+      function deposit(uint256 _pid, uint256 _amount) public {
+        if (user.amount > 0) {
+          _mint(msg.sender, _pid, pending, data);
+        }
+        if (_amount > 0) {
+          user.amount = user.amount.add(_amount);
+        }
+        user.rewardDebt = user.amount;
+      }
+    `);
+    const updatedFirst = sourceSemanticFindings(`
+      function deposit(uint256 _pid, uint256 _amount) public {
+        user.amount = user.amount.add(_amount);
+        _mint(msg.sender, _pid, pending, data);
+      }
+    `);
+    assert.equal(unicly[0]?.rule, "source-reward-mint-before-update");
+    assert.deepEqual(updatedFirst, []);
   });
 
   it("flags broken economic invariants and ignores healthy vault math", () => {

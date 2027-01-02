@@ -522,6 +522,7 @@ export function corePromotes(findings: CoreFinding[]): boolean {
     || row.rule === "erc777-transfer-hooks"
     || row.rule === "source-untrusted-router-call"
     || row.rule === "source-duplicate-staking-collect"
+    || row.rule === "source-reward-mint-before-update"
     || row.rule === "oracle-vault-share-feed"
     || row.rule === "exec-open-initialize"
     || row.rule === "exec-open-migrate"
