@@ -13,7 +13,8 @@ export type BytecodeIrHit = {
     | "ir-unprotected-initializer"
     | "ir-unprotected-migrate"
     | "ir-untrusted-vault-swap"
-    | "ir-unprotected-arbitrary-call";
+    | "ir-unprotected-arbitrary-call"
+    | "ir-public-internal-transfer";
   evidence: string;
 };
 
@@ -233,6 +234,7 @@ export function bytecodeIrFindings(bytecode: string): BytecodeIrHit[] {
   const migrates: string[] = [];
   const swaps: string[] = [];
   const arbitrary: string[] = [];
+  let publicTransfer = "";
   for (const fn of functions) {
     const selector = `0x${fn.selector}`;
     if (MIGRATE_SELECTORS.has(fn.selector) && fn.sstore && (fn.call || fn.staticcall) && !fn.callerAuth) {
@@ -247,6 +249,9 @@ export function bytecodeIrFindings(bytecode: string): BytecodeIrHit[] {
       && !fn.callerAuth
     ) {
       arbitrary.push(selector);
+    }
+    if (fn.selector === "30e0789e" && fn.sstore && !fn.callerAuth) {
+      publicTransfer = selector;
     }
   }
   const out: BytecodeIrHit[] = [];
@@ -266,6 +271,12 @@ export function bytecodeIrFindings(bytecode: string): BytecodeIrHit[] {
     out.push({
       rule: "ir-unprotected-arbitrary-call",
       evidence: `Function ${arbitrary.slice(0, 4).join(", ")} can CALL or DELEGATECALL a caller-supplied target without checking CALLER or ORIGIN.`,
+    });
+  }
+  if (publicTransfer) {
+    out.push({
+      rule: "ir-public-internal-transfer",
+      evidence: `Function ${publicTransfer} writes balances and never compares CALLER, so an internal transfer entry point is publicly callable.`,
     });
   }
   return out;

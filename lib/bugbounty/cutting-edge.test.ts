@@ -18,6 +18,8 @@ describe("bug bounty semantic and execution surfaces", () => {
     assert.equal(bytecodeIrFindings(fixture("pickle")).some((row) => row.rule === "ir-untrusted-vault-swap"), true);
     assert.equal(corePromotes(bytecodeCoreFindings(fixture("temple"))), true);
     assert.equal(corePromotes(bytecodeCoreFindings(fixture("pickle"))), true);
+    assert.equal(bytecodeIrFindings(fixture("noon")).some((row) => row.rule === "ir-public-internal-transfer"), true);
+    assert.equal(corePromotes(bytecodeCoreFindings(fixture("noon"))), true);
   });
 
   it("reads unprotected source shapes without flagging the safe vault", () => {

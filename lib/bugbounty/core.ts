@@ -505,6 +505,7 @@ export function corePromotes(findings: CoreFinding[]): boolean {
     || row.rule === "ir-unprotected-migrate"
     || row.rule === "ir-untrusted-vault-swap"
     || row.rule === "ir-unprotected-arbitrary-call"
+    || row.rule === "ir-public-internal-transfer"
     || row.rule === "exec-open-initialize"
     || row.rule === "exec-open-migrate"
     || extraEnginePromotes(row.rule),
