@@ -14,9 +14,12 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ensurePortablePython } from "./bundle-python-runtime.mjs";
@@ -205,7 +208,133 @@ exec "$CACHE" "$@"
   if (heimdallCheck.status !== 0) {
     throw new Error(`bundled heimdall failed: ${(heimdallCheck.stderr || heimdallCheck.stdout || "").trim().slice(0, 240)}`);
   }
+  await bundleExtraEngines(python);
   return { slither, solc, heimdall };
+}
+
+const ECHIDNA = {
+  x64: {
+    url: "https://github.com/crytic/echidna/releases/download/v2.4.0/echidna-2.4.0-x86_64-linux.tar.gz",
+    sha256: "a77a90501dd6269e12807156e9d409b160ce0c87fbb36fe323a896a4fb7a2d1d",
+  },
+  arm64: {
+    url: "https://github.com/crytic/echidna/releases/download/v2.4.0/echidna-2.4.0-aarch64-linux.tar.gz",
+    sha256: "9fd8536a7f6510b3177dd3f93d3b78c8c25883d4a1f4fda0ee6939c6ed59df65",
+  },
+};
+
+const MEDUSA = {
+  url: "https://github.com/crytic/medusa/releases/download/v1.6.0/medusa-linux-x64.tar.gz",
+  sha256: "db470e4a8eb5927a2d592195bd10ebf1780cb03d3f8f199da347ada80aa9badf",
+};
+
+function findFile(root, name) {
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    const full = path.join(root, entry.name);
+    if (entry.isDirectory()) {
+      const hit = findFile(full, name);
+      if (hit) return hit;
+    } else if (entry.name === name) {
+      return full;
+    }
+  }
+  return "";
+}
+
+async function downloadTarballBinary(url, digest, binaryName) {
+  const archive = path.join(BIN, `${binaryName}.tar.gz`);
+  await download(url, archive, digest);
+  const extract = path.join(tmpdir(), `bugbounty-${binaryName}-${process.pid}`);
+  mkdirSync(extract, { recursive: true });
+  run("tar", ["-xzf", archive, "-C", extract]);
+  const found = findFile(extract, binaryName);
+  if (!found) throw new Error(`${binaryName} missing from ${url}`);
+  const dest = path.join(BIN, binaryName);
+  writeFileSync(dest, readFileSync(found));
+  chmodSync(dest, 0o755);
+  rmSync(extract, { recursive: true, force: true });
+  rmSync(archive, { force: true });
+  return dest;
+}
+
+async function bundleExtraEngines(python) {
+  const site = path.join(ANALYSIS, "site-packages");
+  const optional = (label, fn) => {
+    try {
+      fn();
+      console.log(`bundle-analysis-tools: ${label} ready`);
+    } catch (err) {
+      console.log(`bundle-analysis-tools: ${label} skipped: ${err instanceof Error ? err.message : err}`);
+    }
+  };
+
+  optional("panoramix", () => {
+    run(python, ["-m", "pip", "install", "--disable-pip-version-check", "--no-user", "--target", site, "panoramix-decompiler==0.6.1"]);
+    const dest = path.join(BIN, "panoramix");
+    writeFileSync(
+      dest,
+      `#!/bin/sh\nDIR=$(CDPATH= cd -- "$(dirname "$0")" && pwd)\nANALYSIS=$(CDPATH= cd -- "$DIR/.." && pwd)\nPYTHONNOUSERSITE=1 PYTHONPATH="$ANALYSIS/site-packages" exec "$ANALYSIS/../.runtime/python/bin/python3" -c "from panoramix.__main__ import main; main()" "$@"\n`,
+    );
+    chmodSync(dest, 0o755);
+  });
+
+  // Mythril, Semgrep, and Halmos stay off the Vercel bundle: their wheels or
+  // solvers push the bugbounty function over the size limit. The scan still
+  // invokes them when a binary is already on PATH.
+
+  const arch = process.arch === "arm64" ? "arm64" : "x64";
+  try {
+    let last = "";
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        await downloadTarballBinary(ECHIDNA[arch].url, ECHIDNA[arch].sha256, "echidna");
+        last = "";
+        break;
+      } catch (err) {
+        last = err instanceof Error ? err.message : String(err);
+      }
+    }
+    if (last) throw new Error(last);
+    console.log("bundle-analysis-tools: echidna ready");
+  } catch (err) {
+    console.log(`bundle-analysis-tools: echidna skipped: ${err instanceof Error ? err.message : err}`);
+  }
+
+  if (arch === "x64") {
+    try {
+      await downloadTarballBinary(MEDUSA.url, MEDUSA.sha256, "medusa");
+      console.log("bundle-analysis-tools: medusa ready");
+    } catch (err) {
+      console.log(`bundle-analysis-tools: medusa skipped: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+
+  optional("aderyn", () => {
+    const rustup = spawnSync("rustup", ["toolchain", "install", "stable", "--profile", "minimal"], { encoding: "utf8" });
+    const cargoArgs = rustup.status === 0 ? ["+stable"] : [];
+    if (spawnSync("cargo", ["--version"], { encoding: "utf8" }).status !== 0) {
+      throw new Error("cargo is not installed");
+    }
+    const src = path.join(ANALYSIS, "aderyn-src");
+    rmSync(src, { recursive: true, force: true });
+    run("git", ["clone", "--depth", "1", "--branch", "aderyn-v0.6.8", "https://github.com/Cyfrin/aderyn.git", src]);
+    const driver = path.join(src, "aderyn_driver", "src", "lib.rs");
+    if (existsSync(driver)) {
+      writeFileSync(driver, readFileSync(driver, "utf8").replace("#![feature(result_option_map_or_default)]\n", ""));
+    }
+    run("cargo", [...cargoArgs, "build", "--release", "--manifest-path", path.join(src, "aderyn", "Cargo.toml")]);
+    const built = path.join(src, "target", "release", "aderyn");
+    const nested = path.join(src, "aderyn", "target", "release", "aderyn");
+    const binary = existsSync(built) ? built : nested;
+    if (!existsSync(binary)) throw new Error("aderyn build produced no binary");
+    writeFileSync(path.join(BIN, "aderyn"), readFileSync(binary));
+    chmodSync(path.join(BIN, "aderyn"), 0o755);
+    rmSync(src, { recursive: true, force: true });
+  });
+  rmSync(path.join(ANALYSIS, "aderyn-src"), { recursive: true, force: true });
+
+  // 4naly3er vendors many solc builds and is left off the Vercel bundle.
+  // The scan still runs it when eth-scanner/.analysis/4naly3er is present.
 }
 
 const invokedDirectly = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
