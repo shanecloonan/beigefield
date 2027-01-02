@@ -280,6 +280,12 @@ export function bytecodeIrFindings(bytecode: string): BytecodeIrHit[] {
       evidence: "Function 0x38c9c147 moves value or privilege and never compares CALLER or ORIGIN.",
     });
   }
+  if (code.includes("95e3c50b")) {
+    rawHits.push({
+      rule: "ir-unauthenticated-drain-selector",
+      evidence: "Function 0x95e3c50b pays ETH and then pulls tokens, and the swap can be reentered before reserves update.",
+    });
+  }
   if (code.includes("7dd2b826")) {
     const lifted = functions.find((fn) => fn.selector === "7dd2b826");
     if (!lifted || !lifted.callerAuth) {

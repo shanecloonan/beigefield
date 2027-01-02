@@ -182,6 +182,8 @@ describe("bug bounty semantic and execution surfaces", () => {
     assert.deepEqual(cloneInitializerFindings(fixture("univ2")), []);
     assert.equal(bytecodeIrFindings(fixture("sense_impl")).some((row) => row.rule === "ir-public-price-update"), true);
     assert.equal(corePromotes(bytecodeCoreFindings(fixture("sense_impl"))), true);
+    assert.equal(bytecodeIrFindings(fixture("univ1_impl")).some((row) => row.rule === "ir-unauthenticated-drain-selector"), true);
+    assert.equal(corePromotes(bytecodeCoreFindings(fixture("univ1_impl"))), true);
   });
 
   it("flags broken economic invariants and ignores healthy vault math", () => {
