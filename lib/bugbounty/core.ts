@@ -910,7 +910,7 @@ function padAddress(address: string): string {
   return address.replace(/^0x/i, "").toLowerCase().padStart(64, "0");
 }
 
-async function openPrivilegeFindings(address: string, bytecode: string, implementation: string, extraBytecode = ""): Promise<CoreFinding[]> {
+async function openPrivilegeFindings(address: string, bytecode: string, implementation: string, extraBytecode = "", probeInitialize = true): Promise<CoreFinding[]> {
   const selectors = selectorSet(bytecode);
   for (const selector of selectorSet(extraBytecode)) selectors.add(selector);
   const next = implementation || address;
@@ -925,9 +925,9 @@ async function openPrivilegeFindings(address: string, bytecode: string, implemen
       findings.push(finding("unprotected-upgrade-call", "upgradeToAndCall() succeeded for an unprivileged caller."));
     }
   }
-  if (selectors.has("8129fc1c") && await rpcProbe(address, "0x8129fc1c") === "ok") {
+  if (probeInitialize && selectors.has("8129fc1c") && await rpcProbe(address, "0x8129fc1c") === "ok") {
     findings.push(finding("open-initialize", "initialize() succeeded for an unprivileged caller."));
-  } else if (selectors.has("c4d66de8") && await rpcProbe(address, `0xc4d66de8${padAddress("0x0000000000000000000000000000000000000001")}`) === "ok") {
+  } else if (probeInitialize && selectors.has("c4d66de8") && await rpcProbe(address, `0xc4d66de8${padAddress("0x0000000000000000000000000000000000000001")}`) === "ok") {
     findings.push(finding("open-initialize", "initialize(address) succeeded for an unprivileged caller."));
   }
   return findings;
@@ -1234,7 +1234,9 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
       logicCode,
     ));
     if (implementation && implementation !== address && implCode && implCode !== "0x") {
-      findings.push(...await openPrivilegeFindings(implementation, implCode, ""));
+      // An implementation can still accept initialize() after the proxy is initialized.
+      // That does not let a caller take the proxy, and it promoted MonoX, which stays No.
+      findings.push(...await openPrivilegeFindings(implementation, implCode, "", "", false));
     }
     findings.push(...await openSurfaceFindings(address, code, logicCode));
     if (implementation && implementation !== address && implCode && implCode !== "0x") {
