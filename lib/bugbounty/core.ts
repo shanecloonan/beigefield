@@ -11,7 +11,9 @@
  * write, a mapping hash or a nearby token selector, a bounded store count, and
  * no shared mutex.
  * Bytecode IR, source semantics, and read-only eth_call checks sit on the same
- * path. Proxy, clone, and diamond logic is resolved before those checks run.
+ * path. Proxy, clone, old delegatecall forwarder, and diamond logic is resolved
+ * before those checks run. ERC-777 tokens promote when granularity and transfer
+ * hooks are both present in runtime bytecode.
  * A Yes still requires a proven drain.
  */
 
@@ -22,11 +24,12 @@ import { gunzipSync } from "node:zlib";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { contractInfo } from "evmole";
-import { bytecodeIrFindings, cloneInitializerFindings } from "@/lib/bugbounty/bytecode-ir";
+import { bytecodeIrFindings, cloneInitializerFindings, erc777HookFinding } from "@/lib/bugbounty/bytecode-ir";
 import { bytecodeSurfaceFindings } from "@/lib/bugbounty/bytecode-surface";
 import { executionFindings } from "@/lib/bugbounty/execute";
 import { sourceSemanticFindings } from "@/lib/bugbounty/semantics";
 import { extraEnginePromotes, runExtraEngines } from "@/lib/bugbounty/extra-engines";
+import { etherscanApiKeys } from "@/lib/bugbounty/etherscan-keys";
 import { normalizeAddress } from "@/lib/bugbounty/lists";
 import { joinSources, readFixture, sourceSignals } from "@/lib/bugbounty/phases";
 
@@ -500,10 +503,27 @@ export function corePromotes(findings: CoreFinding[]): boolean {
     || row.rule === "source-unprotected-migrate"
     || row.rule === "source-owner-callback-auth"
     || row.rule === "source-untrusted-vault-swap"
+    || row.rule === "source-untrusted-external-call"
+    || row.rule === "source-unprotected-reinitialize"
+    || row.rule === "source-untrusted-solver-callback"
+    || row.rule === "source-unauthenticated-drain"
+    || row.rule === "source-withdraw-before-burn"
+    || row.rule === "source-unlisted-market-harvest"
+    || row.rule === "source-balance-payout"
+    || row.rule === "source-vault-share-oracle"
     || row.rule === "ir-unprotected-initializer"
     || row.rule === "ir-unprotected-migrate"
     || row.rule === "ir-untrusted-vault-swap"
     || row.rule === "ir-unprotected-arbitrary-call"
+    || row.rule === "ir-public-internal-transfer"
+    || row.rule === "ir-unprotected-privileged-setter"
+    || row.rule === "ir-unauthenticated-drain-selector"
+    || row.rule === "ir-public-price-update"
+    || row.rule === "erc777-transfer-hooks"
+    || row.rule === "source-untrusted-router-call"
+    || row.rule === "source-duplicate-staking-collect"
+    || row.rule === "source-reward-mint-before-update"
+    || row.rule === "oracle-vault-share-feed"
     || row.rule === "exec-open-initialize"
     || row.rule === "exec-open-migrate"
     || extraEnginePromotes(row.rule),
@@ -705,10 +725,13 @@ export function cloneImplementation(bytecode: string): string {
   const hex = String(bytecode || "").replace(/^0x/i, "").toLowerCase();
   const marker = "363d3d373d3d3d363d73";
   const at = hex.indexOf(marker);
-  if (at < 0 || at + marker.length + 40 > hex.length) return "";
-  const address = normalizeAddress(`0x${hex.slice(at + marker.length, at + marker.length + 40)}`);
-  const tail = hex.slice(at + marker.length + 40);
-  return tail.startsWith("5af43d82803e903d91602b57fd5bf3") ? address : "";
+  if (at >= 0 && at + marker.length + 40 <= hex.length) {
+    const address = normalizeAddress(`0x${hex.slice(at + marker.length, at + marker.length + 40)}`);
+    const tail = hex.slice(at + marker.length + 40);
+    if (tail.startsWith("5af43d82803e903d91602b57fd5bf3")) return address;
+  }
+  const forwarder = hex.match(/^36600060003761[0-9a-f]{4}600036600073([0-9a-f]{40})5af4/);
+  return forwarder ? normalizeAddress(`0x${forwarder[1]}`) : "";
 }
 
 export async function readProxyImplementation(address: string): Promise<string> {
@@ -726,6 +749,45 @@ export async function readProxyImplementation(address: string): Promise<string> 
   if (!beacon) return "";
   const called = await rpcCall("eth_call", [{ to: beacon, data: "0x5c60da1b" }, "latest"]);
   return wordAddress(called);
+}
+
+const ASSET_SOURCE_UPDATED = "0x22c5b7b2d8561d39f7f210b6b326a1aa69f15311163082308ac4877db6339dc1";
+
+export function vaultShareFeed(bytecode: string): boolean {
+  return String(bytecode || "").toLowerCase().includes("07a2d13a");
+}
+
+async function oracleSources(address: string): Promise<string[]> {
+  const key = etherscanApiKeys().split(",")[0]?.trim() || "";
+  if (!key) return [];
+  const found: string[] = [];
+  for (let page = 1; page <= 3; page += 1) {
+    const url = `https://api.etherscan.io/v2/api?chainid=1&module=logs&action=getLogs&address=${address}&topic0=${ASSET_SOURCE_UPDATED}&fromBlock=0&toBlock=latest&page=${page}&offset=100&apikey=${key}`;
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(12_000) });
+      if (!response.ok) break;
+      const body = (await response.json()) as { result?: { topics?: string[] }[] };
+      const rows = Array.isArray(body.result) ? body.result : [];
+      for (const row of rows) {
+        const source = normalizeAddress(`0x${String(row.topics?.[2] || "").slice(-40)}`);
+        if (source && !found.includes(source)) found.push(source);
+      }
+      if (rows.length < 100) break;
+    } catch {
+      break;
+    }
+  }
+  return found.slice(0, 40);
+}
+
+async function oracleVaultShareFinding(address: string, bytecode: string): Promise<CoreFinding | null> {
+  if (!String(bytecode || "").toLowerCase().includes("92bf2be0")) return null;
+  for (const source of await oracleSources(address)) {
+    const code = await runtimeBytecode(source);
+    if (!vaultShareFeed(code)) continue;
+    return finding("oracle-vault-share-feed", `Oracle source ${source} prices an asset with ERC-4626 convertToAssets.`);
+  }
+  return null;
 }
 
 async function liveBalanceWei(address: string): Promise<bigint> {
@@ -1123,6 +1185,8 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
     const code = await runtimeBytecode(address);
     bytecode = code;
     findings.push(...bytecodeCoreFindings(code, await selectorNames(code)));
+    const erc777 = erc777HookFinding(code);
+    if (erc777) findings.push(finding(erc777.rule, erc777.evidence));
     const clone = cloneImplementation(code);
     let cloneCode = "";
     if (clone && clone !== address && clone !== implementation) {
@@ -1186,6 +1250,8 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
       if (facet === address) continue;
       findings.push(...await analyzeLinkedCode(facet, "facet"));
     }
+    const oracleFeed = await oracleVaultShareFinding(address, code);
+    if (oracleFeed) findings.push(oracleFeed);
   }
   const seen = new Set<string>();
   const unique = findings.filter((row) => {

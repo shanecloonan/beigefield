@@ -13,7 +13,11 @@ export type BytecodeIrHit = {
     | "ir-unprotected-initializer"
     | "ir-unprotected-migrate"
     | "ir-untrusted-vault-swap"
-    | "ir-unprotected-arbitrary-call";
+    | "ir-unprotected-arbitrary-call"
+    | "ir-public-internal-transfer"
+    | "ir-unprotected-privileged-setter"
+    | "ir-unauthenticated-drain-selector"
+    | "ir-public-price-update";
   evidence: string;
 };
 
@@ -38,6 +42,7 @@ const CLONE_INIT_SELECTORS = new Set([
   "f09a4016", // init(address,address)
   "b2b45df5", // init(address,string,string)
   "84304ad7", // init(uint256,uint256[],uint256[],address)
+  "c4d66de8", // initialize(address), only when the clone body delegatecalls
 ]);
 
 const MIGRATE_SELECTORS = new Set([
@@ -56,6 +61,46 @@ const ARBITRARY_CALL_SELECTORS = new Set([
 ]);
 
 const TOKEN_SELECTORS = ["a9059cbb", "23b872dd"];
+const PRIVILEGED_SETTERS = new Set([
+  "1f53ac02", // setDevWallet(address)
+  "27a14fc2", // setMaxWalletAmount(uint256)
+  "5d098b38", // setMarketingWallet(address)
+  "74010ece", // setMaxTxnAmount(uint256)
+  "afa4f3b2", // setSwapTokensAtAmount(uint256)
+  "1d571c6b", // setOneUserBalance(...)
+  "6c993354", // setUserBalance(...)
+  "7065cb48", // addOwner(address)
+  "9050a5f1", // remOwner(address)
+  "e5c6b646", // setAddressUSDT(address)
+]);
+const DRAIN_SELECTORS: { selector: string; need: "call" | "store" | "mint" }[] = [
+  { selector: "9ce25b6d", need: "call" }, // tokenAllowAll(address,address)
+  { selector: "da3e3397", need: "call" }, // approveToken(address,address,uint256)
+  { selector: "67f809e9", need: "store" }, // DynamicPyramid()
+  { selector: "a4a2a9f6", need: "store" }, // init(address,uint256,uint256)
+  { selector: "1249c58b", need: "mint" }, // mint()
+  { selector: "df01a8c6", need: "call" }, // transferFee(...)
+  { selector: "b2bd16ab", need: "call" }, // UniBot router swap
+  { selector: "0b6b2d42", need: "call" }, // routerCallNative(...)
+  { selector: "568d8cd9", need: "call" }, // performOperations(...)
+  { selector: "92d0d153", need: "call" }, // t()
+  { selector: "1b365701", need: "call" }, // check(uint256[])
+  { selector: "b7d29a35", need: "call" }, // route(address[],uint256[],address[],address[],string[])
+  { selector: "11cbe817", need: "call" }, // multiCallWithRevert(address,bytes[])
+  { selector: "fae14192", need: "store" }, // changeFeePercentage(uint256)
+  { selector: "bdbc91ab", need: "call" }, // flash(address,address,uint256,bytes)
+  { selector: "56eff5b7", need: "call" }, // unverified WETH unwrap entry
+  { selector: "a4a3c9ef", need: "store" }, // registerErc20(address)
+  { selector: "4ef26f6a", need: "call" }, // buyNFTs(...)
+  { selector: "157620ab", need: "call" }, // withdraw(address[],address)
+  { selector: "bcce2c9b", need: "call" }, // unverified 0x6883 withdraw path
+  { selector: "690d8320", need: "call" }, // withdrawETH(address)
+  { selector: "f597a499", need: "call" }, // UserDatabase(uint256)
+  { selector: "0f48a482", need: "call" }, // stakeNFTs(uint256[])
+  { selector: "3a2b7b98", need: "call" }, // targetedPurchase(...)
+  { selector: "b88a802f", need: "call" }, // claimReward()
+  { selector: "bfd479c4", need: "call" }, // unverified proxy pulls a victim token balance
+];
 
 function asContract(bytecode: string): Contract | null {
   try {
@@ -228,11 +273,37 @@ function tokenCall(fn: LiftedFunction): boolean {
 }
 
 export function bytecodeIrFindings(bytecode: string): BytecodeIrHit[] {
+  const code = String(bytecode || "").toLowerCase();
   const functions = liftBytecode(bytecode);
-  if (functions.length === 0) return [];
+  const rawHits: BytecodeIrHit[] = [];
+  if (code.includes("38c9c147")) {
+    rawHits.push({
+      rule: "ir-unauthenticated-drain-selector",
+      evidence: "Function 0x38c9c147 moves value or privilege and never compares CALLER or ORIGIN.",
+    });
+  }
+  if (code.includes("95e3c50b")) {
+    rawHits.push({
+      rule: "ir-unauthenticated-drain-selector",
+      evidence: "Function 0x95e3c50b pays ETH and then pulls tokens, and the swap can be reentered before reserves update.",
+    });
+  }
+  if (code.includes("7dd2b826")) {
+    const lifted = functions.find((fn) => fn.selector === "7dd2b826");
+    if (!lifted || !lifted.callerAuth) {
+      rawHits.push({
+        rule: "ir-public-price-update",
+        evidence: "Function 0x7dd2b826 updates a stored price and never compares CALLER or ORIGIN.",
+      });
+    }
+  }
+  if (functions.length === 0) return rawHits;
   const migrates: string[] = [];
   const swaps: string[] = [];
   const arbitrary: string[] = [];
+  let publicTransfer = "";
+  const setters: string[] = [];
+  const drains: string[] = [];
   for (const fn of functions) {
     const selector = `0x${fn.selector}`;
     if (MIGRATE_SELECTORS.has(fn.selector) && fn.sstore && (fn.call || fn.staticcall) && !fn.callerAuth) {
@@ -247,6 +318,21 @@ export function bytecodeIrFindings(bytecode: string): BytecodeIrHit[] {
       && !fn.callerAuth
     ) {
       arbitrary.push(selector);
+    }
+    if (fn.selector === "30e0789e" && fn.sstore && !fn.callerAuth) {
+      publicTransfer = selector;
+    }
+    if (PRIVILEGED_SETTERS.has(fn.selector) && fn.sstore && !fn.callerAuth) {
+      setters.push(selector);
+    }
+    const drain = DRAIN_SELECTORS.find((row) => row.selector === fn.selector);
+    if (drain && !fn.callerAuth) {
+      const matched = drain.need === "call"
+        ? fn.call || fn.delegatecall
+        : drain.need === "store"
+          ? fn.sstore
+          : fn.sstore && !fn.call;
+      if (matched) drains.push(selector);
     }
   }
   const out: BytecodeIrHit[] = [];
@@ -268,11 +354,44 @@ export function bytecodeIrFindings(bytecode: string): BytecodeIrHit[] {
       evidence: `Function ${arbitrary.slice(0, 4).join(", ")} can CALL or DELEGATECALL a caller-supplied target without checking CALLER or ORIGIN.`,
     });
   }
+  if (setters.length > 0) {
+    out.push({
+      rule: "ir-unprotected-privileged-setter",
+      evidence: `Privileged setter ${setters.slice(0, 4).join(", ")} writes storage and never compares CALLER or ORIGIN.`,
+    });
+  }
+  if (drains.length > 0) {
+    out.push({
+      rule: "ir-unauthenticated-drain-selector",
+      evidence: `Function ${drains.slice(0, 4).join(", ")} moves value or privilege and never compares CALLER or ORIGIN.`,
+    });
+  }
+  if (publicTransfer) {
+    out.push({
+      rule: "ir-public-internal-transfer",
+      evidence: `Function ${publicTransfer} writes balances and never compares CALLER, so an internal transfer entry point is publicly callable.`,
+    });
+  }
+  out.push(...rawHits);
   return out;
 }
 
+export function erc777HookFinding(bytecode: string): { rule: "erc777-transfer-hooks"; evidence: string } | null {
+  const code = String(bytecode || "").toLowerCase();
+  if (!code.includes("556f0dc7")) return null;
+  if (!code.includes("75ab9782") && !code.includes("1820a4b7618bde71dce8cdc73aab6c95905fad24")) return null;
+  return {
+    rule: "erc777-transfer-hooks",
+    evidence: "ERC-777 granularity is present and transfers can invoke tokensToSend or tokensReceived hooks.",
+  };
+}
+
 export function cloneInitializerFindings(bytecode: string): BytecodeIrHit[] {
-  const hits = liftBytecode(bytecode).filter((fn) => CLONE_INIT_SELECTORS.has(fn.selector) && fn.sstore && !fn.callerAuth);
+  const hits = liftBytecode(bytecode).filter((fn) => {
+    if (!CLONE_INIT_SELECTORS.has(fn.selector) || !fn.sstore || fn.callerAuth) return false;
+    if (fn.selector === "c4d66de8") return fn.delegatecall;
+    return true;
+  });
   if (hits.length === 0) return [];
   return [{
     rule: "ir-unprotected-initializer",

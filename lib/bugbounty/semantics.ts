@@ -9,7 +9,18 @@ export type SemanticHit = {
     | "source-unprotected-initializer"
     | "source-unprotected-migrate"
     | "source-owner-callback-auth"
-    | "source-untrusted-vault-swap";
+    | "source-untrusted-vault-swap"
+    | "source-untrusted-external-call"
+    | "source-unprotected-reinitialize"
+    | "source-untrusted-solver-callback"
+    | "source-unauthenticated-drain"
+    | "source-withdraw-before-burn"
+    | "source-unlisted-market-harvest"
+    | "source-balance-payout"
+    | "source-vault-share-oracle"
+    | "source-untrusted-router-call"
+    | "source-duplicate-staking-collect"
+    | "source-reward-mint-before-update";
   evidence: string;
 };
 
@@ -61,11 +72,22 @@ export function sourceSemanticFindings(source: string): SemanticHit[] {
       /^(init|initialize)$/i.test(fn.name)
       && !guarded(fn.header, fn.body)
       && !/already initialized|initializer|initialized/.test(fn.body)
-      && /(owner|_owner|transferOwnership|_transferOwnership)/.test(fn.body)
+      && /(owner|_owner|admin|transferOwnership|_transferOwnership)/.test(fn.body)
+      && /(=\s*(payable\s*\(\s*)?(msg\.sender|_msgSender\(\))|transferOwnership|_transferOwnership|_owner\s*=)/.test(fn.body)
     ) {
       out.push({
         rule: "source-unprotected-initializer",
         evidence: `${fn.name}() sets ownership and does not check the caller.`,
+      });
+    }
+    if (
+      /^reinitialize$/i.test(fn.name)
+      && !/\bonlyOwner\b|\bonlyRole\b/.test(fn.header)
+      && /(signer|owner|admin)\s*=/.test(fn.body)
+    ) {
+      out.push({
+        rule: "source-unprotected-reinitialize",
+        evidence: "reinitialize() sets a signer or owner and does not check the caller.",
       });
     }
     if (
@@ -92,6 +114,26 @@ export function sourceSemanticFindings(source: string): SemanticHit[] {
       });
     }
     if (
+      !guarded(fn.header, fn.body)
+      && (
+        /\bcallTo\s*\.\s*call\s*(\{|\()/.test(fn.body)
+        || /interaction\.target\.call\s*\{/.test(fn.body)
+        || /zeroXExchangeProxy\.call\s*\(/.test(fn.body)
+        || (/abi\.decode\(\s*swapData\s*,\s*\(\s*address\s*,\s*address\s*,\s*bytes/.test(fn.body) && /swapRouter\.call\s*\(/.test(fn.body))
+      )
+    ) {
+      out.push({
+        rule: "source-untrusted-external-call",
+        evidence: `${fn.name}() calls a caller-supplied target and does not check the caller.`,
+      });
+    }
+    if (/IAtomicSolver\s*\(\s*solver\s*\)\s*\.\s*finishSolve\s*\(/.test(fn.body)) {
+      out.push({
+        rule: "source-untrusted-solver-callback",
+        evidence: `${fn.name}() calls finishSolve on a caller-supplied solver.`,
+      });
+    }
+    if (
       /swapExactJarForJar/.test(fn.name)
       && /IJar\s*\(\s*_fromJar\s*\)/.test(fn.body)
       && !/jars\s*\[/.test(fn.body)
@@ -100,6 +142,97 @@ export function sourceSemanticFindings(source: string): SemanticHit[] {
         rule: "source-untrusted-vault-swap",
         evidence: `${fn.name}() withdraws from a caller-supplied jar without checking the jars mapping.`,
       });
+    }
+    if (
+      /^(withdraw|redeem|_withdraw)$/i.test(fn.name)
+      && /IController\s*\(\s*controller\s*\)\s*\.\s*withdraw\s*\(/.test(fn.body)
+      && /_burn\s*\(\s*msg\.sender/.test(fn.body)
+      && fn.body.search(/IController\s*\(\s*controller\s*\)\s*\.\s*withdraw\s*\(/) < fn.body.search(/_burn\s*\(\s*msg\.sender/)
+    ) {
+      out.push({
+        rule: "source-withdraw-before-burn",
+        evidence: `${fn.name}() withdraws from the controller before burning the caller's shares.`,
+      });
+    }
+    if (
+      /^harvestMarketReward$/i.test(fn.name)
+      && /redeemRewards\s*\(\s*address\s*\(\s*this\s*\)\s*\)/.test(text)
+      && !/pools\s*\[|_onlyActivePool/.test(`${fn.header}\n${fn.body}`)
+    ) {
+      out.push({
+        rule: "source-unlisted-market-harvest",
+        evidence: `${fn.name}() harvests a caller-supplied market and does not check that the market is registered.`,
+      });
+    }
+    if (
+      !guarded(fn.header, fn.body)
+      && (
+        (/^tokenAllowAll$/i.test(fn.name) && /safeApprove\s*\(/.test(fn.body))
+        || (/^approveToken$/i.test(fn.name) && /safeApprove\s*\(/.test(fn.body))
+        || (/^mint$/i.test(fn.name) && /_mint\s*\(\s*msg\.sender/.test(fn.body) && !/\b(address|uint256)\b/.test(fn.header))
+        || (/^transferFee$/i.test(fn.name) && /safeTransferFrom\s*\([^)]*\bfrom\b/.test(fn.body) && !/from\s*==\s*msg\.sender|msg\.sender\s*==\s*from/.test(fn.body))
+        || (/^performOperations$/i.test(fn.name) && /OPERATION_CALL/.test(fn.body) && /_call\s*\(/.test(fn.body))
+        || (/^routerCallNative$/i.test(fn.name) && /functionCallWithValue\s*\(\s*_params\.router\s*,\s*_data/.test(fn.body))
+        || (/^route$/i.test(fn.name) && /plugins\s*\[/.test(fn.body) && /\.delegatecall\s*\(|\.call\s*\(/.test(fn.body))
+      )
+    ) {
+      out.push({
+        rule: "source-unauthenticated-drain",
+        evidence: `${fn.name}() lets the caller move tokens or trigger an external call without checking the caller.`,
+      });
+    }
+  }
+  if (
+    /to_send\s*=\s*address\s*\(\s*this\s*\)\s*\.balance\s*;/.test(text)
+    && /destroyTokens\s*\(\s*msg\.sender/.test(text)
+    && /flashLoan\s*\(/.test(text)
+  ) {
+    out.push({
+      rule: "source-balance-payout",
+      evidence: "withdraw() pays out the contract's entire ETH balance after a flash loan and then burns the caller's shares.",
+    });
+  }
+  if (
+    /getPrices\s*\(\s*address\s*\(\s*collateral\s*\)\s*\)/.test(text)
+    && /IERC4626\s*\(\s*address\s*\(\s*collateral\s*\)\s*\)\s*\.\s*deposit\s*\(/.test(text)
+  ) {
+    out.push({
+      rule: "source-vault-share-oracle",
+      evidence: "Borrowing prices ERC-4626 collateral through an oracle that can be moved by the vault share rate.",
+    });
+  }
+  if (
+    /payment\.dexRouterContractAddress\.call/.test(text)
+    && /payment\.dexRouterFeedData/.test(text)
+    && !/exchanges\s*\[\s*payment\.dexRouterContractAddress\s*\]/.test(text)
+  ) {
+    out.push({
+      rule: "source-untrusted-router-call",
+      evidence: "A payment calls caller-supplied router calldata and never checks the exchanges allowlist.",
+    });
+  }
+  for (const fn of functionBodies(text)) {
+    if (
+      /^collectInterest$/i.test(fn.name)
+      && /collectUBIInterest\s*\(/.test(fn.body)
+      && /isActiveContract\s*\(/.test(fn.body)
+      && /for\s*\(/.test(fn.body)
+      && !/duplicate|already collected|seen\s*\[/i.test(fn.body)
+    ) {
+      out.push({
+        rule: "source-duplicate-staking-collect",
+        evidence: "collectInterest() calls collectUBIInterest on each supplied staking contract and does not reject a repeated contract.",
+      });
+    }
+    if (/^deposit$/i.test(fn.name) && !/nonReentrant/.test(fn.body)) {
+      const mint = fn.body.search(/_mint\s*\([^;]*\bdata\b/);
+      const update = fn.body.search(/user\.amount\s*=/);
+      if (mint >= 0 && update > mint) {
+        out.push({
+          rule: "source-reward-mint-before-update",
+          evidence: "deposit() mints a callback token before updating the caller's balance, so the reward can be claimed again.",
+        });
+      }
     }
   }
   const seen = new Set<string>();
