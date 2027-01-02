@@ -26,6 +26,7 @@ import { bytecodeIrFindings, cloneInitializerFindings } from "@/lib/bugbounty/by
 import { bytecodeSurfaceFindings } from "@/lib/bugbounty/bytecode-surface";
 import { executionFindings } from "@/lib/bugbounty/execute";
 import { sourceSemanticFindings } from "@/lib/bugbounty/semantics";
+import { extraEnginePromotes, runExtraEngines } from "@/lib/bugbounty/extra-engines";
 import { normalizeAddress } from "@/lib/bugbounty/lists";
 import { joinSources, readFixture, sourceSignals } from "@/lib/bugbounty/phases";
 
@@ -40,6 +41,8 @@ export type CoreFinding = {
 export type CoreReport = {
   findings: CoreFinding[];
   promote: boolean;
+  source: string;
+  bytecode: string;
 };
 
 const SLITHER_RULES = new Set([
@@ -189,7 +192,7 @@ function clip(text: string, n = 180): string {
   return text.replace(/\s+/g, " ").trim().slice(0, n);
 }
 
-function recordTool(tool: string, status: ToolRunStatus, message: string) {
+export function recordTool(tool: string, status: ToolRunStatus, message: string) {
   currentToolRuns().push({ tool, status, message: clip(message) });
 }
 
@@ -502,7 +505,8 @@ export function corePromotes(findings: CoreFinding[]): boolean {
     || row.rule === "ir-untrusted-vault-swap"
     || row.rule === "ir-unprotected-arbitrary-call"
     || row.rule === "exec-open-initialize"
-    || row.rule === "exec-open-migrate",
+    || row.rule === "exec-open-migrate"
+    || extraEnginePromotes(row.rule),
   );
 }
 
@@ -1081,13 +1085,17 @@ export function decompileBytecode(bytecode: string): string {
 
 export async function analyzeCoreTarget(input: { fixture?: string; address?: string }): Promise<CoreReport> {
   const findings: CoreFinding[] = [];
+  let source = "";
+  let bytecode = "";
   if (input.fixture === "leaky" || input.fixture === "safe") {
-    findings.push(...analyzeCoreSource(readFixture(input.fixture), input.fixture));
+    source = readFixture(input.fixture);
+    findings.push(...analyzeCoreSource(source, input.fixture));
   }
   const address = normalizeAddress(input.address);
   if (address) {
     const verified = await sourcifySource(address);
     if (verified.source) {
+      source = verified.source;
       findings.push(...analyzeCoreSource(verified.source, "verified", Object.keys(verified.files).length <= 1));
       if (Object.keys(verified.files).length > 1) findings.push(...runSlitherTree(verified.files, "verified"));
     }
@@ -1113,6 +1121,7 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
       }
     }
     const code = await runtimeBytecode(address);
+    bytecode = code;
     findings.push(...bytecodeCoreFindings(code, await selectorNames(code)));
     const clone = cloneImplementation(code);
     let cloneCode = "";
@@ -1138,7 +1147,10 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
     }
     if (!verified.source) {
       const decompiled = decompileBytecode(code);
-      if (decompiled) findings.push(...analyzeDecompiledSource(decompiled, "decompiled"));
+      if (decompiled) {
+        if (!source) source = decompiled;
+        findings.push(...analyzeDecompiledSource(decompiled, "decompiled"));
+      }
     }
     const implCode = implementation && implementation !== address ? await runtimeBytecode(implementation) : "";
     const logicCode = (implCode && implCode !== "0x" ? implCode : "") || (cloneCode && cloneCode !== "0x" ? cloneCode : "");
@@ -1182,7 +1194,7 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
     seen.add(key);
     return true;
   });
-  return { findings: unique, promote: corePromotes(unique) };
+  return { findings: unique, promote: corePromotes(unique), source, bytecode };
 }
 
 export async function applyCoreScan(
@@ -1193,6 +1205,13 @@ export async function applyCoreScan(
   return toolRunStore.run([], async () => {
     unpackBundledCompilers();
     const core = await analyzeCoreTarget(input);
+    const extra = runExtraEngines({
+      source: core.source,
+      bytecode: core.bytecode,
+      label: input.fixture || "target",
+      record: recordTool,
+    });
+    const findings = [...core.findings, ...extra];
     const runs = currentToolRuns();
     if (!runs.some((row) => row.tool === "slither" && !row.message.includes("--version"))) {
       recordTool("slither", "skip", "slither analysis was not invoked");
@@ -1205,6 +1224,6 @@ export async function applyCoreScan(
     }
     const address = normalizeAddress(input.address);
     const balance = address ? await liveBalanceWei(address) : 0n;
-    return rescoreReceipt(receipt as Record<string, unknown>, core.findings, balance, address || "");
+    return rescoreReceipt(receipt as Record<string, unknown>, findings, balance, address || "");
   });
 }

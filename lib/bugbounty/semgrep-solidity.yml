@@ -1,0 +1,28 @@
+rules:
+  - id: bugbounty-tx-origin
+    languages: [solidity]
+    severity: WARNING
+    message: tx.origin is used for authorization.
+    pattern: tx.origin
+  - id: bugbounty-selfdestruct
+    languages: [solidity]
+    severity: WARNING
+    message: selfdestruct can remove the contract.
+    pattern-either:
+      - pattern: selfdestruct(...)
+      - pattern: suicide(...)
+  - id: bugbounty-delegatecall
+    languages: [solidity]
+    severity: WARNING
+    message: delegatecall forwards the caller context.
+    pattern: $X.delegatecall(...)
+  - id: bugbounty-unchecked-call
+    languages: [solidity]
+    severity: WARNING
+    message: low-level call return value is not checked.
+    patterns:
+      - pattern: $X.call(...)
+      - pattern-not-inside: |
+          (bool $OK, ...) = $X.call(...);
+          ...
+          require($OK);
