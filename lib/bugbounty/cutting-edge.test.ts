@@ -72,6 +72,11 @@ describe("bug bounty semantic and execution surfaces", () => {
         require(success);
       }
     `);
+    const mure = sourceSemanticFindings(`
+      function reinitialize(address signer) external reinitializer(2) {
+        $.signer = signer;
+      }
+    `);
     const dep = sourceSemanticFindings(`
       function initialize(address underlying_) public {
         admin = payable(msg.sender);
@@ -102,6 +107,7 @@ describe("bug bounty semantic and execution surfaces", () => {
     assert.equal(cow[0]?.rule, "source-untrusted-external-call");
     assert.equal(swapper[0]?.rule, "source-untrusted-external-call");
     assert.equal(revertUtils[0]?.rule, "source-untrusted-external-call");
+    assert.equal(mure[0]?.rule, "source-unprotected-reinitialize");
     assert.equal(dep[0]?.rule, "source-unprotected-initializer");
     assert.deepEqual(safe, []);
   });

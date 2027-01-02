@@ -10,7 +10,8 @@ export type SemanticHit = {
     | "source-unprotected-migrate"
     | "source-owner-callback-auth"
     | "source-untrusted-vault-swap"
-    | "source-untrusted-external-call";
+    | "source-untrusted-external-call"
+    | "source-unprotected-reinitialize";
   evidence: string;
 };
 
@@ -68,6 +69,16 @@ export function sourceSemanticFindings(source: string): SemanticHit[] {
       out.push({
         rule: "source-unprotected-initializer",
         evidence: `${fn.name}() sets ownership and does not check the caller.`,
+      });
+    }
+    if (
+      /^reinitialize$/i.test(fn.name)
+      && !/\bonlyOwner\b|\bonlyRole\b/.test(fn.header)
+      && /(signer|owner|admin)\s*=/.test(fn.body)
+    ) {
+      out.push({
+        rule: "source-unprotected-reinitialize",
+        evidence: "reinitialize() sets a signer or owner and does not check the caller.",
       });
     }
     if (
