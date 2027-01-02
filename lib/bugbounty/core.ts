@@ -12,7 +12,8 @@
  * no shared mutex.
  * Bytecode IR, source semantics, and read-only eth_call checks sit on the same
  * path. Proxy, clone, old delegatecall forwarder, and diamond logic is resolved
- * before those checks run.
+ * before those checks run. ERC-777 tokens promote when granularity and transfer
+ * hooks are both present in runtime bytecode.
  * A Yes still requires a proven drain.
  */
 
@@ -23,7 +24,7 @@ import { gunzipSync } from "node:zlib";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { contractInfo } from "evmole";
-import { bytecodeIrFindings, cloneInitializerFindings } from "@/lib/bugbounty/bytecode-ir";
+import { bytecodeIrFindings, cloneInitializerFindings, erc777HookFinding } from "@/lib/bugbounty/bytecode-ir";
 import { bytecodeSurfaceFindings } from "@/lib/bugbounty/bytecode-surface";
 import { executionFindings } from "@/lib/bugbounty/execute";
 import { sourceSemanticFindings } from "@/lib/bugbounty/semantics";
@@ -518,6 +519,9 @@ export function corePromotes(findings: CoreFinding[]): boolean {
     || row.rule === "ir-unprotected-privileged-setter"
     || row.rule === "ir-unauthenticated-drain-selector"
     || row.rule === "ir-public-price-update"
+    || row.rule === "erc777-transfer-hooks"
+    || row.rule === "source-untrusted-router-call"
+    || row.rule === "source-duplicate-staking-collect"
     || row.rule === "oracle-vault-share-feed"
     || row.rule === "exec-open-initialize"
     || row.rule === "exec-open-migrate"
@@ -1180,6 +1184,8 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
     const code = await runtimeBytecode(address);
     bytecode = code;
     findings.push(...bytecodeCoreFindings(code, await selectorNames(code)));
+    const erc777 = erc777HookFinding(code);
+    if (erc777) findings.push(finding(erc777.rule, erc777.evidence));
     const clone = cloneImplementation(code);
     let cloneCode = "";
     if (clone && clone !== address && clone !== implementation) {

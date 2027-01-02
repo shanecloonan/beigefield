@@ -375,6 +375,16 @@ export function bytecodeIrFindings(bytecode: string): BytecodeIrHit[] {
   return out;
 }
 
+export function erc777HookFinding(bytecode: string): { rule: "erc777-transfer-hooks"; evidence: string } | null {
+  const code = String(bytecode || "").toLowerCase();
+  if (!code.includes("556f0dc7")) return null;
+  if (!code.includes("75ab9782") && !code.includes("1820a4b7618bde71dce8cdc73aab6c95905fad24")) return null;
+  return {
+    rule: "erc777-transfer-hooks",
+    evidence: "ERC-777 granularity is present and transfers can invoke tokensToSend or tokensReceived hooks.",
+  };
+}
+
 export function cloneInitializerFindings(bytecode: string): BytecodeIrHit[] {
   const hits = liftBytecode(bytecode).filter((fn) => {
     if (!CLONE_INIT_SELECTORS.has(fn.selector) || !fn.sstore || fn.callerAuth) return false;

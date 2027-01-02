@@ -17,7 +17,9 @@ export type SemanticHit = {
     | "source-withdraw-before-burn"
     | "source-unlisted-market-harvest"
     | "source-balance-payout"
-    | "source-vault-share-oracle";
+    | "source-vault-share-oracle"
+    | "source-untrusted-router-call"
+    | "source-duplicate-staking-collect";
   evidence: string;
 };
 
@@ -197,6 +199,30 @@ export function sourceSemanticFindings(source: string): SemanticHit[] {
       rule: "source-vault-share-oracle",
       evidence: "Borrowing prices ERC-4626 collateral through an oracle that can be moved by the vault share rate.",
     });
+  }
+  if (
+    /payment\.dexRouterContractAddress\.call/.test(text)
+    && /payment\.dexRouterFeedData/.test(text)
+    && !/exchanges\s*\[\s*payment\.dexRouterContractAddress\s*\]/.test(text)
+  ) {
+    out.push({
+      rule: "source-untrusted-router-call",
+      evidence: "A payment calls caller-supplied router calldata and never checks the exchanges allowlist.",
+    });
+  }
+  for (const fn of functionBodies(text)) {
+    if (
+      /^collectInterest$/i.test(fn.name)
+      && /collectUBIInterest\s*\(/.test(fn.body)
+      && /isActiveContract\s*\(/.test(fn.body)
+      && /for\s*\(/.test(fn.body)
+      && !/duplicate|already collected|seen\s*\[/i.test(fn.body)
+    ) {
+      out.push({
+        rule: "source-duplicate-staking-collect",
+        evidence: "collectInterest() calls collectUBIInterest on each supplied staking contract and does not reject a repeated contract.",
+      });
+    }
   }
   const seen = new Set<string>();
   return out.filter((row) => {

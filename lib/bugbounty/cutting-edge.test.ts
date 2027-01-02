@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { bytecodeIrFindings, cloneInitializerFindings } from "./bytecode-ir";
+import { bytecodeIrFindings, cloneInitializerFindings, erc777HookFinding } from "./bytecode-ir";
 import { bytecodeCoreFindings, corePromotes } from "./core";
 import { emptyMarketFinding, shareAccountingFinding, unbackedAssetsFinding } from "./execute";
 import { sourceSemanticFindings } from "./semantics";
@@ -201,6 +201,43 @@ describe("bug bounty semantic and execution surfaces", () => {
     assert.equal(corePromotes(bytecodeCoreFindings(fixture("sense_impl"))), true);
     assert.equal(bytecodeIrFindings(fixture("univ1_impl")).some((row) => row.rule === "ir-unauthenticated-drain-selector"), true);
     assert.equal(corePromotes(bytecodeCoreFindings(fixture("univ1_impl"))), true);
+    for (const name of ["amp", "n00d", "imbtc"]) {
+      assert.equal(erc777HookFinding(fixture(name))?.rule, "erc777-transfer-hooks", name);
+      assert.equal(corePromotes([{
+        engine: "bugbounty-core",
+        kind: "core-surface",
+        rule: "erc777-transfer-hooks",
+        label: "Bug Bounty Potential",
+        evidence: name,
+      }]), true, name);
+    }
+    assert.equal(erc777HookFinding(fixture("weth")), null);
+    assert.equal(erc777HookFinding(fixture("snood")), null);
+  });
+
+  it("flags an unchecked payment router and a repeatable staking collect", () => {
+    const router = sourceSemanticFindings(`
+      function _convert(Payment calldata payment) internal {
+        (success,) = payment.dexRouterContractAddress.call(payment.dexRouterFeedData);
+      }
+    `);
+    const checked = sourceSemanticFindings(`
+      function _convert(Payment calldata payment) internal {
+        require(exchanges[payment.dexRouterContractAddress]);
+        (success,) = payment.dexRouterContractAddress.call(payment.dexRouterFeedData);
+      }
+    `);
+    const collect = sourceSemanticFindings(`
+      function collectInterest(address[] calldata _stakingContracts, bool _force) external {
+        for (uint256 i = _stakingContracts.length; i > 0; i--) {
+          require(isActiveContract(_stakingContracts[i - 1]));
+          IGoodStaking(_stakingContracts[i - 1]).collectUBIInterest(reserveAddress);
+        }
+      }
+    `);
+    assert.equal(router[0]?.rule, "source-untrusted-router-call");
+    assert.deepEqual(checked, []);
+    assert.equal(collect[0]?.rule, "source-duplicate-staking-collect");
   });
 
   it("flags broken economic invariants and ignores healthy vault math", () => {
