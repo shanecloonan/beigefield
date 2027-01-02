@@ -28,6 +28,7 @@ import { bytecodeSurfaceFindings } from "@/lib/bugbounty/bytecode-surface";
 import { executionFindings } from "@/lib/bugbounty/execute";
 import { sourceSemanticFindings } from "@/lib/bugbounty/semantics";
 import { extraEnginePromotes, runExtraEngines } from "@/lib/bugbounty/extra-engines";
+import { etherscanApiKeys } from "@/lib/bugbounty/etherscan-keys";
 import { normalizeAddress } from "@/lib/bugbounty/lists";
 import { joinSources, readFixture, sourceSignals } from "@/lib/bugbounty/phases";
 
@@ -517,6 +518,7 @@ export function corePromotes(findings: CoreFinding[]): boolean {
     || row.rule === "ir-unprotected-privileged-setter"
     || row.rule === "ir-unauthenticated-drain-selector"
     || row.rule === "ir-public-price-update"
+    || row.rule === "oracle-vault-share-feed"
     || row.rule === "exec-open-initialize"
     || row.rule === "exec-open-migrate"
     || extraEnginePromotes(row.rule),
@@ -742,6 +744,45 @@ export async function readProxyImplementation(address: string): Promise<string> 
   if (!beacon) return "";
   const called = await rpcCall("eth_call", [{ to: beacon, data: "0x5c60da1b" }, "latest"]);
   return wordAddress(called);
+}
+
+const ASSET_SOURCE_UPDATED = "0x22c5b7b2d8561d39f7f210b6b326a1aa69f15311163082308ac4877db6339dc1";
+
+export function vaultShareFeed(bytecode: string): boolean {
+  return String(bytecode || "").toLowerCase().includes("07a2d13a");
+}
+
+async function oracleSources(address: string): Promise<string[]> {
+  const key = etherscanApiKeys().split(",")[0]?.trim() || "";
+  if (!key) return [];
+  const found: string[] = [];
+  for (let page = 1; page <= 3; page += 1) {
+    const url = `https://api.etherscan.io/v2/api?chainid=1&module=logs&action=getLogs&address=${address}&topic0=${ASSET_SOURCE_UPDATED}&fromBlock=0&toBlock=latest&page=${page}&offset=100&apikey=${key}`;
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(12_000) });
+      if (!response.ok) break;
+      const body = (await response.json()) as { result?: { topics?: string[] }[] };
+      const rows = Array.isArray(body.result) ? body.result : [];
+      for (const row of rows) {
+        const source = normalizeAddress(`0x${String(row.topics?.[2] || "").slice(-40)}`);
+        if (source && !found.includes(source)) found.push(source);
+      }
+      if (rows.length < 100) break;
+    } catch {
+      break;
+    }
+  }
+  return found.slice(0, 40);
+}
+
+async function oracleVaultShareFinding(address: string, bytecode: string): Promise<CoreFinding | null> {
+  if (!String(bytecode || "").toLowerCase().includes("92bf2be0")) return null;
+  for (const source of await oracleSources(address)) {
+    const code = await runtimeBytecode(source);
+    if (!vaultShareFeed(code)) continue;
+    return finding("oracle-vault-share-feed", `Oracle source ${source} prices an asset with ERC-4626 convertToAssets.`);
+  }
+  return null;
 }
 
 async function liveBalanceWei(address: string): Promise<bigint> {
@@ -1202,6 +1243,8 @@ export async function analyzeCoreTarget(input: { fixture?: string; address?: str
       if (facet === address) continue;
       findings.push(...await analyzeLinkedCode(facet, "facet"));
     }
+    const oracleFeed = await oracleVaultShareFinding(address, code);
+    if (oracleFeed) findings.push(oracleFeed);
   }
   const seen = new Set<string>();
   const unique = findings.filter((row) => {

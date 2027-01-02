@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { summarizeBlendRuns, verdictOf } from "./board";
-import { analyzeCoreSource, bytecodeCoreFindings, cloneImplementation, compilerVersionFor, corePromotes, decodeAddressArray, erc4626InflationFinding, rescoreReceipt, uncheckedEcrecover, uncheckedFlashCallback, uncheckedTokenCallback } from "./core";
+import { analyzeCoreSource, bytecodeCoreFindings, cloneImplementation, compilerVersionFor, corePromotes, decodeAddressArray, erc4626InflationFinding, rescoreReceipt, uncheckedEcrecover, uncheckedFlashCallback, uncheckedTokenCallback, vaultShareFeed } from "./core";
 import { readFixture } from "./phases";
 
 describe("bug bounty core rescoring", () => {
@@ -266,6 +266,15 @@ describe("bug bounty core rescoring", () => {
     const clone = "0x363d3d373d3d3d363d7311111111111111111111111111111111111111115af43d82803e903d91602b57fd5bf3";
     assert.equal(cloneImplementation(clone), "0x1111111111111111111111111111111111111111");
     assert.equal(cloneImplementation("0x6080604052"), "");
+    assert.equal(vaultShareFeed("0x60006307a2d13a"), true);
+    assert.equal(vaultShareFeed("0x6080604052"), false);
+    assert.equal(corePromotes([{
+      engine: "bugbounty-core",
+      kind: "core-surface",
+      rule: "oracle-vault-share-feed",
+      label: "Bug Bounty Potential",
+      evidence: "convertToAssets",
+    }]), true);
     assert.equal(
       cloneImplementation("0x3660006000376110006000366000732157a7894439191e520825fe9399ab8655e0f7085af41558576110006000f3"),
       "0x2157a7894439191e520825fe9399ab8655e0f708",
