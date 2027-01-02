@@ -32,6 +32,7 @@ describe("bug bounty extra engines", () => {
     assert.equal(extraEnginePromotes("mythril-SWC-107"), false);
     assert.equal(extraEnginePromotes("mythril-SWC-105"), false);
     assert.equal(extraEnginePromotes("semgrep-bugbounty-tx-origin"), true);
+    assert.equal(extraEnginePromotes("semgrep-bugbounty-selfdestruct"), false);
     assert.equal(extraEnginePromotes("whatsabi-selectors"), false);
     assert.equal(extraEnginePromotes("panoramix-decompiled"), false);
     assert.equal(extraEnginePromotes("4naly3er-H"), false);

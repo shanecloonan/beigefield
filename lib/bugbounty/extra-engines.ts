@@ -55,8 +55,10 @@ export type ExtraEngineId = (typeof EXTRA_ENGINE_IDS)[number];
 // On the set 1 and set 2 stay-No contracts they promoted known-safe routers,
 // vaults, and bridges, and the only promotions that depended on them were
 // Pike and MetaPool, whose current bytecode no longer accepts the historical call.
+// Semgrep selfdestruct stays recorded too. It promoted GreedPit, which the
+// benchmark keeps at No, and no current expected promotion depends on it alone.
 const PROMOTE_RULES = [
-  /^semgrep-bugbounty-(tx-origin|selfdestruct)$/i,
+  /^semgrep-bugbounty-tx-origin$/i,
   /^echidna-failed$/,
   /^medusa-failed$/,
   /^maian-suicidal$/,
