@@ -14,6 +14,7 @@ describe("bug bounty semantic and execution surfaces", () => {
   it("recovers clone initializers, TempleDAO migrate, and Pickle vault swaps", () => {
     assert.equal(cloneInitializerFindings(fixture("mph_impl")).some((row) => row.rule === "ir-unprotected-initializer"), true);
     assert.equal(cloneInitializerFindings(fixture("daomaker_impl")).some((row) => row.rule === "ir-unprotected-initializer"), true);
+    assert.equal(cloneInitializerFindings(fixture("silo_impl")).some((row) => row.rule === "ir-unprotected-initializer"), true);
     assert.equal(bytecodeIrFindings(fixture("temple")).some((row) => row.rule === "ir-unprotected-migrate"), true);
     assert.equal(bytecodeIrFindings(fixture("pickle")).some((row) => row.rule === "ir-untrusted-vault-swap"), true);
     assert.equal(corePromotes(bytecodeCoreFindings(fixture("temple"))), true);

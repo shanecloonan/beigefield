@@ -42,6 +42,7 @@ const CLONE_INIT_SELECTORS = new Set([
   "f09a4016", // init(address,address)
   "b2b45df5", // init(address,string,string)
   "84304ad7", // init(uint256,uint256[],uint256[],address)
+  "c4d66de8", // initialize(address), only when the clone body delegatecalls
 ]);
 
 const MIGRATE_SELECTORS = new Set([
@@ -375,7 +376,11 @@ export function bytecodeIrFindings(bytecode: string): BytecodeIrHit[] {
 }
 
 export function cloneInitializerFindings(bytecode: string): BytecodeIrHit[] {
-  const hits = liftBytecode(bytecode).filter((fn) => CLONE_INIT_SELECTORS.has(fn.selector) && fn.sstore && !fn.callerAuth);
+  const hits = liftBytecode(bytecode).filter((fn) => {
+    if (!CLONE_INIT_SELECTORS.has(fn.selector) || !fn.sstore || fn.callerAuth) return false;
+    if (fn.selector === "c4d66de8") return fn.delegatecall;
+    return true;
+  });
   if (hits.length === 0) return [];
   return [{
     rule: "ir-unprotected-initializer",
