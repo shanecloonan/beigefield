@@ -21,7 +21,8 @@ Known-bug Ethereum mainnet contracts used to measure `/bugbounty` (`POST /api/bu
 | 8 | 9901a0e (#273) | N/A | N/A | 22/41 | 27 |
 | 9 | 55dc10c (#274) | N/A | N/A | 11/41 | 20 |
 | 10 | edf0486 (#275) | N/A | N/A | 14/41 | 20 |
+| 11 | 84e60d9 | 30/56 | 10 | | |
 
-Set 2 FPs are mostly contracts that really were exploited, through economic bugs not expected from a surface scan. All blue-chip controls stay No as of run 10.
+Set 2 FPs are mostly contracts that really were exploited, through economic bugs not expected from a surface scan. All blue-chip controls stay No as of run 10. Set 1 run 8 (`results/set1-run8.*`) is timeline run 11: LendfMe and Rari still promote, the six set 1 controls stay No, Leverage SIR is a new Maybe, and Harvest Finance is a new false positive on `bytecode-guarded-origin-call-store`.
 
-Timeline runs 8–10 are set 2 runs 5–7 (`results/set2-run5.*` through `set2-run7.*`). Set 1 was not rerun for those three. Set 2 run 7 is the middle-gate unlock recovery: SuperRare, BrahTOPG, and MAP returned to Maybe, with the same 20 false positives as set 2 run 6.
+Timeline runs 8–10 are set 2 runs 5–7 (`results/set2-run5.*` through `set2-run7.*`). Set 2 run 7 is the middle-gate unlock recovery: SuperRare, BrahTOPG, and MAP returned to Maybe, with the same 20 false positives as set 2 run 6.
