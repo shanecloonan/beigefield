@@ -11,7 +11,8 @@
  * write, a mapping hash or a nearby token selector, a bounded store count, and
  * no shared mutex.
  * Bytecode IR, source semantics, and read-only eth_call checks sit on the same
- * path. Proxy, clone, and diamond logic is resolved before those checks run.
+ * path. Proxy, clone, old delegatecall forwarder, and diamond logic is resolved
+ * before those checks run.
  * A Yes still requires a proven drain.
  */
 
@@ -504,6 +505,8 @@ export function corePromotes(findings: CoreFinding[]): boolean {
     || row.rule === "source-unprotected-reinitialize"
     || row.rule === "source-untrusted-solver-callback"
     || row.rule === "source-unauthenticated-drain"
+    || row.rule === "source-withdraw-before-burn"
+    || row.rule === "source-unlisted-market-harvest"
     || row.rule === "ir-unprotected-initializer"
     || row.rule === "ir-unprotected-migrate"
     || row.rule === "ir-untrusted-vault-swap"
@@ -511,6 +514,7 @@ export function corePromotes(findings: CoreFinding[]): boolean {
     || row.rule === "ir-public-internal-transfer"
     || row.rule === "ir-unprotected-privileged-setter"
     || row.rule === "ir-unauthenticated-drain-selector"
+    || row.rule === "ir-public-price-update"
     || row.rule === "exec-open-initialize"
     || row.rule === "exec-open-migrate"
     || extraEnginePromotes(row.rule),
@@ -712,10 +716,13 @@ export function cloneImplementation(bytecode: string): string {
   const hex = String(bytecode || "").replace(/^0x/i, "").toLowerCase();
   const marker = "363d3d373d3d3d363d73";
   const at = hex.indexOf(marker);
-  if (at < 0 || at + marker.length + 40 > hex.length) return "";
-  const address = normalizeAddress(`0x${hex.slice(at + marker.length, at + marker.length + 40)}`);
-  const tail = hex.slice(at + marker.length + 40);
-  return tail.startsWith("5af43d82803e903d91602b57fd5bf3") ? address : "";
+  if (at >= 0 && at + marker.length + 40 <= hex.length) {
+    const address = normalizeAddress(`0x${hex.slice(at + marker.length, at + marker.length + 40)}`);
+    const tail = hex.slice(at + marker.length + 40);
+    if (tail.startsWith("5af43d82803e903d91602b57fd5bf3")) return address;
+  }
+  const forwarder = hex.match(/^36600060003761[0-9a-f]{4}600036600073([0-9a-f]{40})5af4/);
+  return forwarder ? normalizeAddress(`0x${forwarder[1]}`) : "";
 }
 
 export async function readProxyImplementation(address: string): Promise<string> {

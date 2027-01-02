@@ -13,7 +13,9 @@ export type SemanticHit = {
     | "source-untrusted-external-call"
     | "source-unprotected-reinitialize"
     | "source-untrusted-solver-callback"
-    | "source-unauthenticated-drain";
+    | "source-unauthenticated-drain"
+    | "source-withdraw-before-burn"
+    | "source-unlisted-market-harvest";
   evidence: string;
 };
 
@@ -134,6 +136,27 @@ export function sourceSemanticFindings(source: string): SemanticHit[] {
       out.push({
         rule: "source-untrusted-vault-swap",
         evidence: `${fn.name}() withdraws from a caller-supplied jar without checking the jars mapping.`,
+      });
+    }
+    if (
+      /^(withdraw|redeem|_withdraw)$/i.test(fn.name)
+      && /IController\s*\(\s*controller\s*\)\s*\.\s*withdraw\s*\(/.test(fn.body)
+      && /_burn\s*\(\s*msg\.sender/.test(fn.body)
+      && fn.body.search(/IController\s*\(\s*controller\s*\)\s*\.\s*withdraw\s*\(/) < fn.body.search(/_burn\s*\(\s*msg\.sender/)
+    ) {
+      out.push({
+        rule: "source-withdraw-before-burn",
+        evidence: `${fn.name}() withdraws from the controller before burning the caller's shares.`,
+      });
+    }
+    if (
+      /^harvestMarketReward$/i.test(fn.name)
+      && /redeemRewards\s*\(\s*address\s*\(\s*this\s*\)\s*\)/.test(text)
+      && !/pools\s*\[|_onlyActivePool/.test(`${fn.header}\n${fn.body}`)
+    ) {
+      out.push({
+        rule: "source-unlisted-market-harvest",
+        evidence: `${fn.name}() harvests a caller-supplied market and does not check that the market is registered.`,
       });
     }
     if (

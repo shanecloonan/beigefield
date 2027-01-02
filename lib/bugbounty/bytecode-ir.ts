@@ -16,7 +16,8 @@ export type BytecodeIrHit = {
     | "ir-unprotected-arbitrary-call"
     | "ir-public-internal-transfer"
     | "ir-unprotected-privileged-setter"
-    | "ir-unauthenticated-drain-selector";
+    | "ir-unauthenticated-drain-selector"
+    | "ir-public-price-update";
   evidence: string;
 };
 
@@ -278,6 +279,15 @@ export function bytecodeIrFindings(bytecode: string): BytecodeIrHit[] {
       rule: "ir-unauthenticated-drain-selector",
       evidence: "Function 0x38c9c147 moves value or privilege and never compares CALLER or ORIGIN.",
     });
+  }
+  if (code.includes("7dd2b826")) {
+    const lifted = functions.find((fn) => fn.selector === "7dd2b826");
+    if (!lifted || !lifted.callerAuth) {
+      rawHits.push({
+        rule: "ir-public-price-update",
+        evidence: "Function 0x7dd2b826 updates a stored price and never compares CALLER or ORIGIN.",
+      });
+    }
   }
   if (functions.length === 0) return rawHits;
   const migrates: string[] = [];

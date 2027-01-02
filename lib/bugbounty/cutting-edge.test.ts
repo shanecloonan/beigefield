@@ -147,6 +147,29 @@ describe("bug bounty semantic and execution surfaces", () => {
     assert.equal(uerii[0]?.rule, "source-unauthenticated-drain");
     assert.equal(filx[0]?.rule, "source-unprotected-initializer");
     assert.equal(depay[0]?.rule, "source-unauthenticated-drain");
+    const earning = sourceSemanticFindings(`
+      function withdraw(uint256 assets, address receiver) public returns (uint256 shares) {
+        (uint256 withdrawn, uint256 fee) = IController(controller).withdraw(assets, receiver);
+        _burn(msg.sender, shares);
+      }
+    `);
+    const penpie = sourceSemanticFindings(`
+      function harvestMarketReward(address _market, address _caller, uint256 _minEthRecive) external {
+        _harvestBatchMarketRewards(_markets, _caller, _minEthRecive);
+      }
+      function _harvestMarketRewards(address _market, bool _force) internal {
+        IPendleMarket(_market).redeemRewards(address(this));
+      }
+    `);
+    const burnedFirst = sourceSemanticFindings(`
+      function withdraw(uint256 assets, address receiver) public returns (uint256 shares) {
+        _burn(msg.sender, shares);
+        IController(controller).withdraw(assets, receiver);
+      }
+    `);
+    assert.equal(earning[0]?.rule, "source-withdraw-before-burn");
+    assert.equal(penpie[0]?.rule, "source-unlisted-market-harvest");
+    assert.deepEqual(burnedFirst, []);
     assert.deepEqual(safe, []);
   });
 
@@ -157,6 +180,8 @@ describe("bug bounty semantic and execution surfaces", () => {
     }
     assert.deepEqual(bytecodeIrFindings(fixture("uwu_impl")), []);
     assert.deepEqual(cloneInitializerFindings(fixture("univ2")), []);
+    assert.equal(bytecodeIrFindings(fixture("sense_impl")).some((row) => row.rule === "ir-public-price-update"), true);
+    assert.equal(corePromotes(bytecodeCoreFindings(fixture("sense_impl"))), true);
   });
 
   it("flags broken economic invariants and ignores healthy vault math", () => {
