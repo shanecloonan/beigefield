@@ -99,6 +99,7 @@ const DRAIN_SELECTORS: { selector: string; need: "call" | "store" | "mint" }[] =
   { selector: "0f48a482", need: "call" }, // stakeNFTs(uint256[])
   { selector: "3a2b7b98", need: "call" }, // targetedPurchase(...)
   { selector: "b88a802f", need: "call" }, // claimReward()
+  { selector: "bfd479c4", need: "call" }, // unverified proxy pulls a victim token balance
 ];
 
 function asContract(bytecode: string): Contract | null {
