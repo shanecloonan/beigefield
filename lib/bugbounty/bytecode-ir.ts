@@ -83,6 +83,7 @@ const DRAIN_SELECTORS: { selector: string; need: "call" | "store" | "mint" }[] =
   { selector: "568d8cd9", need: "call" }, // performOperations(...)
   { selector: "92d0d153", need: "call" }, // t()
   { selector: "1b365701", need: "call" }, // check(uint256[])
+  { selector: "b7d29a35", need: "call" }, // route(address[],uint256[],address[],address[],string[])
 ];
 
 function asContract(bytecode: string): Contract | null {

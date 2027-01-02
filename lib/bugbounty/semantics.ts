@@ -145,6 +145,7 @@ export function sourceSemanticFindings(source: string): SemanticHit[] {
         || (/^transferFee$/i.test(fn.name) && /safeTransferFrom\s*\([^)]*\bfrom\b/.test(fn.body) && !/from\s*==\s*msg\.sender|msg\.sender\s*==\s*from/.test(fn.body))
         || (/^performOperations$/i.test(fn.name) && /OPERATION_CALL/.test(fn.body) && /_call\s*\(/.test(fn.body))
         || (/^routerCallNative$/i.test(fn.name) && /functionCallWithValue\s*\(\s*_params\.router\s*,\s*_data/.test(fn.body))
+        || (/^route$/i.test(fn.name) && /plugins\s*\[/.test(fn.body) && /\.delegatecall\s*\(|\.call\s*\(/.test(fn.body))
       )
     ) {
       out.push({

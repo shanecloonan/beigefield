@@ -22,7 +22,7 @@ describe("bug bounty semantic and execution surfaces", () => {
     assert.equal(bytecodeIrFindings(fixture("inumi")).some((row) => row.rule === "ir-unprotected-privileged-setter"), true);
     assert.equal(bytecodeIrFindings(fixture("soulmate")).some((row) => row.rule === "ir-unprotected-privileged-setter"), true);
     assert.equal(corePromotes(bytecodeCoreFindings(fixture("noon"))), true);
-    for (const name of ["usdtstake", "depusdt_impl", "rubixi", "filx_impl", "uerii", "yodl", "unibot", "rubic", "seneca_impl", "gfox", "eggx"]) {
+    for (const name of ["usdtstake", "depusdt_impl", "rubixi", "filx_impl", "uerii", "yodl", "unibot", "rubic", "seneca_impl", "gfox", "eggx", "depay"]) {
       assert.equal(bytecodeIrFindings(fixture(name)).some((row) => row.rule === "ir-unauthenticated-drain-selector"), true, name);
     }
   });
@@ -93,6 +93,12 @@ describe("bug bounty semantic and execution surfaces", () => {
         return true;
       }
     `);
+    const depay = sourceSemanticFindings(`
+      function route(address[] calldata path, uint256[] calldata amounts, address[] calldata addresses, address[] calldata plugins, string[] calldata data) external payable returns (bool) {
+        (bool success,) = plugins[0].delegatecall(abi.encodeWithSignature(data[0]));
+        require(success);
+      }
+    `);
     const filx = sourceSemanticFindings(`
       function init(IERC20 initToken, uint256 initPeriods, uint256 initInterval) public {
         token = initToken;
@@ -140,6 +146,7 @@ describe("bug bounty semantic and execution surfaces", () => {
     assert.equal(yodl[0]?.rule, "source-unauthenticated-drain");
     assert.equal(uerii[0]?.rule, "source-unauthenticated-drain");
     assert.equal(filx[0]?.rule, "source-unprotected-initializer");
+    assert.equal(depay[0]?.rule, "source-unauthenticated-drain");
     assert.deepEqual(safe, []);
   });
 
